@@ -19,6 +19,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import assert from 'node:assert/strict';
 import { createLudoServer } from '../src/index.js';
+import { waitForBoardIdle } from './helpers/pixi-board.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -519,55 +520,61 @@ async function checkPawnMotion(page: Page) {
   after.tokens[0][2] = { kind: 'path', progress: 14 };
 
   await page.evaluate((snap) => (window as any).__SET_MOCK_SNAPSHOT__(snap), before);
-  await page.waitForTimeout(150);
-  await page
-    .waitForFunction(() => !document.querySelector('.animating-pawn-wrapper'), null, { timeout: 4000 })
-    .catch(() => undefined);
+  await waitForBoardIdle(page);
 
   await page.evaluate((snap) => (window as any).__SET_MOCK_SNAPSHOT__(snap), after);
 
+  // Sample the live Pixi renderer: the pawn's on-screen position comes from the
+  // scene's ticker, exactly what a player sees, not from a DOM overlay node.
+  // A setInterval sampler keeps the injected function free of helpers (tsx
+  // wraps named functions in page.evaluate and that helper is not serialised).
   const samples = await page.evaluate(
     () =>
-      new Promise<Array<{ left: string; top: string } | null>>((resolve) => {
-        const frames: Array<{ left: string; top: string; transform: string } | null> = [];
+      new Promise<Array<{ x: number | null; y: number | null; animating: boolean }>>((resolve) => {
+        const frames: Array<{ x: number | null; y: number | null; animating: boolean }> = [];
         let ticks = 0;
-        const id = setInterval(() => {
-          const el = document.querySelector('.animating-pawn-wrapper');
-          if (!el) {
-            frames.push(null);
-          } else {
-            const style = window.getComputedStyle(el);
-            frames.push({ left: style.left, top: style.top, transform: style.transform });
-          }
+        const timer = setInterval(() => {
+          const api = (window as any).__LUDO_BOARD__;
+          const pawn = api ? api.token(0, 2) : null;
+          frames.push({
+            x: pawn ? pawn.screenX : null,
+            y: pawn ? pawn.screenY : null,
+            animating: !!pawn?.animating,
+          });
           ticks += 1;
-          if (ticks >= 38) {
-            clearInterval(id);
+          if (ticks >= 45) {
+            clearInterval(timer);
             resolve(frames);
           }
-        }, 35);
+        }, 32);
       })
   );
 
-  const movingFrames = samples.filter((s): s is { left: string; top: string; transform: string } => Boolean(s));
-  // The hop animation drives the pawn with transforms, so the transform matrix is part of the sample.
-  const uniqueFrames = new Set(movingFrames.map((s) => `${s.left}|${s.top}|${s.transform}`)).size;
-  check(movingFrames.length >= 8, `motion: moving pawn stays visible through the move (${movingFrames.length} frames)`);
+  const movingFrames = samples.filter(
+    (s): s is { x: number; y: number; animating: boolean } => s.animating && s.x !== null && s.y !== null
+  );
+  const uniqueFrames = new Set(movingFrames.map((s) => `${s.x.toFixed(1)}|${s.y.toFixed(1)}`)).size;
+  check(movingFrames.length >= 8, `motion: moving pawn renders through the move (${movingFrames.length} frames)`);
   check(uniqueFrames >= 6, `motion: pawn is interpolated between cells instead of snapping (${uniqueFrames} distinct frames)`);
 
-  const points = movingFrames
-    .map((s) => ({ left: parseFloat(s.left), top: parseFloat(s.top) }))
-    .filter((p) => !Number.isNaN(p.left) && !Number.isNaN(p.top));
   let maxJump = 0;
-  for (let i = 1; i < points.length; i += 1) {
-    maxJump = Math.max(maxJump, Math.hypot(points[i].left - points[i - 1].left, points[i].top - points[i - 1].top));
+  for (let i = 1; i < movingFrames.length; i += 1) {
+    maxJump = Math.max(maxJump, Math.hypot(movingFrames[i].x - movingFrames[i - 1].x, movingFrames[i].y - movingFrames[i - 1].y));
   }
   check(maxJump < 60, `motion: no teleport frames during movement (largest step ${maxJump.toFixed(1)}px)`);
 
-  await page.waitForTimeout(500);
-  const overlayGone = await page.evaluate(() => !document.querySelector('.animating-pawn-wrapper'));
-  check(overlayGone, 'motion: animation overlay is cleared once the move settles');
-  const landed = await page.locator('#ludoBoard .traditional-pawn-wrapper').count();
-  check(landed > 0, 'motion: landed pawn is restored to the board');
+  await page.waitForTimeout(400);
+  const settled = await page.evaluate(() => {
+    const api = (window as any).__LUDO_BOARD__;
+    const state = api.state();
+    const pawn = state.pawns.find((p: any) => p.seat === 0 && p.token === 2);
+    return { animating: state.animating, pawn: pawn ? { kind: pawn.kind, progress: pawn.progress, visible: pawn.visible } : null };
+  });
+  check(!settled.animating, 'motion: the Pixi animation is cleared once the move settles');
+  check(
+    !!settled.pawn && settled.pawn.visible && settled.pawn.kind === 'path' && settled.pawn.progress === 14,
+    `motion: landed pawn matches the authoritative cell (${JSON.stringify(settled.pawn)})`
+  );
 }
 
 async function run() {

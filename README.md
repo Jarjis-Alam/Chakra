@@ -66,6 +66,7 @@ Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine
 - **Serialised room mutations** — every action runs through a promise tail, so concurrent events cannot interleave.
 - **Versioned snapshots** — stale or duplicate client actions are rejected and resynchronised.
 - **Optional PostgreSQL persistence** — rooms and guest sessions are reloaded on boot when a database is configured.
+- **PixiJS board renderer** — the 2D board, pawns and move/capture animations render on a single WebGL canvas; the ticker owns pawn positions, so React updates never interrupt a move.
 - **Playwright audits** — layout, mobile scrolling and end-to-end match scripts live in `ludo/apps/server/test/`.
 
 ## Architecture

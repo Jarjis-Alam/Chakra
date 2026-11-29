@@ -72,13 +72,29 @@ server.listen(4175, async () => {
     throw new Error('Deploy buttons still present in DOM!');
   }
 
-  // Verify prominent roll result row is present instead
-  const resultRow = await page.locator('.mobile-roll-result-row').count();
-  console.log(`  - .mobile-roll-result-row count: ${resultRow} (Must be 1: ${resultRow === 1 ? 'PASS ✅' : 'FAIL ❌'})`);
+  // Verify the prominent roll action is the only control the mobile dock offers.
+  const rollBtn = page.locator('.mobile-prominent-roll-btn');
+  const rollBtnCount = await rollBtn.count();
+  const rollBtnVisible = rollBtnCount === 1 && (await rollBtn.isVisible());
+  console.log(`  - .mobile-prominent-roll-btn count: ${rollBtnCount} (Must be 1 and visible: ${rollBtnCount === 1 && rollBtnVisible ? 'PASS ✅' : 'FAIL ❌'})`);
+  if (rollBtnCount !== 1 || !rollBtnVisible) {
+    throw new Error('Prominent mobile roll button missing from the dock');
+  }
 
-  // Verify Base Sockets glow with socket-can-deploy
-  const canDeploySockets = await page.locator('.base-socket-red.socket-can-deploy').count();
-  console.log(`  - Glowing deployable base sockets: ${canDeploySockets} (Must be 4: ${canDeploySockets === 4 ? 'PASS ✅' : 'FAIL ❌'})`);
+  // Verify the Pixi board marks all four yard pawns as legal deploys.
+  await page.waitForFunction(
+    () => {
+      const api = (window as any).__LUDO_BOARD__;
+      return !!api && api.state().legal.length === 4;
+    },
+    null,
+    { timeout: 5000 }
+  );
+  const canDeploySockets = await page.evaluate(() => {
+    const state = (window as any).__LUDO_BOARD__.state();
+    return state.legal.filter((token: number) => state.tokens[0][token]?.kind === 'base').length;
+  });
+  console.log(`  - Glowing deployable yard pawns: ${canDeploySockets} (Must be 4: ${canDeploySockets === 4 ? 'PASS ✅' : 'FAIL ❌'})`);
 
   // Save screenshot of rolled 6 mobile view
   const outDir = path.resolve('../../docs/mobile_screenshots');
@@ -113,10 +129,15 @@ server.listen(4175, async () => {
   await page.evaluate((s) => (window as any).__SET_MOCK_SNAPSHOT__(s), mockFinished4P);
   await page.waitForTimeout(300);
 
-  const championText = await page.locator('.victor-tag').first().textContent();
-  const runnerUpText = await page.locator('.victor-tag').nth(1).textContent();
-  console.log(`  - 1st place pedestal banner: "${championText}" (PASS ✅)`);
-  console.log(`  - 2nd place pedestal banner: "${runnerUpText}" (PASS ✅)`);
+  const victoryVisible = await page.locator('.victory-screen').isVisible();
+  const podiumDiscs = await page.locator('.victory-disc').count();
+  const orderText = ((await page.locator('.victory-order').textContent()) ?? '').trim();
+  console.log(`  - Victory screen visible: ${victoryVisible} (PASS ✅)`);
+  console.log(`  - Podium discs: ${podiumDiscs} (Must be 4, one per seated player: ${podiumDiscs === 4 ? 'PASS ✅' : 'FAIL ❌'})`);
+  console.log(`  - Runner-up banner: "${orderText}" (Must name 2nd place: ${/2nd/.test(orderText) ? 'PASS ✅' : 'FAIL ❌'})`);
+  if (!victoryVisible || podiumDiscs !== 4 || !/2nd/.test(orderText)) {
+    throw new Error('Victory podium did not render both ranked places');
+  }
 
   await page.screenshot({ path: path.join(outDir, 'verified_podium_1st_and_2nd_place.png') });
 

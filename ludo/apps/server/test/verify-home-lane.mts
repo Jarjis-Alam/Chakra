@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { waitForPawn } from './helpers/pixi-board.js';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -86,9 +87,9 @@ server.listen(PORT, async () => {
   await page.evaluate((s) => (window as any).__SET_MOCK_SNAPSHOT__(s), snap1);
   await page.waitForTimeout(300);
 
-  // Assert pawn rendered in cell 50
-  const pawnAt50 = await page.locator('.track-left .cell').filter({ has: page.locator('.traditional-pawn-wrapper') }).count();
-  console.log(`  - Red pawn rendered on left track: ${pawnAt50 > 0 ? 'PASS ✅' : 'FAIL ❌'}`);
+  // Assert the Pixi renderer places the pawn on the junction cell (progress 50).
+  const pawnAt50 = await waitForPawn(page, 0, 0, { kind: 'path', progress: 50 });
+  console.log(`  - Red pawn rendered on left track: ${pawnAt50.kind === 'path' ? 'PASS ✅' : 'FAIL ❌'}`);
   await page.screenshot({ path: path.join(outDir, 'red_1_before_home_entry.png') });
 
   // -------------------------------------------------------------
@@ -105,8 +106,8 @@ server.listen(PORT, async () => {
   await page.evaluate((s) => (window as any).__SET_MOCK_SNAPSHOT__(s), snap2);
   await page.waitForTimeout(300);
 
-  const pawnInHome0 = await page.locator('.cell-red-lane').first().locator('.traditional-pawn-wrapper').count();
-  console.log(`  - Red pawn rendered inside first red home lane cell: ${pawnInHome0 === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+  const pawnInHome0 = await waitForPawn(page, 0, 0, { kind: 'home', progress: 1 });
+  console.log(`  - Red pawn rendered inside first red home lane cell: ${pawnInHome0.progress === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
   await page.screenshot({ path: path.join(outDir, 'red_2_entering_home_lane.png') });
 
   // -------------------------------------------------------------
@@ -126,8 +127,8 @@ server.listen(PORT, async () => {
     await page.waitForTimeout(700);
 
     const cellIndex = hp - 1;
-    const pawnInStep = await page.locator('.cell-red-lane').nth(cellIndex).locator('.traditional-pawn-wrapper').count();
-    console.log(`  - Red pawn in home cell ${cellIndex}: ${pawnInStep === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+    const pawnInStep = await waitForPawn(page, 0, 0, { kind: 'home', progress: hp });
+    console.log(`  - Red pawn in home cell ${cellIndex}: ${pawnInStep.progress === hp ? 'PASS ✅' : 'FAIL ❌'}`);
     await page.screenshot({ path: path.join(outDir, `red_${hp + 1}_home_progress_${hp}.png`) });
   }
 
@@ -145,8 +146,8 @@ server.listen(PORT, async () => {
   await page.evaluate((s) => (window as any).__SET_MOCK_SNAPSHOT__(s), snapGoal);
   await page.waitForTimeout(300);
 
-  const pawnInGoal = await page.locator('.goal-quadrant-red .traditional-pawn-wrapper').count();
-  console.log(`  - Red pawn rendered inside red goal quadrant: ${pawnInGoal === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+  const pawnInGoal = await waitForPawn(page, 0, 0, { kind: 'home', progress: 6 });
+  console.log(`  - Red pawn rendered inside red goal quadrant: ${pawnInGoal.progress === 6 ? 'PASS ✅' : 'FAIL ❌'}`);
   await page.screenshot({ path: path.join(outDir, 'red_7_center_goal.png') });
 
   // -------------------------------------------------------------
@@ -163,8 +164,8 @@ server.listen(PORT, async () => {
   await page.evaluate((s) => (window as any).__SET_MOCK_SNAPSHOT__(s), snapGreen);
   await page.waitForTimeout(300);
 
-  const greenInHome = await page.locator('.cell-green-lane .traditional-pawn-wrapper').count();
-  console.log(`  - Green pawn inside green home lane: ${greenInHome === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+  const greenInHome = await waitForPawn(page, 1, 0, { kind: 'home', progress: 3 });
+  console.log(`  - Green pawn inside green home lane: ${greenInHome.progress === 3 ? 'PASS ✅' : 'FAIL ❌'}`);
   await page.screenshot({ path: path.join(outDir, 'green_home_lane.png') });
 
   // -------------------------------------------------------------
@@ -181,8 +182,8 @@ server.listen(PORT, async () => {
   await page.evaluate((s) => (window as any).__SET_MOCK_SNAPSHOT__(s), snapYellow);
   await page.waitForTimeout(300);
 
-  const yellowInHome = await page.locator('.cell-yellow-lane .traditional-pawn-wrapper').count();
-  console.log(`  - Yellow pawn inside yellow home lane: ${yellowInHome === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+  const yellowInHome = await waitForPawn(page, 2, 0, { kind: 'home', progress: 2 });
+  console.log(`  - Yellow pawn inside yellow home lane: ${yellowInHome.progress === 2 ? 'PASS ✅' : 'FAIL ❌'}`);
   await page.screenshot({ path: path.join(outDir, 'yellow_home_lane.png') });
 
   // -------------------------------------------------------------
@@ -199,8 +200,8 @@ server.listen(PORT, async () => {
   await page.evaluate((s) => (window as any).__SET_MOCK_SNAPSHOT__(s), snapBlue);
   await page.waitForTimeout(300);
 
-  const blueInHome = await page.locator('.cell-blue-lane .traditional-pawn-wrapper').count();
-  console.log(`  - Blue pawn inside blue home lane: ${blueInHome === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+  const blueInHome = await waitForPawn(page, 3, 0, { kind: 'home', progress: 4 });
+  console.log(`  - Blue pawn inside blue home lane: ${blueInHome.progress === 4 ? 'PASS ✅' : 'FAIL ❌'}`);
   await page.screenshot({ path: path.join(outDir, 'blue_home_lane.png') });
 
   // -------------------------------------------------------------

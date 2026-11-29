@@ -102,11 +102,14 @@ async function runHomepageVerification() {
     }
     console.log('  - Header navigation verified ✅');
 
-    // The hero artwork is the real board renderer, not an image.
+    // The hero artwork is the real Pixi board renderer, not an image.
     const ludoGridCount = await page.locator('.rv-board .ludo-grid').count();
     assert.equal(ludoGridCount, 1, 'The real 15x15 Ludo grid renders in the hero artwork');
-    const boardCells = await page.locator('.rv-board .ludo-grid .cell').count();
-    assert.ok(boardCells >= 16, `Hero board renders its grid cells (${boardCells})`);
+    const heroCanvas = await page.locator('.rv-board .ludo-grid canvas').count();
+    assert.equal(heroCanvas, 1, `Hero board renders on its Pixi canvas (${heroCanvas})`);
+    await page.waitForFunction(() => !!(window as any).__LUDO_BOARD__?.state().ready, null, { timeout: 10000 });
+    const heroPawns = await page.evaluate(() => (window as any).__LUDO_BOARD__.state().pawns.length);
+    assert.ok(heroPawns >= 16, `Hero board renders its pawns (${heroPawns})`);
     console.log('  - Genuine 15x15 Ludo board rendering verified ✅');
 
     const statLabels = await page.locator('.rv-stat').allTextContents();

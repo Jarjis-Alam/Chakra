@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import assert from 'node:assert/strict';
 import { createLudoServer } from '../src/index.js';
 import { createTable, joinTable } from './helpers/ui-entry.js';
+import { tapPawn, waitForLegalPawn } from './helpers/pixi-board.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -158,14 +159,10 @@ async function runQoLE2E() {
         }),
       { roomCode }
     );
-    await pAlice.waitForSelector('.base-socket-red.socket-can-deploy', { timeout: 4000 });
-    const clickRes = await pAlice.evaluate(() => {
-      const el = document.querySelector('.base-socket-red.socket-can-deploy .traditional-pawn-wrapper') as HTMLElement;
-      if (!el) return 'NO_PAWN_EL';
-      el.click();
-      return 'CLICKED_PAWN';
-    });
-    console.log('pAlice CLICK RESULT:', clickRes);
+    await waitForLegalPawn(pAlice, 0, 0, 4000);
+    // Real canvas pointer input against the glowing Pixi pawn.
+    const clickRes = await tapPawn(pAlice, 0, 0);
+    console.log('pAlice CLICK RESULT: tapped pawn at', Math.round(clickRes.screenX), Math.round(clickRes.screenY));
     await sleep(500);
 
     assert.deepEqual(room.state.tokens[0][0], { kind: 'path', progress: 0 });

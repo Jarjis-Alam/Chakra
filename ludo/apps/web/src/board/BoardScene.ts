@@ -1,0 +1,1343 @@
+import {
+  Application,
+  Container,
+  Graphics,
+  Rectangle,
+  Sprite,
+  Text,
+  Texture,
+  Ticker,
+} from 'pixi.js';
+import { SAFE_CELLS, absoluteCell } from '@ludo/game-engine';
+import { AudioEngine } from '../AudioEngine';
+import { BASE_SOCKETS, BOARD_DESIGN } from './geometry';
+import {
+  CENTRE_RECT,
+  GOAL_POINTS,
+  HOME_LANE_COORDS,
+  SOCKET_UNITS,
+  START_DIRECTION,
+  START_TRACK_CELL,
+  TRACK_COORDS,
+  YARD_RECTS,
+  captureWaypoints,
+  occupancyKey,
+  stackOffset,
+  tokenPoint,
+  tokenWaypoints,
+  trackCellForProgress,
+  type UnitPoint,
+} from './geometry';
+import { BOARD_COLORS, seatStyle } from './palette';
+import { PAWN_TEXTURE_ASPECT, createGlowTexture, createPawnTextures } from './pawnTexture';
+import type { BoardPlayer, BoardToken, PawnSizes } from './types';
+
+export type BoardSceneState = {
+  players: BoardPlayer[];
+  tokens: BoardToken[][];
+  currentPlayer: number;
+  localSeat: number;
+  legal: number[];
+  isMoving: boolean;
+  reducedMotion: boolean;
+  showCaptureHints: boolean;
+  compactPawns: boolean;
+};
+
+type PawnKind = 'track' | 'cluster' | 'base' | 'goal';
+
+type PawnView = {
+  seat: number;
+  token: number;
+  sprite: Sprite;
+  glow: Sprite;
+  /** Current resting position in board design units. */
+  restX: number;
+  restY: number;
+  baseScaleX: number;
+  baseScaleY: number;
+  kind: PawnKind;
+  legal: boolean;
+  threatened: boolean;
+  selected: boolean;
+  hover: boolean;
+  flying: boolean;
+  visible: boolean;
+};
+
+type Change = { seat: number; token: number; from: BoardToken; to: BoardToken };
+
+type CaptureFlight = {
+  seat: number;
+  token: number;
+  points: UnitPoint[];
+  lengths: number[];
+  total: number;
+  startAt: number;
+  duration: number;
+  spin: number;
+};
+
+type Flight = {
+  seat: number;
+  token: number;
+  mode: 'deploy' | 'move' | 'home' | 'goal';
+  points: UnitPoint[];
+  lengths: number[];
+  total: number;
+  moveDuration: number;
+  hop: number;
+  launchScale: number;
+  targetSize: number;
+  elapsed: number;
+  landed: boolean;
+  goalFx: boolean;
+  capture: CaptureFlight | null;
+  finishAt: number;
+  lastSegment: number;
+  targetTokens: BoardToken[][];
+};
+
+type Effect = {
+  graphic: Graphics;
+  elapsed: number;
+  duration: number;
+  scaleTo: number;
+};
+
+const FALLBACK_PAWN_SIZES: PawnSizes = { track: 38, cluster: 24, base: 52, goal: 22 };
+const COMPACT_PAWN_SIZES: PawnSizes = { track: 36, cluster: 24, base: 46, goal: 22 };
+const REFERENCE_BOARD_PX = 540;
+/** Extra canvas margin around the board so edge pawns never clip. */
+const CANVAS_MARGIN = 0.055;
+const MAX_RESOLUTION = 2;
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+const sameToken = (a: BoardToken | undefined, b: BoardToken | undefined) =>
+  !!a && !!b && a.kind === b.kind && a.progress === b.progress;
+
+function diffTokens(prev: BoardToken[][], next: BoardToken[][]): Change[] {
+  const changes: Change[] = [];
+  const seats = Math.max(prev.length, next.length);
+  for (let seat = 0; seat < seats; seat += 1) {
+    const prevSeat = prev[seat] || [];
+    const nextSeat = next[seat] || [];
+    const count = Math.max(prevSeat.length, nextSeat.length);
+    for (let token = 0; token < count; token += 1) {
+      const from = prevSeat[token];
+      const to = nextSeat[token];
+      if (!from || !to) continue;
+      if (!sameToken(from, to)) changes.push({ seat, token, from, to });
+    }
+  }
+  return changes;
+}
+
+/**
+ * The board renderer. Everything visual lives here; React only pushes state and
+ * receives one callback while a move animates. Positions are written to Pixi
+ * display objects from the ticker, never through React state, so a timer or a
+ * chat message re-render can never restart or interrupt a pawn's flight.
+ */
+export class BoardScene {
+  private app = new Application();
+  private readonly canvasHost: HTMLElement;
+  private readonly onActivate: (tokenIdx: number) => void;
+
+  private root = new Container();
+  private boardLayer = new Container();
+  private overlayLayer = new Container();
+  private pawnLayer = new Container();
+  private fxLayer = new Container();
+  private badges: Array<{ container: Container; bg: Graphics; label: Text; seat: number }> = [];
+  private inactiveVeils: Graphics[] = [];
+  private activeYardRings: Graphics[] = [];
+  private deployGlows: Sprite[] = [];
+  private deployGlowScale: number[] = [];
+
+  private pawnTextures: Texture[] = [];
+  private glowTexture: Texture | null = null;
+  private pawns: PawnView[] = [];
+
+  private state: BoardSceneState | null = null;
+  private pendingState: BoardSceneState | null = null;
+  private lastTokens: BoardToken[][] | null = null;
+  private threatened = new Set<string>();
+
+  private flight: Flight | null = null;
+  private effects: Effect[] = [];
+  private pulse = 0;
+  private keyboardIndex = -1;
+  private lockedUntil = 0;
+  private lastActivation = 0;
+
+  private ready = false;
+  private disposed = false;
+  private resizeObserver: ResizeObserver | null = null;
+  private resizeFrame = 0;
+  private onVisibility = () => this.updateTicker();
+
+  constructor(options: {
+    canvasHost: HTMLElement;
+    onActivate: (tokenIdx: number) => void;
+  }) {
+    this.canvasHost = options.canvasHost;
+    this.onActivate = options.onActivate;
+  }
+
+  async init(): Promise<void> {
+    const bounds = this.canvasHost.getBoundingClientRect();
+    const resolution = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, MAX_RESOLUTION);
+
+    await this.app.init({
+      width: Math.max(1, Math.round(bounds.width)),
+      height: Math.max(1, Math.round(bounds.height)),
+      backgroundAlpha: 0,
+      antialias: false,
+      autoDensity: true,
+      resolution,
+      preference: 'webgl',
+      powerPreference: 'high-performance',
+      autoStart: false,
+    });
+
+    if (this.disposed) {
+      this.app.destroy({ removeView: true }, { children: true });
+      return;
+    }
+
+    const canvas = this.app.canvas;
+    canvas.className = 'board-pixi-canvas-el';
+    canvas.setAttribute('aria-hidden', 'true');
+    // Let the page scroll when a gesture starts on the board; a tap still
+    // reaches the Pixi hit test, a drag is treated as a scroll by the browser.
+    canvas.style.touchAction = 'manipulation';
+    this.canvasHost.appendChild(canvas);
+
+    this.app.stage.eventMode = 'static';
+    // The board is drawn in 0..BOARD_DESIGN coordinates; pivot on its centre so
+    // the whole scene can be positioned and scaled as one unit.
+    this.root.pivot.set(BOARD_DESIGN / 2, BOARD_DESIGN / 2);
+    this.root.addChild(this.boardLayer, this.overlayLayer, this.pawnLayer, this.fxLayer);
+    this.app.stage.addChild(this.root);
+    this.pawnLayer.sortableChildren = true;
+
+    this.pawnTextures = createPawnTextures(this.app.renderer);
+    this.glowTexture = createGlowTexture();
+
+    this.buildBoard();
+    this.buildOverlays();
+    this.buildPawns();
+    this.installDebugApi();
+
+    this.resizeObserver = new ResizeObserver(() => this.scheduleResize());
+    this.resizeObserver.observe(this.canvasHost);
+    document.addEventListener('visibilitychange', this.onVisibility);
+
+    this.app.ticker.add(this.tick);
+    this.resize();
+    this.ready = true;
+    this.app.render();
+
+    if (this.pendingState) {
+      this.setState(this.pendingState);
+      this.pendingState = null;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Public API                                                          */
+  /* ------------------------------------------------------------------ */
+
+  setState(next: BoardSceneState): void {
+    if (!this.ready) {
+      this.pendingState = next;
+      return;
+    }
+
+    const previous = this.state;
+    this.state = next;
+    this.threatened = this.computeThreatened();
+    this.applyPawnState();
+
+    if (!previous) {
+      this.lastTokens = next.tokens;
+      this.layoutResting();
+      this.renderNow();
+      return;
+    }
+
+    const changes = diffTokens(previous.tokens, next.tokens);
+    if (changes.length === 0) {
+      // An unrelated React update (timer tick, chat, player panel): update
+      // appearance only. No animation is restarted, no pawn is repositioned.
+      this.layoutResting();
+      this.renderNow();
+      return;
+    }
+
+    this.lockedUntil = 0;
+
+    const reduced = next.reducedMotion || prefersReducedMotion();
+    if (this.flight) {
+      // Keep the current flight; reconcile against the newest snapshot once it
+      // lands instead of snapping or restarting.
+      this.renderNow();
+      return;
+    }
+
+    if (reduced) {
+      this.lastTokens = next.tokens;
+      this.layoutResting();
+      this.renderNow();
+      return;
+    }
+
+    this.startFlight(changes, next.tokens);
+    this.renderNow();
+  }
+
+  cycleSelection(direction: number): boolean {
+    const tokens = this.selectableTokens();
+    if (tokens.length === 0) return false;
+    const current = this.keyboardIndex < 0 ? -1 : tokens.indexOf(this.keyboardIndex);
+    const nextIndex =
+      current < 0
+        ? direction > 0
+          ? 0
+          : tokens.length - 1
+        : (current + direction + tokens.length) % tokens.length;
+    this.keyboardIndex = tokens[nextIndex];
+    this.applyPawnState();
+    this.ensureTicker();
+    this.renderNow();
+    return true;
+  }
+
+  commitSelection(): boolean {
+    const tokens = this.selectableTokens();
+    const token = this.keyboardIndex >= 0 && tokens.includes(this.keyboardIndex) ? this.keyboardIndex : tokens[0];
+    if (token === undefined) return false;
+    this.activateToken(token);
+    return true;
+  }
+
+  clearSelection(): void {
+    this.keyboardIndex = -1;
+    this.applyPawnState();
+    this.renderNow();
+  }
+
+  destroy(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.ready = false;
+    if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    const api = (window as unknown as { __LUDO_BOARD__?: unknown }).__LUDO_BOARD__;
+    if (api && (api as { scene?: unknown }).scene === this) {
+      delete (window as unknown as { __LUDO_BOARD__?: unknown }).__LUDO_BOARD__;
+    }
+    try {
+      this.app.ticker?.remove(this.tick);
+      this.app.destroy({ removeView: true }, { children: true });
+    } catch (error) {
+      console.warn('[BoardScene] teardown failed', error);
+    }
+    this.pawnTextures.forEach((texture) => texture.destroy(true));
+    this.pawnTextures = [];
+    this.glowTexture?.destroy(true);
+    this.glowTexture = null;
+    this.pawns = [];
+    this.effects = [];
+    this.flight = null;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Board art                                                           */
+  /* ------------------------------------------------------------------ */
+
+  private buildBoard(): void {
+    const g = new Graphics();
+
+    // Grout plate + gilded rim, matching the DOM frame's enamel tablet.
+    g.roundRect(0, 0, BOARD_DESIGN, BOARD_DESIGN, 56).fill(BOARD_COLORS.grout);
+    g.roundRect(3, 3, BOARD_DESIGN - 6, BOARD_DESIGN - 6, 54).stroke({
+      width: 4,
+      color: 0xffc83d,
+      alpha: 0.2,
+    });
+
+    for (let seat = 0; seat < 4; seat += 1) this.paintYard(g, seat);
+
+    // 72 playable cells: 52 outer-track cells + 4x5 home lanes.
+    for (let abs = 0; abs < 52; abs += 1) {
+      const cell = TRACK_COORDS[abs];
+      const startSeat = Object.keys(START_TRACK_CELL).find(
+        (key) => START_TRACK_CELL[Number(key)] === abs
+      );
+      if (startSeat !== undefined) {
+        this.paintCell(g, cell, seatStyle(Number(startSeat)).start, true);
+        this.paintChevron(g, cell, START_DIRECTION[Number(startSeat)]);
+      } else if (SAFE_CELLS.has(abs) && (abs === 8 || abs === 21 || abs === 34 || abs === 47)) {
+        this.paintSafeCell(g, cell);
+      } else {
+        this.paintCell(g, cell, null, false);
+      }
+    }
+
+    for (let seat = 0; seat < 4; seat += 1) {
+      HOME_LANE_COORDS[seat].forEach((cell) => {
+        this.paintCell(g, cell, seatStyle(seat).lane, false);
+      });
+    }
+
+    this.paintCentre(g);
+    this.boardLayer.addChild(g);
+  }
+
+  private paintCell(
+    g: Graphics,
+    cell: { col: number; row: number },
+    ribbon: readonly [string, string, string] | null,
+    isStart: boolean
+  ): void {
+    const x = cell.col * 100;
+    const y = cell.row * 100;
+    const base = ribbon ? ribbon[1] : BOARD_COLORS.ivory;
+
+    g.rect(x + 1, y + 1, 98, 98).fill(base);
+
+    if (ribbon) {
+      // Enamel ribbon: light 158deg top, deep bottom.
+      g.rect(x + 1, y + 1, 98, 62).fill({ color: ribbon[0], alpha: isStart ? 0.55 : 0.45 });
+      g.rect(x + 1, y + 70, 98, 29).fill({ color: ribbon[2], alpha: isStart ? 0.4 : 0.32 });
+      g.rect(x + 1, y + 1, 98, 16).fill({ color: '#ffffff', alpha: 0.26 });
+    } else {
+      g.rect(x + 1, y + 1, 98, 56).fill({ color: BOARD_COLORS.ivoryTop, alpha: 0.62 });
+      g.rect(x + 1, y + 70, 98, 29).fill({ color: BOARD_COLORS.ivoryWarm, alpha: 0.75 });
+      g.rect(x + 1, y + 84, 98, 15).fill({ color: '#7a582a', alpha: 0.12 });
+      g.rect(x + 1, y + 1, 98, 10).fill({ color: '#ffffff', alpha: 0.42 });
+    }
+
+    g.rect(x, y, 100, 100).stroke({ width: 1, color: ribbon ? 0x000000 : 0xecd8be, alpha: ribbon ? 0.16 : 0.85 });
+  }
+
+  private paintSafeCell(g: Graphics, cell: { col: number; row: number }): void {
+    const x = cell.col * 100;
+    const y = cell.row * 100;
+    g.rect(x + 1, y + 1, 98, 98).fill(BOARD_COLORS.safe);
+    g.circle(x + 50, y + 44, 46).fill({ color: BOARD_COLORS.safeCore, alpha: 0.85 });
+    g.rect(x + 1, y + 1, 98, 12).fill({ color: '#ffffff', alpha: 0.6 });
+    g.rect(x, y, 100, 100).stroke({ width: 1, color: 0xd4af37, alpha: 0.35 });
+
+    const cx = x + 50;
+    const cy = y + 50;
+    g.circle(cx, cy, 29).fill({ color: '#fef3c7', alpha: 0.72 }).stroke({ width: 2.6, color: 0xd4af37, alpha: 0.85 });
+    g.circle(cx, cy, 23).fill({ color: '#fde68a', alpha: 0.42 }).stroke({ width: 1.8, color: 0xf59e0b, alpha: 0.8 });
+
+    const points: number[] = [];
+    const outer = 18;
+    const inner = 7.6;
+    for (let i = 0; i < 16; i += 1) {
+      const radius = i % 2 === 0 ? outer : inner;
+      const angle = (Math.PI / 8) * i - Math.PI / 2;
+      points.push(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+    }
+    g.poly(points).fill('#f7c948').stroke({ width: 2, color: '#b45309' });
+    g.circle(cx, cy - 2.5, 3.4).fill({ color: '#ffffff', alpha: 0.85 });
+  }
+
+  private paintChevron(
+    g: Graphics,
+    cell: { col: number; row: number },
+    direction: 'right' | 'down' | 'left' | 'up'
+  ): void {
+    const cx = cell.col * 100 + 82;
+    const cy = cell.row * 100 + 19;
+    g.circle(cx, cy, 14).fill({ color: 0x100c20, alpha: 0.78 }).stroke({
+      width: 2.4,
+      color: 0xffe2a0,
+      alpha: 0.9,
+    });
+
+    const a = 4.4;
+    const b = 6.2;
+    const shape: Record<typeof direction, number[]> = {
+      right: [cx - a, cy - b, cx + b, cy, cx - a, cy + b],
+      down: [cx - b, cy - a, cx, cy + b, cx + b, cy - a],
+      left: [cx + a, cy - b, cx - b, cy, cx + a, cy + b],
+      up: [cx - b, cy + a, cx, cy - b, cx + b, cy + a],
+    };
+    g.poly(shape[direction]).fill('#fff6dd');
+  }
+
+  private paintYard(g: Graphics, seat: number): void {
+    const style = seatStyle(seat);
+    const rect = YARD_RECTS[seat];
+    const x = rect.x * 100;
+    const y = rect.y * 100;
+    const size = rect.w * 100;
+
+    g.roundRect(x, y, size, size, 56).fill(style.yard[1]);
+    g.roundRect(x + 5, y + 5, size - 10, size - 10, 51).fill({ color: style.yard[0], alpha: 0.34 });
+    g.roundRect(x + 5, y + 5, size - 10, 230, 40).fill({ color: '#ffffff', alpha: 0.12 });
+    g.roundRect(x, y, size, size, 56).stroke({ width: 3, color: 0xffecc4, alpha: 0.32 });
+
+    // Inner cream plate (8% padding, like the CSS).
+    const pad = size * 0.08;
+    const inner = size - pad * 2;
+    g.roundRect(x + pad, y + pad, inner, inner, 42).fill('#f9efdc');
+    g.roundRect(x + pad + 4, y + pad + 4, inner - 8, inner * 0.42, 38).fill({ color: '#fffcf3', alpha: 0.85 });
+    g.roundRect(x + pad + 4, y + pad + inner * 0.62, inner - 8, inner * 0.34, 38).fill({
+      color: '#604016',
+      alpha: 0.05,
+    });
+    g.roundRect(x + pad, y + pad, inner, inner, 42).stroke({ width: 2, color: '#ffffff', alpha: 0.5 });
+
+    const radius = (SOCKET_UNITS * 100) / 2;
+    BASE_SOCKETS[seat].forEach((socket) => {
+      const sx = socket.x * 100;
+      const sy = socket.y * 100;
+      g.circle(sx, sy, radius).fill('#f8efdd');
+      g.circle(sx, sy + radius * 0.08, radius * 0.94).fill({ color: '#543612', alpha: 0.12 });
+      g.circle(sx, sy - radius * 0.14, radius * 0.86).fill({ color: '#ffffff', alpha: 0.92 });
+      g.circle(sx, sy, radius).stroke({ width: 7, color: style.socketRim });
+    });
+  }
+
+  private paintCentre(g: Graphics): void {
+    const x = CENTRE_RECT.x * 100;
+    const y = CENTRE_RECT.y * 100;
+    const size = CENTRE_RECT.w * 100;
+
+    g.rect(x, y, size, size).fill(BOARD_COLORS.ink);
+    g.rect(x, y, size, size).stroke({ width: 4, color: 0xffc83d, alpha: 0.45 });
+
+    const cx = x + size / 2;
+    const cy = y + size / 2;
+    const triangles: Array<{ seat: number; points: number[] }> = [
+      { seat: 0, points: [x, y, cx, cy, x, y + size] },
+      { seat: 1, points: [x, y, cx, cy, x + size, y] },
+      { seat: 2, points: [x + size, y, cx, cy, x + size, y + size] },
+      { seat: 3, points: [x, y + size, cx, cy, x + size, y + size] },
+    ];
+    triangles.forEach(({ seat, points }) => {
+      const style = seatStyle(seat);
+      g.poly(points).fill(style.lane[1]).stroke({ width: 1.6, color: 0xd4af37, alpha: 0.9 });
+      // Enamel sheen toward each quadrant's outer corner.
+      g.poly(points).fill({ color: style.lane[0], alpha: 0.18 });
+    });
+
+    // Gilded crown rosette.
+    g.circle(cx, cy, 34).fill(BOARD_COLORS.gold).stroke({ width: 4, color: BOARD_COLORS.crownDark });
+    g.circle(cx, cy - 8, 26).fill({ color: '#ffe9a6', alpha: 0.9 });
+    g.poly([
+      cx - 14, cy + 10,
+      cx - 14, cy - 3,
+      cx - 7, cy + 3,
+      cx, cy - 7,
+      cx + 7, cy + 3,
+      cx + 14, cy - 3,
+      cx + 14, cy + 10,
+    ])
+      .fill(BOARD_COLORS.crownDark)
+      .stroke({ width: 1.4, color: '#8a6212', alpha: 0.8 });
+    g.circle(cx, cy, 34).stroke({ width: 4, color: BOARD_COLORS.crownDark });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Dynamic layers                                                      */
+  /* ------------------------------------------------------------------ */
+
+  private buildOverlays(): void {
+    this.badges = [];
+    for (let seat = 0; seat < 4; seat += 1) {
+      const container = new Container();
+      const bg = new Graphics();
+      const label = new Text({
+        text: '',
+        style: {
+          fontFamily: 'Space Grotesk, system-ui, sans-serif',
+          fontSize: 24,
+          fontWeight: '800',
+          fill: '#ffffff',
+          letterSpacing: 1.4,
+        },
+      });
+      label.resolution = 3;
+      container.addChild(bg, label);
+      this.overlayLayer.addChild(container);
+      this.badges.push({ container, bg, label, seat });
+    }
+
+    this.inactiveVeils = [];
+    for (let seat = 0; seat < 4; seat += 1) {
+      const veil = new Graphics();
+      const rect = YARD_RECTS[seat];
+      veil.roundRect(rect.x * 100, rect.y * 100, rect.w * 100, rect.h * 100, 56).fill({
+        color: 0x100c20,
+        alpha: 0.4,
+      });
+      veil.visible = false;
+      this.overlayLayer.addChild(veil);
+      this.inactiveVeils.push(veil);
+    }
+
+    this.activeYardRings = [];
+    for (let seat = 0; seat < 4; seat += 1) {
+      const ring = new Graphics();
+      const rect = YARD_RECTS[seat];
+      ring
+        .roundRect(rect.x * 100 + 7, rect.y * 100 + 7, rect.w * 100 - 14, rect.h * 100 - 14, 50)
+        .stroke({ width: 7, color: 0xffc83d, alpha: 0.6 });
+      ring.visible = false;
+      this.overlayLayer.addChild(ring);
+      this.activeYardRings.push(ring);
+    }
+
+    this.deployGlows = [];
+    this.deployGlowScale = [];
+    for (let seat = 0; seat < 4; seat += 1) {
+      BASE_SOCKETS[seat].forEach((socket) => {
+        const glow = new Sprite(this.glowTexture!);
+        glow.anchor.set(0.5);
+        glow.width = SOCKET_UNITS * 100 * 2.1;
+        glow.height = SOCKET_UNITS * 100 * 2.1;
+        this.deployGlowScale.push(glow.scale.x);
+        glow.position.set(socket.x * 100, socket.y * 100);
+        glow.tint = 0xffc83d;
+        glow.visible = false;
+        glow.eventMode = 'none';
+        this.overlayLayer.addChild(glow);
+        this.deployGlows.push(glow);
+      });
+    }
+  }
+
+  private buildPawns(): void {
+    this.pawns = [];
+    for (let seat = 0; seat < 4; seat += 1) {
+      for (let token = 0; token < 4; token += 1) {
+        const texture = this.pawnTextures[seat] ?? this.pawnTextures[0];
+        const sprite = new Sprite(texture);
+        sprite.anchor.set(0.5);
+        sprite.eventMode = 'none';
+        sprite.hitArea = new Rectangle(-texture.width / 2, -texture.height / 2, texture.width, texture.height);
+
+        const glow = new Sprite(this.glowTexture!);
+        glow.anchor.set(0.5);
+        glow.tint = 0xffc83d;
+        glow.visible = false;
+        glow.eventMode = 'none';
+
+        const view: PawnView = {
+          seat,
+          token,
+          sprite,
+          glow,
+          restX: 0,
+          restY: 0,
+          baseScaleX: 1,
+          baseScaleY: 1,
+          kind: 'track',
+          legal: false,
+          threatened: false,
+          selected: false,
+          hover: false,
+          flying: false,
+          visible: true,
+        };
+
+        sprite.on('pointertap', () => this.activatePawn(view));
+        sprite.on('pointerover', () => {
+          view.hover = true;
+          this.ensureTicker();
+        });
+        sprite.on('pointerout', () => {
+          view.hover = false;
+        });
+
+        this.pawnLayer.addChild(glow, sprite);
+        this.pawns.push(view);
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* State -> visuals                                                    */
+  /* ------------------------------------------------------------------ */
+
+  private canAct(): boolean {
+    const state = this.state;
+    return (
+      !!state &&
+      !state.isMoving &&
+      !this.flight &&
+      state.localSeat >= 0 &&
+      state.localSeat === state.currentPlayer &&
+      state.legal.length > 0
+    );
+  }
+
+  private selectableTokens(): number[] {
+    return this.canAct() ? this.state!.legal.slice() : [];
+  }
+
+  private computeThreatened(): Set<string> {
+    const threatened = new Set<string>();
+    const state = this.state;
+    if (!state || !state.showCaptureHints || state.localSeat < 0) return threatened;
+    const myTokens = state.tokens[state.localSeat] || [];
+    myTokens.forEach((pos, tokenIdx) => {
+      if (pos.kind !== 'path') return;
+      const myCell = absoluteCell(state.localSeat as 0 | 1 | 2 | 3, pos.progress);
+      if (SAFE_CELLS.has(myCell)) return;
+      state.players.forEach((player) => {
+        if (player.seat === state.localSeat) return;
+        (state.tokens[player.seat] || []).forEach((opponent) => {
+          if (opponent.kind !== 'path' || opponent.progress >= 50) return;
+          const opponentCell = absoluteCell(player.seat as 0 | 1 | 2 | 3, opponent.progress);
+          let distance = (myCell - opponentCell + 52) % 52;
+          if (distance === 0) distance = 52;
+          if (distance >= 1 && distance <= 6 && opponent.progress + distance <= 50) {
+            threatened.add(`${state.localSeat}-${tokenIdx}`);
+          }
+        });
+      });
+    });
+    return threatened;
+  }
+
+  private pawnSizes(): PawnSizes {
+    const source = this.state?.compactPawns ? COMPACT_PAWN_SIZES : FALLBACK_PAWN_SIZES;
+    const scale = BOARD_DESIGN / REFERENCE_BOARD_PX;
+    return {
+      track: source.track * scale,
+      cluster: source.cluster * scale,
+      base: source.base * scale,
+      goal: source.goal * scale,
+    };
+  }
+
+  private applyPawnState(): void {
+    const state = this.state;
+    if (!state) return;
+    const activeSeats = new Set(state.players.map((player) => player.seat));
+    const canAct = this.canAct();
+    const selectable = this.selectableTokens();
+
+    this.pawns.forEach((pawn) => {
+      const token = state.tokens[pawn.seat]?.[pawn.token];
+      const isActive = activeSeats.has(pawn.seat) && !!token;
+      pawn.visible = isActive;
+      pawn.legal =
+        canAct &&
+        pawn.seat === state.localSeat &&
+        selectable.includes(pawn.token);
+      pawn.threatened = state.showCaptureHints && this.threatened.has(`${pawn.seat}-${pawn.token}`);
+      pawn.selected = pawn.legal && this.keyboardIndex === pawn.token;
+      pawn.sprite.visible = isActive || pawn.flying;
+      pawn.sprite.eventMode = pawn.legal && !pawn.flying ? 'static' : 'none';
+      pawn.sprite.cursor = pawn.legal ? 'pointer' : 'default';
+    });
+
+    // Yard hints and labels.
+    this.badges.forEach((badge) => {
+      const player = state.players.find((p) => p.seat === badge.seat);
+      this.updateBadge(badge, player ? player.name : 'VACANT', !!player);
+    });
+    this.inactiveVeils.forEach((veil, seat) => {
+      veil.visible = !activeSeats.has(seat);
+    });
+    this.activeYardRings.forEach((ring, seat) => {
+      ring.visible = state.currentPlayer === seat && state.isMoving !== true;
+    });
+
+    this.deployGlows.forEach((glow, index) => {
+      const seat = Math.floor(index / 4);
+      const token = index % 4;
+      const pawn = this.pawns.find((p) => p.seat === seat && p.token === token);
+      glow.visible = !!pawn?.legal && !state.isMoving;
+    });
+
+    this.updateTicker();
+  }
+
+  private updateBadge(
+    badge: { container: Container; bg: Graphics; label: Text; seat: number },
+    name: string,
+    active: boolean
+  ): void {
+    const text = name.toUpperCase();
+    if (badge.label.text !== text) badge.label.text = text;
+    badge.label.style.fill = active ? '#ffffff' : 'rgba(255,255,255,0.72)';
+
+    const width = Math.min(250, Math.max(70, badge.label.width + 22));
+    badge.bg.clear();
+    badge.bg.roundRect(0, 0, width, 36, 9).fill({ color: 0x100c20, alpha: 0.62 }).stroke({
+      width: 1.4,
+      color: 0xffe2a0,
+      alpha: 0.38,
+    });
+    badge.label.position.set((width - badge.label.width) / 2, (36 - badge.label.height) / 2);
+
+    const rect = YARD_RECTS[badge.seat];
+    const x = rect.x * 100;
+    const y = rect.y * 100;
+    const size = rect.w * 100;
+    const inset = 14;
+    if (badge.seat === 0) badge.container.position.set(x + inset, y + 9);
+    if (badge.seat === 1) badge.container.position.set(x + size - inset - width, y + 9);
+    if (badge.seat === 2) badge.container.position.set(x + size - inset - width, y + size - 45);
+    if (badge.seat === 3) badge.container.position.set(x + inset, y + size - 45);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Resting layout                                                      */
+  /* ------------------------------------------------------------------ */
+
+  private layoutResting(): void {
+    const state = this.state;
+    if (!state) return;
+    const sizes = this.pawnSizes();
+    const activeSeats = new Set(state.players.map((player) => player.seat));
+    const groups = new Map<string, PawnView[]>();
+
+    this.pawns.forEach((pawn) => {
+      if (pawn.flying) return;
+      const token = state.tokens[pawn.seat]?.[pawn.token];
+      if (!token || !activeSeats.has(pawn.seat)) return;
+      const key = occupancyKey(token, pawn.seat, pawn.token);
+      const list = groups.get(key);
+      if (list) list.push(pawn);
+      else groups.set(key, [pawn]);
+    });
+
+    groups.forEach((list, key) => {
+      // Stable order so a stack never shuffles between state updates.
+      list.sort((a, b) => a.seat - b.seat || a.token - b.token);
+      const count = list.length;
+      const packed = key.startsWith('lane-') || key.startsWith('goal-');
+      list.forEach((pawn, index) => {
+        const token = state.tokens[pawn.seat][pawn.token];
+        const anchor = tokenPoint(token, pawn.seat, pawn.token);
+        const offset = stackOffset(index, count, packed);
+        const kind: PawnKind =
+          count > 1
+            ? token.kind === 'base'
+              ? 'base'
+              : key.startsWith('goal-')
+              ? 'goal'
+              : 'cluster'
+            : token.kind === 'base'
+            ? 'base'
+            : token.kind === 'home' && token.progress >= 6
+            ? 'goal'
+            : 'track';
+
+        this.placePawn(pawn, anchor.x + offset.x, anchor.y + offset.y, sizes[kind], kind);
+      });
+    });
+  }
+
+  private placePawn(pawn: PawnView, x: number, y: number, size: number, kind: PawnKind): void {
+    pawn.restX = x * 100;
+    pawn.restY = y * 100;
+    pawn.kind = kind;
+    const height = size / PAWN_TEXTURE_ASPECT;
+    const texture = pawn.sprite.texture;
+    pawn.baseScaleX = (height * PAWN_TEXTURE_ASPECT) / texture.width;
+    pawn.baseScaleY = height / texture.height;
+    const width = size;
+
+    pawn.sprite.position.set(pawn.restX, pawn.restY);
+    pawn.sprite.scale.set(pawn.baseScaleX, pawn.baseScaleY);
+    pawn.sprite.zIndex = Math.round(pawn.restY * 10) + pawn.token;
+
+    pawn.glow.width = width * 1.9;
+    pawn.glow.height = width * 1.9;
+    pawn.glow.position.set(pawn.restX, pawn.restY);
+    pawn.glow.zIndex = pawn.sprite.zIndex - 1;
+    pawn.glow.visible = !pawn.flying && (pawn.legal || pawn.threatened || pawn.selected);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Movement animation                                                  */
+  /* ------------------------------------------------------------------ */
+
+  private startFlight(changes: Change[], targetTokens: BoardToken[][]): void {
+    const capturedChange = changes.find((c) => c.from.kind === 'path' && c.to.kind === 'base');
+    const mover =
+      changes.find((c) => c !== capturedChange && !(c.from.kind === 'path' && c.to.kind === 'base')) ??
+      changes.find((c) => c.from.kind === 'base' || c.to.kind !== 'base');
+
+    this.lastTokens = targetTokens;
+
+    if (!mover) {
+      this.layoutResting();
+      return;
+    }
+
+    const view = this.pawns.find((p) => p.seat === mover.seat && p.token === mover.token);
+    if (!view) {
+      this.layoutResting();
+      return;
+    }
+
+    const waypoints = tokenWaypoints(mover.from, mover.to, mover.seat, mover.token);
+    if (waypoints.length <= 1) {
+      this.layoutResting();
+      return;
+    }
+
+    const sizes = this.pawnSizes();
+    const mode: Flight['mode'] =
+      mover.from.kind === 'base'
+        ? 'deploy'
+        : mover.to.kind === 'home' && mover.to.progress >= 6
+        ? 'goal'
+        : mover.to.kind === 'home'
+        ? 'home'
+        : 'move';
+    const stepMs = mode === 'deploy' ? 240 : mode === 'goal' ? 210 : 170;
+
+    const designPoints = waypoints.map((p) => ({ x: p.x * 100, y: p.y * 100 }));
+    const { lengths, total } = measurePath(designPoints);
+    const segmentCount = Math.max(1, designPoints.length - 1);
+    const targetSize = mode === 'goal' ? sizes.goal : sizes.track;
+
+    const capture: CaptureFlight | null = (() => {
+      if (!capturedChange) return null;
+      const capturedView = this.pawns.find(
+        (p) => p.seat === capturedChange.seat && p.token === capturedChange.token
+      );
+      if (!capturedView) return null;
+      const points = captureWaypoints(
+        capturedChange.from,
+        capturedChange.seat,
+        capturedChange.token
+      ).map((p) => ({ x: p.x * 100, y: p.y * 100 }));
+      const measured = measurePath(points);
+      const startAt = segmentCount * stepMs + 80 + 120;
+      const duration = Math.max(240, (points.length - 1) * 28);
+      capturedView.flying = true;
+      capturedView.sprite.visible = true;
+      capturedView.glow.visible = false;
+      capturedView.sprite.zIndex = 9998 + capturedChange.token;
+      capturedView.baseScaleX = targetSize / capturedView.sprite.texture.width;
+      capturedView.baseScaleY = targetSize / capturedView.sprite.texture.height;
+      capturedView.sprite.scale.set(capturedView.baseScaleX, capturedView.baseScaleY);
+      capturedView.sprite.position.set(points[0].x, points[0].y);
+      capturedView.sprite.rotation = 0;
+      return {
+        seat: capturedChange.seat,
+        token: capturedChange.token,
+        points,
+        lengths: measured.lengths,
+        total: measured.total,
+        startAt,
+        duration,
+        spin: -Math.PI * 3,
+      };
+    })();
+
+    view.flying = true;
+    view.glow.visible = false;
+    view.sprite.visible = true;
+    view.sprite.zIndex = 10000;
+    view.sprite.rotation = 0;
+    view.baseScaleX = targetSize / view.sprite.texture.width;
+    view.baseScaleY = targetSize / view.sprite.texture.height;
+
+    const launchScale = mode === 'deploy' ? sizes.base / Math.max(1, targetSize) : 1;
+    view.sprite.position.set(designPoints[0].x, designPoints[0].y);
+    view.sprite.scale.set(view.baseScaleX * launchScale, view.baseScaleY * launchScale);
+
+    const moveDuration = segmentCount * stepMs;
+    const settleMs = 80;
+    const captureEnd = capture ? capture.startAt + capture.duration + 60 : 0;
+
+    this.flight = {
+      seat: mover.seat,
+      token: mover.token,
+      mode,
+      points: designPoints,
+      lengths,
+      total,
+      moveDuration,
+      hop: mode === 'deploy' ? 200 : mode === 'goal' ? 50 : 72,
+      launchScale,
+      targetSize,
+      elapsed: 0,
+      landed: false,
+      goalFx: mode === 'goal',
+      capture,
+      finishAt: Math.max(moveDuration + settleMs + 40, captureEnd),
+      lastSegment: 0,
+      targetTokens,
+    };
+
+    this.keyboardIndex = -1;
+    this.ensureTicker();
+  }
+
+  private advanceFlight(deltaMs: number): void {
+    const flight = this.flight;
+    if (!flight) return;
+    const view = this.pawns.find((p) => p.seat === flight.seat && p.token === flight.token);
+    if (!view) {
+      this.finishFlight();
+      return;
+    }
+
+    flight.elapsed += deltaMs;
+    const t = flight.elapsed;
+
+    if (t < flight.moveDuration) {
+      const progress = Math.min(1, t / flight.moveDuration);
+      const eased = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+      const sample = samplePath(flight.points, flight.lengths, flight.total, eased);
+      const arc = Math.sin(Math.PI * sample.u);
+      const squash = sample.u > 0.86 ? Math.sin(Math.PI * ((sample.u - 0.86) / 0.14)) : 0;
+      const launchScale =
+        flight.launchScale === 1 ? 1 : flight.launchScale + (1 - flight.launchScale) * eased;
+      view.sprite.position.set(
+        sample.x,
+        sample.y - arc * flight.hop
+      );
+      view.sprite.scale.set(
+        view.baseScaleX * (1 + 0.05 * squash + 0.02 * arc) * launchScale,
+        view.baseScaleY * (1 - 0.07 * squash + 0.03 * arc) * launchScale
+      );
+      if (sample.segment > flight.lastSegment) {
+        flight.lastSegment = sample.segment;
+        AudioEngine.playHop();
+      }
+    } else if (!flight.landed) {
+      flight.landed = true;
+      const end = flight.points[flight.points.length - 1];
+      view.sprite.position.set(end.x, end.y);
+      view.sprite.scale.set(view.baseScaleX, view.baseScaleY);
+
+      if (flight.capture) {
+        AudioEngine.playStrike();
+        this.spawnRing(end.x, end.y, 0xffc83d, 650, 2.6);
+      } else if (flight.goalFx) {
+        this.spawnRing(end.x, end.y, 0xffd76a, 760, 2.2);
+      }
+    }
+
+    if (flight.capture) {
+      const capture = flight.capture;
+      const capturedView = this.pawns.find(
+        (p) => p.seat === capture.seat && p.token === capture.token
+      );
+      const ct = t - capture.startAt;
+      if (capturedView && ct >= 0) {
+        const progress = Math.min(1, ct / capture.duration);
+        const eased = 1 - Math.pow(1 - progress, 2);
+        const sample = samplePath(capture.points, capture.lengths, capture.total, eased);
+        capturedView.sprite.position.set(sample.x, sample.y);
+        capturedView.sprite.rotation = capture.spin * eased;
+        const scale = 0.86 + 0.14 * eased;
+        capturedView.sprite.scale.set(capturedView.baseScaleX * scale, capturedView.baseScaleY * scale);
+      }
+    }
+
+    if (t >= flight.finishAt) this.finishFlight();
+  }
+
+  private finishFlight(): void {
+    const flight = this.flight;
+    if (!flight) return;
+
+    this.flight = null;
+    this.pawns.forEach((pawn) => {
+      pawn.flying = false;
+      pawn.sprite.rotation = 0;
+    });
+
+    if (flight.capture) AudioEngine.playExit();
+
+    this.lastTokens = this.state?.tokens ?? flight.targetTokens;
+    this.layoutResting();
+    this.reconcile();
+    this.updateTicker();
+    this.renderNow();
+  }
+
+  /** Animate the newest authoritative snapshot if it moved while we were busy. */
+  private reconcile(): void {
+    const state = this.state;
+    if (!state || this.flight) return;
+    const base = this.lastTokens ?? state.tokens;
+    const changes = diffTokens(base, state.tokens);
+    if (changes.length === 0) return;
+    const reduced = state.reducedMotion || prefersReducedMotion();
+    if (reduced) {
+      this.lastTokens = state.tokens;
+      this.layoutResting();
+      return;
+    }
+    this.startFlight(changes, state.tokens);
+  }
+
+  private activatePawn(view: PawnView): void {
+    if (!view.legal || !this.canAct()) return;
+    this.activateToken(view.token);
+  }
+
+  private activateToken(tokenIdx: number): void {
+    if (!this.canAct() || !this.state?.legal.includes(tokenIdx)) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now < this.lockedUntil) return;
+    if (now - this.lastActivation < 220) return;
+    this.lastActivation = now;
+    this.lockedUntil = now + 1600;
+    this.onActivate(tokenIdx);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Frame loop + effects                                                */
+  /* ------------------------------------------------------------------ */
+
+  private tick = (ticker: Ticker): void => {
+    if (this.disposed) return;
+    const delta = Math.min(48, ticker.deltaMS || 16.67);
+    this.pulse += delta / 1000;
+
+    if (this.flight) this.advanceFlight(delta);
+
+    if (this.effects.length > 0) {
+      this.effects = this.effects.filter((effect) => {
+        effect.elapsed += delta;
+        const progress = Math.min(1, effect.elapsed / effect.duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        effect.graphic.scale.set(1 + (effect.scaleTo - 1) * eased);
+        effect.graphic.alpha = 1 - progress;
+        if (progress >= 1) {
+          effect.graphic.destroy();
+          return false;
+        }
+        return true;
+      });
+    }
+
+    const pulseSin = Math.sin(this.pulse * 3.1);
+    this.pawns.forEach((pawn) => {
+      if (pawn.flying) return;
+      if (!pawn.legal && !pawn.threatened && !pawn.selected) {
+        if (pawn.glow.visible) pawn.glow.visible = false;
+        return;
+      }
+      const bob = pawn.legal ? -7 - 6 * (0.5 + 0.5 * pulseSin) : 0;
+      const lift = pawn.selected ? 1.08 : pawn.hover && pawn.legal ? 1.07 : 1;
+      const pulseScale = pawn.legal ? 1 + 0.03 * (0.5 + 0.5 * pulseSin) : 1;
+      pawn.sprite.position.set(pawn.restX, pawn.restY + bob);
+      pawn.sprite.scale.set(
+        pawn.baseScaleX * lift * pulseScale,
+        pawn.baseScaleY * lift * pulseScale
+      );
+      pawn.glow.visible = true;
+      pawn.glow.position.set(pawn.restX, pawn.restY + bob * 0.5);
+      pawn.glow.alpha = pawn.legal || pawn.selected ? 0.34 + 0.24 * (0.5 + 0.5 * pulseSin) : 0.3;
+      pawn.glow.tint = pawn.legal || pawn.selected ? 0xffc83d : 0xff5b6b;
+    });
+
+    this.deployGlows.forEach((glow, index) => {
+      if (!glow.visible) return;
+      const base = this.deployGlowScale[index] ?? 1;
+      glow.alpha = 0.28 + 0.26 * (0.5 + 0.5 * pulseSin);
+      const pulse = 1 + 0.04 * (0.5 + 0.5 * pulseSin);
+      glow.scale.set(base * pulse, base * pulse);
+    });
+
+    if (!this.flight && this.effects.length === 0 && !this.needsPulse()) {
+      this.app.ticker.stop();
+    }
+  };
+
+  private needsPulse(): boolean {
+    return this.pawns.some((pawn) => !pawn.flying && (pawn.legal || pawn.threatened || pawn.selected));
+  }
+
+  private spawnRing(x: number, y: number, color: number, duration: number, scaleTo: number): void {
+    const ring = new Graphics();
+    ring.circle(0, 0, 46).stroke({ width: 9, color, alpha: 0.95 });
+    ring.circle(0, 0, 30).stroke({ width: 4, color: 0xffffff, alpha: 0.55 });
+    ring.position.set(x, y);
+    this.fxLayer.addChild(ring);
+    this.effects.push({ graphic: ring, elapsed: 0, duration, scaleTo });
+    this.ensureTicker();
+  }
+
+  private ensureTicker(): void {
+    if (this.disposed || !this.ready) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (!this.app.ticker.started) this.app.ticker.start();
+  }
+
+  private updateTicker(): void {
+    if (this.disposed || !this.ready) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.app.ticker.stop();
+      return;
+    }
+    if (this.flight || this.effects.length > 0 || this.needsPulse()) this.ensureTicker();
+    else if (this.app.ticker.started) this.app.ticker.stop();
+    this.renderNow();
+  }
+
+  private renderNow(): void {
+    if (this.disposed || !this.ready) return;
+    this.app.render();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Sizing                                                              */
+  /* ------------------------------------------------------------------ */
+
+  private scheduleResize(): void {
+    if (this.resizeFrame) return;
+    this.resizeFrame = requestAnimationFrame(() => {
+      this.resizeFrame = 0;
+      this.resize();
+    });
+  }
+
+  resize(): void {
+    if (!this.ready || this.disposed) return;
+    const bounds = this.canvasHost.getBoundingClientRect();
+    if (bounds.width < 2 || bounds.height < 2) return;
+
+    const resolution = Math.min(
+      typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+      MAX_RESOLUTION
+    );
+    this.app.renderer.resize(bounds.width, bounds.height, resolution);
+
+    const boardPx = Math.min(bounds.width, bounds.height) / (1 + CANVAS_MARGIN * 2);
+    this.root.position.set(bounds.width / 2, bounds.height / 2);
+    this.root.scale.set(boardPx / BOARD_DESIGN);
+    this.renderNow();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Diagnostics (used by the browser audits)                            */
+  /* ------------------------------------------------------------------ */
+
+  private installDebugApi(): void {
+    const api = {
+      scene: this,
+      version: 1,
+      state: () => this.debugState(),
+      token: (seat: number, token: number) => this.debugPawn(seat, token),
+      sample: (seat: number, token: number) => this.debugPawn(seat, token),
+      activate: (seat: number, token: number) => {
+        const pawn = this.pawns.find((p) => p.seat === seat && p.token === token);
+        if (!pawn || !pawn.legal || pawn.seat !== this.state?.localSeat) return false;
+        this.activateToken(token);
+        return true;
+      },
+    };
+    (window as unknown as { __LUDO_BOARD__?: typeof api }).__LUDO_BOARD__ = api;
+  }
+
+  private debugState() {
+    const state = this.state;
+    if (!state) {
+      return { ready: this.ready, animating: false, seat: -1, currentPlayer: -1, legal: [], tokens: [], pawns: [] };
+    }
+    const rect = this.app.canvas.getBoundingClientRect();
+    return {
+      ready: this.ready,
+      animating: !!this.flight,
+      // True only while the ticker is driving frames (a move or a legal pulse).
+      tickerRunning: this.app.ticker.started,
+      seat: state.localSeat,
+      currentPlayer: state.currentPlayer,
+      legal: state.legal.slice(),
+      tokens: state.tokens.map((seatTokens) => seatTokens.map((t) => ({ kind: t.kind, progress: t.progress }))),
+      pawns: this.pawns
+        .filter((pawn) => pawn.visible || pawn.flying)
+        .map((pawn) => this.debugPawn(pawn.seat, pawn.token, rect)),
+    };
+  }
+
+  private debugPawn(seat: number, token: number, cachedRect?: DOMRect) {
+    const state = this.state;
+    const pawn = this.pawns.find((p) => p.seat === seat && p.token === token);
+    const position = state?.tokens[seat]?.[token];
+    if (!pawn || !position) {
+      return { seat, token, kind: null, progress: null, visible: false, legal: false, animating: false };
+    }
+    const rect = cachedRect ?? this.app.canvas.getBoundingClientRect();
+    const global = pawn.sprite.getGlobalPosition();
+    const width = pawn.sprite.width;
+    const height = pawn.sprite.height;
+    return {
+      seat,
+      token,
+      kind: position.kind,
+      progress: position.progress,
+      visible: pawn.sprite.visible,
+      legal: pawn.legal,
+      animating: pawn.flying,
+      x: pawn.sprite.position.x,
+      y: pawn.sprite.position.y,
+      width,
+      height,
+      screenX: rect.left + global.x,
+      screenY: rect.top + global.y,
+      screenWidth: width,
+      screenHeight: height,
+    };
+  }
+
+}
+
+/* -------------------------------------------------------------------------- */
+/* Path helpers (allocations only when a move starts)                         */
+/* -------------------------------------------------------------------------- */
+
+function measurePath(points: UnitPoint[]): { lengths: number[]; total: number } {
+  const lengths: number[] = [];
+  let total = 0;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const length = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y) || 1;
+    lengths.push(length);
+    total += length;
+  }
+  return { lengths, total };
+}
+
+function samplePath(
+  points: UnitPoint[],
+  lengths: number[],
+  total: number,
+  progress: number
+): { x: number; y: number; u: number; segment: number } {
+  if (points.length === 0) return { x: 0, y: 0, u: 0, segment: 0 };
+  if (points.length === 1) return { x: points[0].x, y: points[0].y, u: 0, segment: 0 };
+
+  let remaining = total * Math.min(1, Math.max(0, progress));
+  let segment = 0;
+  while (segment < lengths.length - 1 && remaining > lengths[segment]) {
+    remaining -= lengths[segment];
+    segment += 1;
+  }
+  const u = Math.min(1, Math.max(0, remaining / (lengths[segment] || 1)));
+  const from = points[segment];
+  const to = points[segment + 1] ?? from;
+  return {
+    x: from.x + (to.x - from.x) * u,
+    y: from.y + (to.y - from.y) * u,
+    u,
+    segment,
+  };
+}

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import assert from 'node:assert/strict';
 import { createLudoServer } from '../src/index.js';
 import { createTable, joinTable } from './helpers/ui-entry.js';
+import { pawnInfo, tapPawn, waitForLegalPawn, waitForPawn } from './helpers/pixi-board.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -134,32 +135,26 @@ async function runRealMultiplayerE2E() {
       { roomCode }
     );
 
-    // Wait for roll result and deployable socket glow in the browser DOM
-    await p0.waitForSelector('.base-socket-red.socket-can-deploy', { timeout: 4000 });
-    console.log('  - Red Yard Socket glowing with .socket-can-deploy ✅');
-
-    // Alice clicks the glowing base socket in the browser UI
-    await p0.evaluate(() => {
-      const el = (document.querySelector('.base-socket-red.socket-can-deploy .traditional-pawn-wrapper') ||
-        document.querySelector('.base-socket-red.socket-can-deploy')) as HTMLElement;
-      el?.click();
-    });
+    // Wait for the Pixi board to mark the yard pawn as a legal move, then click it.
+    await waitForLegalPawn(p0, 0, 0, 4000);
+    console.log('  - Red yard pawn glowing as a legal Pixi pawn ✅');
+    await tapPawn(p0, 0, 0);
 
     // Wait for the deployment flight to settle on the start cell (progress 0)
-    await p0.waitForSelector('.track-arm.track-left .cell-red-start .traditional-pawn-wrapper', { timeout: 8000 });
-    await p1.waitForSelector('.track-arm.track-left .cell-red-start .traditional-pawn-wrapper', { timeout: 8000 });
+    await waitForPawn(p0, 0, 0, { kind: 'path', progress: 0 });
+    await waitForPawn(p1, 0, 0, { kind: 'path', progress: 0 });
 
     // Assert server authoritative state
     assert.deepEqual(room.state.tokens[0][0], { kind: 'path', progress: 0 });
     assert.equal(room.state.currentPlayer, 0); // Bonus turn for rolling 6!
 
-    // Assert SVG DOM on both players
-    const p0Cell0Pawn = await p0.locator('.track-arm.track-left .cell-red-start .traditional-pawn-wrapper').count();
-    const p1Cell0Pawn = await p1.locator('.track-arm.track-left .cell-red-start .traditional-pawn-wrapper').count();
-    console.log(`  - Alice sees red pawn on start cell 0: ${p0Cell0Pawn === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
-    console.log(`  - Bob sees red pawn on start cell 0: ${p1Cell0Pawn === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
-    assert.equal(p0Cell0Pawn, 1);
-    assert.equal(p1Cell0Pawn, 1);
+    // Assert the rendered Pixi board on both players
+    const p0Cell0Pawn = await pawnInfo(p0, 0, 0);
+    const p1Cell0Pawn = await pawnInfo(p1, 0, 0);
+    console.log(`  - Alice sees red pawn on start cell 0: ${p0Cell0Pawn.kind === 'path' && p0Cell0Pawn.progress === 0 ? 'PASS ✅' : 'FAIL ❌'}`);
+    console.log(`  - Bob sees red pawn on start cell 0: ${p1Cell0Pawn.kind === 'path' && p1Cell0Pawn.progress === 0 ? 'PASS ✅' : 'FAIL ❌'}`);
+    assert.deepEqual({ kind: p0Cell0Pawn.kind, progress: p0Cell0Pawn.progress }, { kind: 'path', progress: 0 });
+    assert.deepEqual({ kind: p1Cell0Pawn.kind, progress: p1Cell0Pawn.progress }, { kind: 'path', progress: 0 });
 
     // Step 5: Advance through outer circuit to Cell 50 (progress 50) using 10 rounds of 5 steps
     console.log('\n[Step 5] Alice advances red pawn across outer circuit to Cell 50 (10 rounds of 5)...');
@@ -223,15 +218,13 @@ async function runRealMultiplayerE2E() {
     assert.deepEqual(room.state.tokens[0][0], { kind: 'path', progress: 50 });
     console.log('  - Server state: Red token at { kind: "path", progress: 50 } ✅');
 
-    // Assert SVG DOM on both players
-    // Cell 50 is in .track-left, 2nd row (Row 7), 1st cell
-    await p0.waitForSelector('.track-arm.track-left .cell-track:has(.traditional-pawn-wrapper)', { timeout: 8000 });
-    await p1.waitForSelector('.track-arm.track-left .cell-track:has(.traditional-pawn-wrapper)', { timeout: 8000 });
-    const p0Cell50Pawn = await p0.locator('.track-arm.track-left .cell-track:has(.traditional-pawn-wrapper)').first().count();
-    const p1Cell50Pawn = await p1.locator('.track-arm.track-left .cell-track:has(.traditional-pawn-wrapper)').first().count();
-    console.log(`  - Alice sees red pawn on junction cell 50: ${p0Cell50Pawn === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
-    console.log(`  - Bob sees red pawn on junction cell 50: ${p1Cell50Pawn === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
-    assert.equal(p0Cell50Pawn, 1);
+    // Assert the rendered Pixi board on both players
+    // Cell 50 is the junction cell just before the red home lane.
+    const p0Cell50Pawn = await waitForPawn(p0, 0, 0, { kind: 'path', progress: 50 });
+    const p1Cell50Pawn = await waitForPawn(p1, 0, 0, { kind: 'path', progress: 50 });
+    console.log(`  - Alice sees red pawn on junction cell 50: ${p0Cell50Pawn.progress === 50 ? 'PASS ✅' : 'FAIL ❌'}`);
+    console.log(`  - Bob sees red pawn on junction cell 50: ${p1Cell50Pawn.progress === 50 ? 'PASS ✅' : 'FAIL ❌'}`);
+    assert.equal(p0Cell50Pawn.progress, 50);
 
     // Capture screenshot immediately before home entry
     await p0.screenshot({ path: path.join(outDir, 'real_multiplayer_red_at_cell_50.png') });
@@ -290,15 +283,13 @@ async function runRealMultiplayerE2E() {
     assert.deepEqual(room.state.tokens[0][0], { kind: 'home', progress: 1 });
     console.log('  - Server authoritative state: Red token at { kind: "home", progress: 1 } ✅');
 
-    // Assert SVG DOM: pawn rendered inside Red Home Lane Cell 0
-    await p0.waitForSelector('.cell-red-lane:has(.traditional-pawn-wrapper)', { timeout: 8000 });
-    await p1.waitForSelector('.cell-red-lane:has(.traditional-pawn-wrapper)', { timeout: 8000 });
-    const p0Home0Pawn = await p0.locator('.cell-red-lane').first().locator('.traditional-pawn-wrapper').count();
-    const p1Home0Pawn = await p1.locator('.cell-red-lane').first().locator('.traditional-pawn-wrapper').count();
-    console.log(`  - Alice sees red pawn inside first red home lane cell: ${p0Home0Pawn === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
-    console.log(`  - Bob sees red pawn inside first red home lane cell: ${p1Home0Pawn === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
-    assert.equal(p0Home0Pawn, 1);
-    assert.equal(p1Home0Pawn, 1);
+    // Assert the rendered Pixi board: pawn sits in Red Home Lane Cell 0.
+    const p0Home0Pawn = await waitForPawn(p0, 0, 0, { kind: 'home', progress: 1 });
+    const p1Home0Pawn = await waitForPawn(p1, 0, 0, { kind: 'home', progress: 1 });
+    console.log(`  - Alice sees red pawn inside first red home lane cell: ${p0Home0Pawn.progress === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+    console.log(`  - Bob sees red pawn inside first red home lane cell: ${p1Home0Pawn.progress === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+    assert.equal(p0Home0Pawn.progress, 1);
+    assert.equal(p1Home0Pawn.progress, 1);
 
     // Capture screenshot of home lane entry
     await p0.screenshot({ path: path.join(outDir, 'real_multiplayer_red_entering_home_lane.png') });
@@ -354,18 +345,8 @@ async function runRealMultiplayerE2E() {
 
       assert.deepEqual(room.state.tokens[0][0], { kind: 'home', progress: hp });
       const cellIdx = hp - 1;
-      await p0
-        .waitForFunction(
-          (idx) => {
-            const cells = document.querySelectorAll('.cell-red-lane');
-            return !!cells[idx]?.querySelector('.traditional-pawn-wrapper');
-          },
-          cellIdx,
-          { timeout: 8000 }
-        )
-        .catch(() => undefined);
-      const inLane = await p0.locator('.cell-red-lane').nth(cellIdx).locator('.traditional-pawn-wrapper').count();
-      assert.equal(inLane, 1);
+      const inLane = await waitForPawn(p0, 0, 0, { kind: 'home', progress: hp });
+      assert.equal(inLane.progress, hp);
       console.log(`  - Red pawn in home lane cell ${cellIdx} (home progress ${hp}): PASS ✅`);
     }
 
@@ -419,10 +400,9 @@ async function runRealMultiplayerE2E() {
     await sleep(750);
 
     assert.deepEqual(room.state.tokens[0][0], { kind: 'home', progress: 6 });
-    await p0.waitForSelector('.goal-quadrant-red .traditional-pawn-wrapper', { timeout: 8000 });
-    const inGoal = await p0.locator('.goal-quadrant-red .traditional-pawn-wrapper').count();
-    console.log(`  - Red pawn in Center Victory Goal: ${inGoal === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
-    assert.equal(inGoal, 1);
+    const inGoal = await waitForPawn(p0, 0, 0, { kind: 'home', progress: 6 });
+    console.log(`  - Red pawn in Center Victory Goal: ${inGoal.progress === 6 ? 'PASS ✅' : 'FAIL ❌'}`);
+    assert.equal(inGoal.progress, 6);
     await p0.screenshot({ path: path.join(outDir, 'real_multiplayer_red_center_goal.png') });
 
     await ctx0.close();
@@ -492,10 +472,9 @@ async function runRealMultiplayerE2E() {
     assert.deepEqual(room4.state.tokens[1][0], { kind: 'home', progress: 1 });
     await sleep(750);
 
-    await pageHost.waitForSelector('.cell-green-lane .traditional-pawn-wrapper', { timeout: 8000 });
-    const greenInHome = await pageHost.locator('.cell-green-lane .traditional-pawn-wrapper').count();
-    console.log(`  - Green pawn inside first green home lane cell: ${greenInHome === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
-    assert.equal(greenInHome, 1);
+    const greenInHome = await waitForPawn(pageHost, 1, 0, { kind: 'home', progress: 1 });
+    console.log(`  - Green pawn inside first green home lane cell: ${greenInHome.progress === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+    assert.equal(greenInHome.progress, 1);
     await pageHost.screenshot({ path: path.join(outDir, 'real_multiplayer_green_entering_home_lane.png') });
 
     // --- YELLOW (Seat 2): Deploy on 26, advance 50 steps to Cell 24, enter Yellow Home Lane ---
@@ -523,10 +502,9 @@ async function runRealMultiplayerE2E() {
     assert.deepEqual(room4.state.tokens[2][0], { kind: 'home', progress: 1 });
     await sleep(750);
 
-    await pageHost.waitForSelector('.cell-yellow-lane .traditional-pawn-wrapper', { timeout: 8000 });
-    const yellowInHome = await pageHost.locator('.cell-yellow-lane .traditional-pawn-wrapper').count();
-    console.log(`  - Yellow pawn inside first yellow home lane cell: ${yellowInHome === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
-    assert.equal(yellowInHome, 1);
+    const yellowInHome = await waitForPawn(pageHost, 2, 0, { kind: 'home', progress: 1 });
+    console.log(`  - Yellow pawn inside first yellow home lane cell: ${yellowInHome.progress === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+    assert.equal(yellowInHome.progress, 1);
     await pageHost.screenshot({ path: path.join(outDir, 'real_multiplayer_yellow_entering_home_lane.png') });
 
     // --- BLUE (Seat 3): Deploy on 39, advance 50 steps to Cell 37, enter Blue Home Lane ---
@@ -554,10 +532,9 @@ async function runRealMultiplayerE2E() {
     assert.deepEqual(room4.state.tokens[3][0], { kind: 'home', progress: 1 });
     await sleep(750);
 
-    await pageHost.waitForSelector('.cell-blue-lane .traditional-pawn-wrapper', { timeout: 8000 });
-    const blueInHome = await pageHost.locator('.cell-blue-lane .traditional-pawn-wrapper').count();
-    console.log(`  - Blue pawn inside first blue home lane cell: ${blueInHome === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
-    assert.equal(blueInHome, 1);
+    const blueInHome = await waitForPawn(pageHost, 3, 0, { kind: 'home', progress: 1 });
+    console.log(`  - Blue pawn inside first blue home lane cell: ${blueInHome.progress === 1 ? 'PASS ✅' : 'FAIL ❌'}`);
+    assert.equal(blueInHome.progress, 1);
     await pageHost.screenshot({ path: path.join(outDir, 'real_multiplayer_blue_entering_home_lane.png') });
 
     // Composite overview with all 4 colors in home lane
