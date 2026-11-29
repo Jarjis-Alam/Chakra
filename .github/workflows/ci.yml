@@ -33,3 +33,10 @@ jobs:
 
       - name: Test
         run: pnpm test:all
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The audits serve the production build on ports 3001/5173/4175 and drive it in Chromium.
+      - name: Playwright audits
+        run: pnpm --filter @ludo/server test:audits

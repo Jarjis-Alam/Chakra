@@ -193,7 +193,7 @@ pnpm test:server     # server integration and netcode (37 tests)
 pnpm test:all        # both suites (85 tests)
 ```
 
-`.github/workflows/ci.yml` runs the install, the workspace build, `pnpm typecheck` and `pnpm test:all` on every push to `main` and on pull requests. The CI suite does not run the Playwright audits, which need a browser install.
+`.github/workflows/ci.yml` runs the install, the workspace build, `pnpm typecheck`, `pnpm test:all` and the Playwright audits on every push to `main` and on pull requests. CI installs Chromium once (`pnpm exec playwright install --with-deps chromium`) before running the audits.
 
 Browser-level scripts require a production build and, for Playwright, one browser install:
 
