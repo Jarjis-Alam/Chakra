@@ -9,6 +9,20 @@ jobs:
   verify:
     name: Typecheck, build and tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ludo
+          POSTGRES_PASSWORD: ludo
+          POSTGRES_DB: ludo_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
 
@@ -31,7 +45,10 @@ jobs:
       - name: Typecheck client
         run: pnpm typecheck
 
+      # postgres-persistence.test.ts connects to a real database; the local default is a unix socket.
       - name: Test
+        env:
+          DATABASE_URL: postgresql://ludo:ludo@127.0.0.1:5432/ludo_db
         run: pnpm test:all
 
       - name: Install Chromium
