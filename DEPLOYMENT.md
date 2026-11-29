@@ -117,7 +117,7 @@ Render hosts the persistent Node.js Express server running the authoritative Lud
 | **Branch** | `main` | Production branch |
 | **Root Directory** | *(leave empty)* | Uses repository root |
 | **Runtime** | `Node` | Standard Node runtime |
-| **Build Command** | `npm install -g pnpm@9.15.0 && pnpm --dir ludo install --frozen-lockfile && pnpm --dir ludo --filter @ludo/game-engine build && pnpm --dir ludo --filter @ludo/server build` | Installs workspace deps and builds packages |
+| **Build Command** | `npm install -g pnpm@9.15.0 && pnpm install --frozen-lockfile && pnpm --filter @ludo/game-engine build && pnpm --filter @ludo/server build` | Installs workspace deps and builds packages |
 | **Start Command** | `node ludo/apps/server/dist/index.js` | Runs the compiled server entry point |
 | **Instance Type** | `Free` | Zero cost |
 
@@ -190,10 +190,9 @@ Vercel hosts the static React single-page application.
 | :--- | :--- | :--- |
 | **Framework Preset** | `Vite` | Auto-detected |
 | **Root Directory** | `./` | Monorepo root |
-| **Build Command** | `pnpm --dir ludo --filter @ludo/game-engine build && pnpm --dir ludo --filter @ludo/web build` | Builds engine package, then Vite web app |
+| **Build Command** | `pnpm --filter @ludo/game-engine build && pnpm --filter @ludo/web build` | Builds engine package, then Vite web app |
 | **Output Directory** | `ludo/apps/web/dist` | Location of Vite production build |
 
-*(If you initialized your Git repo directly inside the `ludo/` folder, use Root Directory: `./`, Build Command: `pnpm --filter @ludo/game-engine build && pnpm --filter @ludo/web build`, and Output Directory: `apps/web/dist`).*
 
 ### Step 3: Configure Environment Variables
 Under **Environment Variables**:
@@ -221,11 +220,9 @@ Under **Environment Variables**:
 | File | Use when |
 | :--- | :--- |
 | `vercel.json` (repository root) | **Canonical.** Vercel project root = repository root, which is what the instructions above assume. |
-| `ludo/vercel.json` | Only when the Vercel project root is the `ludo/` workspace folder. Build and output paths are relative to it. |
 | `ludo/apps/web/vercel.json` | Only when the Vercel project root is `ludo/apps/web`. The engine package is still installed from the workspace above it, so the root layout above remains the safer choice. |
 | `render.yaml` (repository root) | **Canonical** Render blueprint for the API. |
-| `package.json` / `pnpm-lock.yaml` at the root | Root proxy scripts and dev tooling; the application workspace is `ludo/`. |
-| `ludo/package.json` / `ludo/pnpm-lock.yaml` | The workspace itself — both hosting providers install from here (`pnpm --dir ludo install --frozen-lockfile`). |
+| `package.json` / `pnpm-workspace.yaml` / `pnpm-lock.yaml` at the root | The single workspace manifest and lockfile — both hosting providers install from here (`pnpm install --frozen-lockfile`). |
 
 ## Phase 4 — Post-Deployment Verification Test Plan
 

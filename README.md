@@ -74,11 +74,13 @@ Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine
 ```text
 .
 ├── docs/                     # Audits and the curated screenshot set
-├── ludo/                     # Application workspace (pnpm)
+├── ludo/                     # Workspace members
 │   ├── packages/game-engine/ # Rules engine + unit tests
 │   └── apps/
 │       ├── server/           # Express + Socket.IO API, rooms, persistence, test suites
 │       └── web/              # React 18 + Vite client
+├── package.json              # Workspace scripts and shared dev tooling
+├── pnpm-workspace.yaml       # The single pnpm workspace
 ├── render.yaml               # Render blueprint for the API
 ├── vercel.json               # Vercel configuration for the client (repository root project)
 └── DEPLOYMENT.md             # Production walkthrough
@@ -147,7 +149,7 @@ sequenceDiagram
 git clone https://github.com/Jarjis-Alam/ludo-3d-multiplayer.git
 cd ludo-3d-multiplayer
 
-pnpm --dir ludo install
+pnpm install
 pnpm dev
 ```
 
@@ -196,19 +198,19 @@ pnpm test:all        # both suites (85 tests)
 Browser-level scripts require a production build and, for Playwright, one browser install:
 
 ```bash
-pnpm --dir ludo exec playwright install chromium
+pnpm exec playwright install chromium
 
 # Every Playwright audit against the current landing page, lobby, match and victory screens
-pnpm --dir ludo --filter @ludo/server test:audits
+pnpm --filter @ludo/server test:audits
 
 # Responsive layout audit over 8 viewports (writes captures to docs/layout-qa/after)
-pnpm --dir ludo --filter @ludo/server test:visual
+pnpm --filter @ludo/server test:visual
 
 # Mobile scrolling and modal scroll-lock audit
-pnpm --dir ludo --filter @ludo/server exec tsx test/verify-mobile-scroll.mts
+pnpm --filter @ludo/server exec tsx test/verify-mobile-scroll.mts
 
 # Two real browser clients playing a full match over Socket.IO
-pnpm --dir ludo --filter @ludo/server exec tsx test/e2e-quality-of-life.mts
+pnpm --filter @ludo/server exec tsx test/e2e-quality-of-life.mts
 
 # 2 / 3 / 4-player rotation and lifecycle checks
 pnpm qa:players
@@ -226,7 +228,6 @@ Reference topology: a static client on Vercel, the Node.js realtime service on R
 | File | Use when |
 | :--- | :--- |
 | `vercel.json` (root) | **Canonical** Vercel project rooted at the repository root. |
-| `ludo/vercel.json` | Only if the Vercel project root is the `ludo/` folder. |
 | `ludo/apps/web/vercel.json` | Only if the Vercel project root is `ludo/apps/web`; the root layout above is preferred. |
 | `render.yaml` | **Canonical** Render blueprint (`node ludo/apps/server/dist/index.js`, health check `/health`). |
 
@@ -254,7 +255,7 @@ See [STATUS.md](STATUS.md) for the verification history behind these notes.
 | [Quality of Life Audit](docs/quality-of-life-audit.md) | Bonus turns, two-winner lifecycle, movement polish |
 | [Mobile UX Audit](ludo/docs/mobile-ux-audit.md) | Viewport matrix, touch targets, square-board checks |
 | [UI/UX Redesign Docs](docs/ui-ux-redesign/) | Product overview, screen inventory, journeys, responsive requirements |
-| [Workspace README](ludo/README.md) | Package-level scripts and workspace layout |
+| [Application Source](ludo/README.md) | Package layout and the scripts that run each one |
 
 ## License
 

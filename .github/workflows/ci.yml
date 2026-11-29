@@ -24,10 +24,6 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # The repository root and ludo/ each have a lockfile; keep both honest.
-      - name: Check workspace lockfile
-        run: pnpm --dir ludo install --frozen-lockfile --lockfile-only
-
       # The web client type-checks against the engine's emitted declarations, so build first.
       - name: Build
         run: pnpm build

@@ -1,5 +1,5 @@
 {
-  "name": "ludo-monorepo-root",
+  "name": "ludo-monorepo",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@9.15.0",
@@ -7,20 +7,21 @@
     "node": ">=24.0.0 <25.0.0"
   },
   "scripts": {
-    "dev": "pnpm --dir ludo dev",
-    "dev:server": "pnpm --dir ludo --filter @ludo/server dev",
-    "dev:web": "pnpm --dir ludo --filter @ludo/web dev",
-    "build": "pnpm --dir ludo -r build",
-    "typecheck": "pnpm --dir ludo --filter @ludo/web typecheck",
-    "test": "pnpm --dir ludo test",
-    "test:engine": "pnpm --dir ludo --filter @ludo/game-engine test",
-    "test:server": "pnpm --dir ludo --filter @ludo/server test",
-    "test:all": "pnpm --dir ludo -r --if-present test",
-    "sim:20": "pnpm --dir ludo --filter @ludo/server exec tsx test/run-20-matches.mts",
-    "qa": "pnpm --dir ludo --filter @ludo/server exec tsx test/ludo-qa-match.mts",
-    "qa:players": "pnpm --dir ludo --filter @ludo/server exec tsx test/multiplayer-qa-2-3-4-players.mts"
+    "dev": "pnpm --parallel --filter @ludo/server --filter @ludo/web dev",
+    "dev:server": "pnpm --filter @ludo/server dev",
+    "dev:web": "pnpm --filter @ludo/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm --filter @ludo/web typecheck",
+    "test": "pnpm --filter @ludo/game-engine test",
+    "test:engine": "pnpm --filter @ludo/game-engine test",
+    "test:server": "pnpm --filter @ludo/server test",
+    "test:all": "pnpm -r --if-present test",
+    "sim:20": "pnpm --filter @ludo/server exec tsx test/run-20-matches.mts",
+    "qa": "pnpm --filter @ludo/server exec tsx test/ludo-qa-match.mts",
+    "qa:players": "pnpm --filter @ludo/server exec tsx test/multiplayer-qa-2-3-4-players.mts"
   },
   "devDependencies": {
+    "playwright": "^1.65.1",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3"
   }

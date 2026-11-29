@@ -8,7 +8,7 @@ each line is either something re-run in this repository or something implemented
 
 ## Where the project stands
 
-The workspace is a single canonical pnpm monorepo under `ludo/`:
+The pnpm workspace is the repository root; the application packages live under `ludo/`:
 
 | Area | State |
 | :--- | :--- |
@@ -69,7 +69,7 @@ The Playwright audits were moved onto the Rollverse landing page (entry sheet, `
 | `test/e2e-quality-of-life.mts` | Auto-move, bonus turns, two-podium lifecycle | Passed |
 | `test/e2e-real-multiplayer-home-lane.mts` | Two real clients through home lanes to the centre goal | Passed |
 
-They need a production build (`pnpm build`) and one Playwright browser install (`pnpm --dir ludo exec playwright install chromium`). Run them all with `pnpm --dir ludo --filter @ludo/server test:audits`.
+They need a production build (`pnpm build`) and one Playwright browser install (`pnpm exec playwright install chromium`). Run them all with `pnpm --filter @ludo/server test:audits`.
 
 ## Licence
 

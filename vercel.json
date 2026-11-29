@@ -1,6 +1,6 @@
 {
   "framework": "vite",
-  "buildCommand": "pnpm --dir ludo --filter @ludo/game-engine build && pnpm --dir ludo --filter @ludo/web build",
+  "buildCommand": "pnpm --filter @ludo/game-engine build && pnpm --filter @ludo/web build",
   "outputDirectory": "ludo/apps/web/dist",
   "rewrites": [
     {
