@@ -1,0 +1,12 @@
+# Keep the server image build context to the sources its Dockerfile copies.
+.git
+.github
+docs
+ludo/docs
+ludo/apps/web
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+*.png
+*.webp
+*.log

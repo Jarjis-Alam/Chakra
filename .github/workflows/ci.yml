@@ -40,3 +40,33 @@ jobs:
       # The audits serve the production build on ports 3001/5173/4175 and drive it in Chromium.
       - name: Playwright audits
         run: pnpm --filter @ludo/server test:audits
+
+  container:
+    name: Server image serves /health
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -f ludo/apps/server/Dockerfile -t ludo-server:ci .
+
+      - name: Run image and require a 200 from /health
+        run: |
+          set -euo pipefail
+          docker run -d --name ludo-server -p 3001:3001 \
+            -e NODE_ENV=production \
+            -e CLIENT_ORIGIN=http://localhost:5173 \
+            -e SESSION_SECRET="$(openssl rand -hex 32)" \
+            ludo-server:ci
+          trap 'docker rm -f ludo-server >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 60); do
+            status=$(curl -sS -o /tmp/health.json -w '%{http_code}' http://127.0.0.1:3001/health || true)
+            if [ "$status" = "200" ]; then
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::/health did not return 200 (last status: ${status:-none})"
+          docker logs ludo-server
+          exit 1
