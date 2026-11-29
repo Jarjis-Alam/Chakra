@@ -11,6 +11,7 @@
     "dev:server": "pnpm --dir ludo --filter @ludo/server dev",
     "dev:web": "pnpm --dir ludo --filter @ludo/web dev",
     "build": "pnpm --dir ludo -r build",
+    "typecheck": "pnpm --dir ludo --filter @ludo/web typecheck",
     "test": "pnpm --dir ludo test",
     "test:engine": "pnpm --dir ludo --filter @ludo/game-engine test",
     "test:server": "pnpm --dir ludo --filter @ludo/server test",

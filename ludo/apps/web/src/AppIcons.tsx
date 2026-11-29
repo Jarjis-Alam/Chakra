@@ -11,11 +11,13 @@ import React from 'react';
 type IconProps = {
   className?: string;
   size?: number;
+  strokeWidth?: number;
 };
 
 const Icon: React.FC<IconProps & { children: React.ReactNode }> = ({
   className,
   size = 18,
+  strokeWidth = 1.8,
   children,
 }) => (
   <svg
@@ -25,7 +27,7 @@ const Icon: React.FC<IconProps & { children: React.ReactNode }> = ({
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth={1.8}
+    strokeWidth={strokeWidth}
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"

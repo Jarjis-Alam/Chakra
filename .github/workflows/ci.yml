@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    name: Typecheck, build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # The repository root and ludo/ each have a lockfile; keep both honest.
+      - name: Check workspace lockfile
+        run: pnpm --dir ludo install --frozen-lockfile --lockfile-only
+
+      # The web client type-checks against the engine's emitted declarations, so build first.
+      - name: Build
+        run: pnpm build
+
+      - name: Typecheck client
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test:all

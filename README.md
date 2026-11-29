@@ -185,10 +185,13 @@ The server reads the process environment; it does not load `.env` files itself. 
 Verified on this revision: `pnpm build` succeeds and `pnpm test:all` reports **85 passing tests** — 48 engine rules tests (3 files) and 37 server integration, netcode, turn-clock, auto-play and persistence tests (7 files). Nothing is mocked at the protocol level: server tests drive real Socket.IO clients.
 
 ```bash
+pnpm typecheck       # TypeScript check of the React client
 pnpm test:engine     # engine rules (48 tests)
 pnpm test:server     # server integration and netcode (37 tests)
 pnpm test:all        # both suites (85 tests)
 ```
+
+`.github/workflows/ci.yml` runs the install, the workspace build, `pnpm typecheck` and `pnpm test:all` on every push to `main` and on pull requests. The CI suite does not run the Playwright audits, which need a browser install.
 
 Browser-level scripts require a production build and, for Playwright, one browser install:
 
@@ -236,7 +239,7 @@ Production requires `NODE_ENV=production`, `CLIENT_ORIGIN`, `VITE_SERVER_URL` an
 - Identity is a guest session token — there are no accounts, profiles or cross-device logins.
 - No in-match chat, spectator mode or global leaderboard (the landing page's leaderboard entry is a placeholder sheet).
 - Browser coverage: Chrome/Safari desktop plus manual checks on one physical iPhone. No automated cross-browser matrix yet.
-- Bundle size: the client is a single ~280 kB JS chunk (87 kB gzip) plus Socket.IO; there is no route-level code splitting.
+- Bundle size: the client's entry is one ~574 kB JS chunk (180 kB gzip) plus a 42 kB (13 kB gzip) Socket.IO chunk; PixiJS loads its renderer chunks (~285 kB, 80 kB gzip) on demand. The app is a single route, so there is no route-level code splitting.
 
 See [STATUS.md](STATUS.md) for the verification history behind these notes.
 

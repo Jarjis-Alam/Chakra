@@ -1,6 +1,6 @@
 # Engineering Status
 
-Last reviewed: 2026-11-28
+Last reviewed: 2026-11-29
 
 This document replaces the earlier internal release-candidate report. It records what the repository
 contains, what has actually been verified, and what is still open. Nothing here is a marketing claim:
@@ -25,6 +25,7 @@ The workspace is a single canonical pnpm monorepo under `ludo/`:
 | Engine rules | `pnpm test:engine` | 48 tests passed (3 files). |
 | Server integration, netcode, turn clock, auto-play, persistence | `pnpm test:server` | 37 tests passed (7 files). |
 | Combined suite | `pnpm test:all` | 85 tests passed. |
+| Client typecheck | `pnpm typecheck` | Passed — `tsc` over `apps/web/src` with React 18 types and `vite/client`. |
 | Layout stability | Browser measurement at 320/360/375/390/430 px | The board's bounding box was identical across turn changes, dice results, long notices, timers crossing zero and automatic-move notices. |
 | Mobile scrolling (physical iPhone, Safari) | Manual device run | Home and lobby scroll to their exact maximum; the match screen fits without a scroll container; no horizontal overflow. |
 | Pawn flight geometry (physical iPhone, Safari) | Manual device run | Flights started within 0.03 % of the origin cell centre and landed within 0.03 % of the destination cell centre. |
@@ -51,7 +52,7 @@ The workspace is a single canonical pnpm monorepo under `ludo/`:
 3. **Persistence is optional.** Without `DATABASE_URL`, an API restart drops rooms and sessions.
 4. **Browser coverage.** Verified manually in Chromium and on one physical iPhone (iOS 18.7, Safari 27.2). Landscape phone layout and other browsers are not covered by an automated matrix.
 5. **No social features.** No in-match chat, spectators or global leaderboard; the leaderboard entry on the landing page is a placeholder.
-6. **Bundle shape.** The client ships as one ~280 kB chunk (87 kB gzip) plus Socket.IO; there is no route-level splitting.
+6. **Bundle shape.** The client's entry is one ~574 kB chunk (180 kB gzip) plus a 42 kB (13 kB gzip) Socket.IO chunk; PixiJS splits its renderer into lazily loaded chunks totalling ~285 kB (80 kB gzip). The app is a single route, so there is no route-level splitting.
 7. **Decorated mock states.** The visual audit drives lobby, match and victory through `__SET_MOCK_SNAPSHOT__`; a mock has no signed-in seat, so the legal-move preview check is skipped there rather than exercised.
 
 ## Browser audits
