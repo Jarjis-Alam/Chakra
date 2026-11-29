@@ -46,32 +46,50 @@ export class MemoryPersistence implements Persistence {
   }
 }
 
+/** Shared by every process that sets up this schema; the value itself is arbitrary. */
+const SCHEMA_LOCK_ID = 732_001_411;
+
 export class PostgresPersistence implements Persistence {
   constructor(private readonly pool: Pool) { }
 
   async init() {
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS player_sessions (
-        id TEXT PRIMARY KEY,
-        session_token_hash TEXT UNIQUE NOT NULL,
-        username VARCHAR(16) NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-        last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
-      );
-    `);
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS game_rooms (
-        id BIGSERIAL PRIMARY KEY,
-        room_code VARCHAR(6) UNIQUE NOT NULL,
-        host_player_id TEXT NOT NULL,
-        status TEXT NOT NULL CHECK (status IN ('lobby','playing','finished')),
-        snapshot JSONB NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-      );
-    `);
-    await this.pool.query(`CREATE INDEX IF NOT EXISTS game_rooms_updated_at_idx ON game_rooms(updated_at);`);
-    await this.pool.query(`CREATE INDEX IF NOT EXISTS player_sessions_token_hash_idx ON player_sessions(session_token_hash);`);
+    // Test files and overlapping server instances start at the same moment, and Postgres
+    // rejects concurrent CREATE TABLE IF NOT EXISTS for the same name with a catalog
+    // unique violation. Serialize the schema setup behind a transaction-scoped lock so
+    // one initializer waits for the other instead of crashing at boot.
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock($1)', [SCHEMA_LOCK_ID]);
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS player_sessions (
+          id TEXT PRIMARY KEY,
+          session_token_hash TEXT UNIQUE NOT NULL,
+          username VARCHAR(16) NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+      `);
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS game_rooms (
+          id BIGSERIAL PRIMARY KEY,
+          room_code VARCHAR(6) UNIQUE NOT NULL,
+          host_player_id TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('lobby','playing','finished')),
+          snapshot JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+      `);
+      await client.query(`CREATE INDEX IF NOT EXISTS game_rooms_updated_at_idx ON game_rooms(updated_at);`);
+      await client.query(`CREATE INDEX IF NOT EXISTS player_sessions_token_hash_idx ON player_sessions(session_token_hash);`);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async saveRoom(room: PersistedRoom) {
