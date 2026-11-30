@@ -482,12 +482,18 @@ describe('Automated Pawn Movement & Timeout Random Selection', () => {
     expect(roll2.ok).toBe(true);
     p0Recon.socket.disconnect();
 
-    // Wait past grace expiry (120ms + buffer): turn must forfeit to connected Bob without randomly moving Alice!
+    // Wait past grace expiry (120ms + buffer): Alice's seat is retired, never
+    // randomly moved. With her gone Bob is the only player, so the match ends
+    // rather than rotating through a seat that can never roll again.
     await wait(190);
-    expect(room.state.currentPlayer).toBe(1);
     expect(room.state.dice).toBeNull();
-    // Alice's disconnected tokens untouched (only token 1 had moved manually earlier)
-    expect(room.state.tokens[0].filter((t: any) => t.kind === 'base')).toHaveLength(3);
+    expect(room.state.status).toBe('finished');
+    expect(room.state.winner).toBe(1);
+    expect(room.state.rankings).toEqual([1]);
+    expect(room.state.turnExpiresAt).toBeNull();
+    expect(room.state.players.map((p: any) => p.seat)).toEqual([1]);
+    // The vacant seat no longer holds tokens, so it cannot be captured or counted.
+    expect(room.state.tokens[0]).toEqual([]);
 
     server.service.close();
     server.httpServer.close();

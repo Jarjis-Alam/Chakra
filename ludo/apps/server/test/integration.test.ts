@@ -206,4 +206,18 @@ describe('four-player multiplayer', () => {
 
     server.httpServer.close();
   });
+
+  it('answers the latency probe so the client can measure its real round trip', async () => {
+    const server = await createLudoServer();
+    await new Promise<void>((resolve) => server.httpServer.listen(0, resolve));
+    const url = `http://127.0.0.1:${(server.httpServer.address() as any).port}`;
+
+    const host = await client(url);
+    const reply = await new Promise<any>((resolve) => host.socket.emit('latency_probe', {}, resolve));
+
+    expect(typeof reply.serverTime).toBe('number');
+    expect(Math.abs(Date.now() - reply.serverTime)).toBeLessThan(5000);
+
+    server.httpServer.close();
+  });
 });

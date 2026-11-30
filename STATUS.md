@@ -23,18 +23,29 @@ The pnpm workspace is the repository root; the application packages live under `
 | :--- | :--- | :--- |
 | Production build | `pnpm build` | Passed — engine, server and client built. |
 | Engine rules | `pnpm test:engine` | 48 tests passed (3 files). |
-| Server integration, netcode, turn clock, auto-play, persistence | `pnpm test:server` | 37 tests passed (7 files). |
-| Combined suite | `pnpm test:all` | 85 tests passed. |
+| Server integration, netcode, turn clock, auto-play, persistence, mid-match leave | `pnpm test:server` | 42 tests passed (8 files). |
+| Combined suite | `pnpm test:all` | 90 tests passed. |
+| Concurrent schema setup | `pnpm --filter @ludo/server exec vitest run test/postgres-persistence.test.ts` | Four `PostgresPersistence.init()` calls against a freshly created schema all succeed; removing the advisory lock from `init` makes the same test fail with `duplicate key value violates unique constraint "pg_type_typname_nsp_index"`. |
 | Client typecheck | `pnpm typecheck` | Passed — `tsc` over `apps/web/src` with React 18 types and `vite/client`. |
 | Layout stability | Browser measurement at 320/360/375/390/430 px | The board's bounding box was identical across turn changes, dice results, long notices, timers crossing zero and automatic-move notices. |
 | Mobile scrolling (physical iPhone, Safari) | Manual device run | Home and lobby scroll to their exact maximum; the match screen fits without a scroll container; no horizontal overflow. |
 | Pawn flight geometry (physical iPhone, Safari) | Manual device run | Flights started within 0.03 % of the origin cell centre and landed within 0.03 % of the destination cell centre. |
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on pull requests:
+
+| Job | What it does |
+| :--- | :--- |
+| `verify` | Starts a `postgres:16` service container, then installs, builds, typechecks the client and runs the full suite with `DATABASE_URL` pointed at that container, so the persistence and restart-recovery test talks to a real database. It then installs Chromium and runs all seven Playwright audits against a production build. |
+| `container` | Builds `ludo/apps/server/Dockerfile` into `ludo-server:ci`, starts it in production mode, polls `GET /health` for 60 seconds and fails the job unless it returns `200`; container logs are printed on failure. |
+
+There is no container runtime on the development machine, so the image is only exercised in that second job. The last green run (`aebd6a4`) reported `/health` as `{"ok":true,…,"persistence":"memory-local"}` and printed all seven `PASSED` audit banners, including the 933-check visual layout audit.
+
 ## Implemented but not re-verified in this review
 
-- **Playwright audits** — `test:visual` (8 viewports), `verify-mobile-scroll.mts`, `e2e-quality-of-life.mts`, `e2e-real-multiplayer-home-lane.mts`. They need a production build and `playwright install chromium`; they were not executed during the documentation cleanup.
-- **Simulation suites** — `pnpm sim:20` (20 seeded matches) and `test/simulation-100-matches.mts`.
-- **PostgreSQL persistence and restart recovery** — `Persistence` implements `saveSession` / `loadSession(s)` and the server reloads rooms and sessions on boot (`game-server.ts`), but this was not exercised against a live database here.
+- **Simulation suites** — `pnpm sim:20` (20 seeded matches) and `test/simulation-100-matches.mts`. These are not part of CI.
+- **Browser coverage beyond CI** — the audits cover Chromium at 8 viewports; landscape phone layout and Safari/Firefox geometries are not in the matrix.
 - **Production deployment** — Vercel/Render configuration is committed; no deployment was performed or verified in this review.
 
 ## Security posture
@@ -69,7 +80,7 @@ The Playwright audits were moved onto the Rollverse landing page (entry sheet, `
 | `test/e2e-quality-of-life.mts` | Auto-move, bonus turns, two-podium lifecycle | Passed |
 | `test/e2e-real-multiplayer-home-lane.mts` | Two real clients through home lanes to the centre goal | Passed |
 
-They need a production build (`pnpm build`) and one Playwright browser install (`pnpm exec playwright install chromium`). Run them all with `pnpm --filter @ludo/server test:audits`.
+They need a production build (`pnpm build`) and one Playwright browser install (`pnpm exec playwright install chromium`). Run them all with `pnpm --filter @ludo/server test:audits`; CI does exactly this on every push. The audit server keeps its data in memory, so those runs do not touch the CI PostgreSQL container.
 
 ## Licence
 

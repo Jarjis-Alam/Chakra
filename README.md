@@ -189,8 +189,8 @@ Verified on this revision: `pnpm build` succeeds and `pnpm test:all` reports **8
 ```bash
 pnpm typecheck       # TypeScript check of the React client
 pnpm test:engine     # engine rules (48 tests)
-pnpm test:server     # server integration and netcode (37 tests)
-pnpm test:all        # both suites (85 tests)
+pnpm test:server     # server integration and netcode (42 tests)
+pnpm test:all        # both suites (90 tests)
 ```
 
 `.github/workflows/ci.yml` runs the install, the workspace build, `pnpm typecheck`, `pnpm test:all` and the Playwright audits on every push to `main` and on pull requests. CI installs Chromium once (`pnpm exec playwright install --with-deps chromium`) before running the audits. The test suite runs against a `postgres:16` service container, because the persistence test needs a real database. A second job builds `ludo/apps/server/Dockerfile`, starts the image and fails unless `/health` answers 200, so the deployment image is exercised without a local container runtime.

@@ -6,6 +6,7 @@ import {
   roll,
   moveToken,
   forfeitTurn,
+  getNextPlayer,
   type GameState,
   type Player,
   type PlayerIndex,
@@ -473,6 +474,66 @@ export class LudoService {
     return connectedSeats.length > 0 ? connectedSeats : allOccupiedSeats;
   }
 
+  /**
+   * Closes the seat of a player who left a live match.
+   *
+   * Deleting the player from `room.players` alone leaves their seat in the engine
+   * state, so the rotation kept handing it a full turn clock that could only ever
+   * time out (a dead 30 s every round), the seat still counted toward "two players
+   * must finish", and its pawns stayed on the board. Dropping the seat from the
+   * state — with its tokens — makes the rotation and the match-end rule skip it.
+   * `rankings` is the podium order, so an unfinished leaver never enters it.
+   */
+  private retireSeat(room: Room, seat: PlayerIndex, playerId: string): void {
+    const players = room.state.players.filter((player) => player.id !== playerId);
+    const occupiedSeats = new Set(players.map((player) => player.seat));
+    const rankings = (room.state.rankings || []).filter((ranked) => ranked !== seat);
+    const remainingSeats = players.map((player) => player.seat).filter((s) => !rankings.includes(s));
+    const lostTurn = room.state.currentPlayer === seat;
+
+    let next: GameState = {
+      ...room.state,
+      players,
+      tokens: room.state.tokens.map((tokens, index) =>
+        occupiedSeats.has(index as PlayerIndex) ? tokens : []
+      ),
+      rankings,
+      version: room.state.version + 1,
+      dice: lostTurn ? null : room.state.dice,
+      consecutiveSixes: lostTurn ? 0 : room.state.consecutiveSixes,
+    };
+
+    // The turn this seat was holding moves on at once instead of expiring later.
+    const advanceTurn = lostTurn || !remainingSeats.includes(next.currentPlayer);
+    if (advanceTurn && remainingSeats.length > 0) {
+      next = {
+        ...next,
+        currentPlayer: getNextPlayer(next.currentPlayer, remainingSeats),
+        dice: null,
+        consecutiveSixes: 0,
+      };
+    }
+
+    if (remainingSeats.length <= 1) {
+      // Nobody is left to beat: the vacant seat cannot finish, so the match ends.
+      const winnerSeat = remainingSeats[0];
+      next = {
+        ...next,
+        status: 'finished',
+        winner: winnerSeat ?? next.winner,
+        rankings: winnerSeat === undefined ? rankings : [...rankings, winnerSeat],
+        turnExpiresAt: null,
+      };
+      if (!room.matchStats.finishedAt) room.matchStats.finishedAt = Date.now();
+    } else if (advanceTurn) {
+      const duration = next.turnDurationMs || DEFAULT_TURN_DURATION_MS;
+      next = { ...next, turnExpiresAt: Date.now() + duration };
+    }
+
+    room.state = next;
+    this.resetTurnTimer(room);
+  }
+
   private async executeAuthoritativeMove(
     room: Room,
     seat: PlayerIndex,
@@ -748,6 +809,7 @@ export class LudoService {
         if (!room) return this.sendError(ack, 'Room not found');
 
         await this.queueAction(room, undefined, async () => {
+          const leaving = room.players.get(session.id);
           room.players.delete(session.id);
           session.roomCode = undefined;
           socket.leave(room.code);
@@ -772,11 +834,14 @@ export class LudoService {
             if (room.host === session.id) room.host = [...room.players.keys()][0];
             if (room.state.status === 'lobby') {
               // Rebuilding the lobby state must keep the host's chosen turn clock.
-        room.state = initialState([...room.players.values()], room.state.version, room.state.turnDurationMs);
+              room.state = initialState([...room.players.values()], room.state.version, room.state.turnDurationMs);
+            } else if (leaving && !(room.state.rankings || []).includes(leaving.seat)) {
+              // A live match must not keep the vacant seat in its rotation.
+              this.retireSeat(room, leaving.seat, leaving.id);
             }
             this.recordSnapshot(room);
             await this.save(room);
-            this.emitRoom(io, room, 'lobby_updated');
+            this.emitRoom(io, room, room.state.status === 'lobby' ? 'lobby_updated' : 'room_state');
           }
           ack?.({ ok: true });
           return { ok: true };
@@ -1043,6 +1108,12 @@ export class LudoService {
         }
       });
 
+      // Round-trip probe for the client's latency readout. It answers after the
+      // same socket round-trip every other ack takes, and touches no room state.
+      socket.on('latency_probe', (_payload: unknown, ack?: (value: { serverTime: number }) => void) => {
+        ack?.({ serverTime: Date.now() });
+      });
+
       socket.on('disconnect', async () => {
         this.socketRateLimits.delete(socket.id);
         this.failedJoins.delete(socket.id);
@@ -1078,7 +1149,6 @@ export class LudoService {
             }
 
             const removedSeat = currentPlayer.seat;
-            const removedName = currentPlayer.name;
             room.players.delete(current.id);
 
             if (room.state.status === 'lobby') {
@@ -1098,8 +1168,9 @@ export class LudoService {
               return { ok: true };
             }
 
-            if (room.state.status === 'playing' && room.state.currentPlayer === removedSeat) {
-              return this.forfeitActiveTurn(room, removedSeat, removedName);
+            if (room.state.status === 'playing' && !(room.state.rankings || []).includes(removedSeat)) {
+              // The grace period expired, so the seat is vacant rather than idle.
+              this.retireSeat(room, removedSeat, current.id);
             }
 
             await this.save(room);

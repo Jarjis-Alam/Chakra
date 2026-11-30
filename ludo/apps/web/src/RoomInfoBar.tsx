@@ -4,7 +4,8 @@ export interface RoomInfoBarProps {
   roomCode: string;
   playerCount: number;
   maxPlayers?: number;
-  latency?: number;
+  /** Measured round-trip time in ms; null until a sample arrives. */
+  latency?: number | null;
   copied?: boolean;
   onCopy: () => void;
   /** Seats still empty in this room; the count doubles as the invite trigger. */
@@ -17,7 +18,7 @@ export const RoomInfoBar: React.FC<RoomInfoBarProps> = ({
   roomCode,
   playerCount,
   maxPlayers = 4,
-  latency = 42,
+  latency = null,
   copied = false,
   onCopy,
   openSeats = 0,
@@ -81,10 +82,20 @@ export const RoomInfoBar: React.FC<RoomInfoBarProps> = ({
         )}
       </div>
 
-      {/* Network Latency */}
-      <div className="room-info-pill-item latency-section">
-        <span className="latency-icon">📶</span>
-        <span className="latency-text">{latency} ms</span>
+      {/* Network Latency — a measured round trip, or a dash until one exists */}
+      <div
+        className="room-info-pill-item latency-section"
+        title={latency === null ? 'Measuring connection…' : `Round trip ${latency} ms`}
+      >
+        <span className="latency-icon" aria-hidden="true">
+          📶
+        </span>
+        <span
+          className="latency-text"
+          aria-label={latency === null ? 'Latency not measured yet' : `Latency ${latency} milliseconds`}
+        >
+          {latency === null ? '—' : `${latency} ms`}
+        </span>
       </div>
     </div>
   );

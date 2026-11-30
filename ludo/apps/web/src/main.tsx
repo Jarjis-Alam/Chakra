@@ -49,6 +49,10 @@ const socket: Socket = io(import.meta.env.VITE_SERVER_URL || 'http://localhost:3
   auth: { sessionToken: localStorage.getItem('ludo-session') || '' },
 });
 
+/** How often the room bar re-measures its round-trip time, and when a probe counts as lost. */
+const LATENCY_PROBE_MS = 5000;
+const LATENCY_TIMEOUT_MS = 4000;
+
 type Token = { kind: 'base' | 'path' | 'home'; progress: number };
 type ClientPlayer = { id: string; name: string; color: string; seat: number; connected?: boolean };
 
@@ -507,6 +511,8 @@ function App() {
   const [sessionId, setSessionId] = useState('');
   const [message, setMessage] = useState('');
   const [connected, setConnected] = useState(false);
+  /** Measured socket round-trip in ms; null until a probe answers. */
+  const [latency, setLatency] = useState<number | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [rolling, setRolling] = useState(false);
@@ -1031,6 +1037,38 @@ function App() {
       socket.off('connect_error', onConnectError);
     };
   }, []);
+
+  // Socket.IO's own ping is server-driven and 25 s apart, so the room bar times a
+  // one-field ack instead and refreshes it while a table is open. No answer means
+  // the readout shows a dash rather than a plausible-looking guess.
+  const inRoom = snapshot !== null;
+  useEffect(() => {
+    if (!connected || !inRoom) {
+      setLatency(null);
+      return;
+    }
+    let cancelled = false;
+    let nextProbe: number | null = null;
+    const probe = () => {
+      if (cancelled) return;
+      if (!socket.connected) {
+        setLatency(null);
+        nextProbe = window.setTimeout(probe, LATENCY_PROBE_MS);
+        return;
+      }
+      const startedAt = performance.now();
+      socket.timeout(LATENCY_TIMEOUT_MS).emit('latency_probe', {}, (error: Error | null) => {
+        if (cancelled) return;
+        setLatency(error ? null : Math.round(performance.now() - startedAt));
+        nextProbe = window.setTimeout(probe, LATENCY_PROBE_MS);
+      });
+    };
+    probe();
+    return () => {
+      cancelled = true;
+      if (nextProbe !== null) window.clearTimeout(nextProbe);
+    };
+  }, [connected, inRoom]);
 
   const connect = () => {
     if (!socket.connected) socket.connect();
@@ -2026,7 +2064,7 @@ function App() {
             roomCode={snapshot.roomCode}
             playerCount={snapshot.players.length}
             maxPlayers={4}
-            latency={42}
+            latency={latency}
             copied={copiedCode}
             onCopy={copyCode}
             openSeats={seatsLeft}

@@ -22,6 +22,32 @@ async function makeClient(url: string, token?: string): Promise<Client> {
   return { socket, token: session.sessionToken, playerId: session.playerId };
 }
 
+describe('PostgreSQL schema initialization', () => {
+  it('serializes concurrent init calls against an empty schema', async () => {
+    // A dedicated schema makes the race reproducible: two initializers hitting an empty
+    // catalog at the same instant is what a fresh database (and CI) looks like.
+    const schema = `init_race_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+    const admin = new Pool({ connectionString: DB_URL });
+    await admin.query(`CREATE SCHEMA "${schema}"`);
+    const pools = [0, 1, 2, 3].map(
+      () => new Pool({ connectionString: DB_URL, options: `-c search_path=${schema}` })
+    );
+    try {
+      await Promise.all(pools.map((pool) => new PostgresPersistence(pool).init()));
+      const tables = await admin.query(
+        'SELECT table_name FROM information_schema.tables WHERE table_schema = $1',
+        [schema]
+      );
+      const names = tables.rows.map((row) => row.table_name as string).sort();
+      expect(names).toEqual(['game_rooms', 'player_sessions']);
+    } finally {
+      await Promise.all(pools.map((pool) => pool.end()));
+      await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
+      await admin.end();
+    }
+  }, 15000);
+});
+
 function emit(socket: Socket, event: string, ...args: any[]): Promise<any> {
   return new Promise((resolve) => socket.emit(event, ...args, resolve));
 }
