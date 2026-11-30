@@ -46,6 +46,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       title="Table Settings"
       ariaLabel="Game Settings"
       maxWidth={460}
+      cardClassName="settings-modal-card"
     >
       <div className="settings-modal-body">
         {/* Setting 1: Sound Effects */}
@@ -138,6 +139,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="settings-danger-zone">
           {!confirmLeave ? (
             <Button
+              className="btn-danger-outline"
               variant="destructive"
               label="Leave match table"
               onClick={() => {

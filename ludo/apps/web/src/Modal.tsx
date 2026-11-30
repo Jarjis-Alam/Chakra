@@ -8,6 +8,8 @@ export interface ModalProps {
   eyebrow?: string;
   ariaLabel?: string;
   maxWidth?: number;
+  /** Stable hook for the dialog element itself (per-surface audits target it). */
+  cardClassName?: string;
   children: React.ReactNode;
 }
 
@@ -23,6 +25,7 @@ export const Modal: React.FC<ModalProps> = ({
   eyebrow,
   ariaLabel,
   maxWidth = 480,
+  cardClassName,
   children,
 }) => {
   const handleOpenChange = (open: boolean) => {
@@ -36,6 +39,7 @@ export const Modal: React.FC<ModalProps> = ({
       width={maxWidth}
       padding={0}
       purpose="info"
+      className={cardClassName ? `modal-card ${cardClassName}` : 'modal-card'}
       aria-label={ariaLabel ?? title}
     >
       <DialogHeader

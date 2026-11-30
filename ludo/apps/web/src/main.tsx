@@ -1793,6 +1793,7 @@ function App() {
               {message && <div className="table-error-banner">{message}</div>}
 
               <Button
+                className="rv-entry-submit"
                 variant="primary"
                 size="lg"
                 width="100%"

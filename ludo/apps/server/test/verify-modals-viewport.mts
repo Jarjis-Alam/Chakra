@@ -97,12 +97,18 @@ async function runModalsViewportAudit() {
       assert.ok(bbox.y >= 0, `${modalName} top (${bbox.y}px) is off-screen`);
       assert.ok(bbox.y + bbox.height <= vp.height + 2, `${modalName} bottom (${bbox.y + bbox.height}px) extends beyond viewport bottom (${vp.height}px)`);
 
-      // Verify body scroll is locked
-      const bodyOverflow = await page.evaluate(() => document.body.style.overflow);
-      assert.equal(bodyOverflow, 'hidden', `Body scroll must be locked ('hidden') when ${modalName} is open`);
+      // Verify background scroll is locked (Astryx locks the document root, not body)
+      const scrollLocked = await page.evaluate(() => {
+        const html = getComputedStyle(document.documentElement).overflow;
+        const body = getComputedStyle(document.body).overflow;
+        return html === 'hidden' || body === 'hidden';
+      });
+      assert.ok(scrollLocked, `Background scroll must be locked while ${modalName} is open`);
 
       // Verify close button is visible and clickable
-      const closeBtn = page.locator(`${modalSelector} .modal-close-btn, ${modalSelector} .feed-close-btn`).first();
+      const closeBtn = page
+        .locator(`${modalSelector} button[aria-label="Close"], ${modalSelector} .feed-close-btn`)
+        .first();
       assert.ok(await closeBtn.isVisible(), `Close button on ${modalName} must be visible`);
 
       // Capture screenshot for key viewports
@@ -146,9 +152,16 @@ async function runModalsViewportAudit() {
       }
 
       // Close settings modal via close button
-      await page.click('.settings-modal-card .modal-close-btn');
+      await page.click('.settings-modal-card button[aria-label="Close"]');
       await sleep(200);
-      assert.equal(await page.evaluate(() => document.body.style.overflow), '', 'Body scroll restored after closing settings');
+      assert.ok(
+        await page.evaluate(
+          () =>
+            getComputedStyle(document.documentElement).overflow !== 'hidden' &&
+            getComputedStyle(document.body).overflow !== 'hidden'
+        ),
+        'Background scroll restored after closing settings'
+      );
 
       // 3. Test QR / Share Modal
       console.log('  3. Opening QR / Share Modal...');
@@ -163,9 +176,16 @@ async function runModalsViewportAudit() {
       assert.ok(qrSvgBox.width <= qrBox.width + 1 && qrSvgBox.height <= qrBox.height + 1, 'QR SVG must fit entirely inside wrapper');
 
       // Close share modal
-      await page.click('.share-modal-card .modal-close-btn');
+      await page.click('.share-modal-card button[aria-label="Close"]');
       await sleep(200);
-      assert.equal(await page.evaluate(() => document.body.style.overflow), '', 'Body scroll restored after closing share modal');
+      assert.ok(
+        await page.evaluate(
+          () =>
+            getComputedStyle(document.documentElement).overflow !== 'hidden' &&
+            getComputedStyle(document.body).overflow !== 'hidden'
+        ),
+        'Background scroll restored after closing share modal'
+      );
 
       // The activity-feed drawer is no longer reachable from the lobby header, so it is not a
       // modal this audit can exercise; the in-screen feed is covered by the quality-of-life E2E.

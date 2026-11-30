@@ -98,7 +98,7 @@ async function runMobilePolishE2E() {
     console.log('  - Captured mobile_share_modal_qr.png ✅');
 
     // Close share modal
-    await pageAlice.click('.share-modal-card .modal-close-btn');
+    await pageAlice.click('.share-modal-card button[aria-label="Close"]');
     await sleep(200);
 
     // 3. Open Settings Modal and toggle Preferences
@@ -106,20 +106,23 @@ async function runMobilePolishE2E() {
     await pageAlice.waitForSelector('.settings-modal-card', { timeout: 5000 });
     console.log('  - Settings modal opened ✅');
 
-    // Check Sound toggle switch
-    const soundToggle = pageAlice.locator('.setting-row').filter({ hasText: 'Sound Effects' }).locator('.toggle-switch');
-    assert.equal(await soundToggle.evaluate((el) => el.classList.contains('active')), true, 'Sound initially active');
+    // Check Sound toggle switch (Astryx Switch: the native checkbox holds the state,
+    // the visible track is what a player presses)
+    const soundRow = pageAlice.locator('.setting-row').filter({ hasText: 'Sound effects' });
+    const soundToggle = soundRow.locator('input[type="checkbox"]');
+    assert.equal(await soundToggle.isChecked(), true, 'Sound initially active');
 
     // Toggle sound
-    await soundToggle.click();
+    await soundRow.getByRole('switch').click();
     await sleep(100);
-    assert.equal(await soundToggle.evaluate((el) => el.classList.contains('active')), false, 'Sound successfully toggled off');
+    assert.equal(await soundToggle.isChecked(), false, 'Sound successfully toggled off');
 
     // Toggle reduced motion
-    const motionToggle = pageAlice.locator('.setting-row').filter({ hasText: 'Reduced Motion' }).locator('.toggle-switch');
-    await motionToggle.click();
+    const motionRow = pageAlice.locator('.setting-row').filter({ hasText: 'Reduced motion' });
+    const motionToggle = motionRow.locator('input[type="checkbox"]');
+    await motionRow.getByRole('switch').click();
     await sleep(100);
-    assert.equal(await motionToggle.evaluate((el) => el.classList.contains('active')), true, 'Reduced motion toggled on');
+    assert.equal(await motionToggle.isChecked(), true, 'Reduced motion toggled on');
 
     const reducedMotionStored = await pageAlice.evaluate(() => localStorage.getItem('ludo_reduced_motion'));
     assert.equal(reducedMotionStored, 'true', 'Reduced motion persisted in localStorage');
@@ -129,7 +132,7 @@ async function runMobilePolishE2E() {
     console.log('  - Captured mobile_settings_modal.png ✅');
 
     // Close settings modal
-    await pageAlice.click('.settings-modal-card .modal-close-btn');
+    await pageAlice.click('.settings-modal-card button[aria-label="Close"]');
     await sleep(200);
 
     // 4. Bob joins room

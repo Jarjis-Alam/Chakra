@@ -191,18 +191,31 @@ async function runScrollVerification() {
       console.log('  ✓ Homepage scroll & bottom reach verified');
 
       // 2. REAL ROOM CREATION -> LOBBY SCREEN
-      await page.click('.rv-btn-primary');
+      await page.getByRole('button', { name: 'Play Now' }).first().click();
       await page.waitForSelector('.rv-entry .royal-input');
-      // Modal must lock scroll while open
-      assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden');
+      // Modal must lock scroll while open (Astryx locks the document root)
+      assert.ok(
+        await page.evaluate(
+          () =>
+            getComputedStyle(document.documentElement).overflow === 'hidden' ||
+            getComputedStyle(document.body).overflow === 'hidden'
+        ),
+        'Entry modal locks background scroll'
+      );
       await page.fill('.rv-entry .royal-input', 'Jarvis');
       await page.click('.rv-entry-submit');
       await page.waitForSelector('.lobby-container');
       await page.waitForTimeout(200);
 
       // Verify scroll lock was cleanly restored after transitioning from Entry modal into Lobby!
-      assert.equal(await page.evaluate(() => document.documentElement.style.overflow), '', 'html scroll lock must be cleared after room join');
-      assert.equal(await page.evaluate(() => document.body.style.overflow), '', 'body scroll lock must be cleared after room join');
+      assert.ok(
+        await page.evaluate(
+          () =>
+            getComputedStyle(document.documentElement).overflow !== 'hidden' &&
+            getComputedStyle(document.body).overflow !== 'hidden'
+        ),
+        'scroll lock must be cleared after room join'
+      );
 
       await assertCleanScrollArchitecture('LOBBY');
       await verifyRealScrollReach('LOBBY', '.lobby-turn-clock', '.lobby-footer-bar');
@@ -210,8 +223,8 @@ async function runScrollVerification() {
 
       // 3. MODALS INSIDE LOBBY: Settings, Share/QR, Activity Feed & Scroll Restoration
       for (const modalTest of [
-        { trigger: '.btn-settings', card: '.settings-modal-card', body: '.modal-body', close: '.settings-modal-card .modal-close-btn', name: 'Settings' },
-        { trigger: '.btn-share', card: '.share-modal-card', body: '.modal-body', close: '.share-modal-card .modal-close-btn', name: 'Share' },
+        { trigger: '.btn-settings', card: '.settings-modal-card', body: '.modal-body', close: '.settings-modal-card button[aria-label="Close"]', name: 'Settings' },
+        { trigger: '.btn-share', card: '.share-modal-card', body: '.modal-body', close: '.share-modal-card button[aria-label="Close"]', name: 'Share' },
         { trigger: '.btn-feed', card: '.activity-feed-drawer', body: '.feed-list-scroll', close: '.activity-feed-drawer .feed-close-btn', name: 'ActivityFeed' },
       ]) {
         await page.click(modalTest.trigger);
@@ -222,8 +235,8 @@ async function runScrollVerification() {
           const card = document.querySelector(cardSel) as HTMLElement;
           const body = document.querySelector(bodySel) as HTMLElement;
           return {
-            docOv: document.documentElement.style.overflow,
-            bodyOv: document.body.style.overflow,
+            docOv: getComputedStyle(document.documentElement).overflow,
+            bodyOv: getComputedStyle(document.body).overflow,
             cardH: card.getBoundingClientRect().height,
             winH: window.innerHeight,
             bodyScrollH: body.scrollHeight,
@@ -232,8 +245,10 @@ async function runScrollVerification() {
           };
         }, { cardSel: modalTest.card, bodySel: modalTest.body });
 
-        assert.equal(openState.docOv, 'hidden', `${modalTest.name}: html overflow locked`);
-        assert.equal(openState.bodyOv, 'hidden', `${modalTest.name}: body overflow locked`);
+        assert.ok(
+          openState.docOv === 'hidden' || openState.bodyOv === 'hidden',
+          `${modalTest.name}: background scroll locked`
+        );
         assert.ok(openState.cardH <= openState.winH, `${modalTest.name}: modal height exceeds viewport`);
         assert.equal(openState.bodyMinH, '0px', `${modalTest.name}: scrollable modal body has min-height: 0`);
 
@@ -248,7 +263,8 @@ async function runScrollVerification() {
         }
 
         await page.click(modalTest.close);
-        await page.waitForSelector(modalTest.card, { state: 'detached' });
+        // Astryx keeps the dialog element mounted and marks it hidden on close.
+        await page.waitForSelector(modalTest.card, { state: 'hidden' });
         await page.waitForTimeout(50);
 
         // Verify full restoration of both html & body overflow AND that real page scrolling works again!
@@ -263,7 +279,7 @@ async function runScrollVerification() {
       await page.click('.lobby-footer-actions button:has-text("Leave Lobby")');
       await page.waitForSelector('.rv-home');
       await page.waitForTimeout(150);
-      assert.equal(await page.locator('.modal-card').count(), 0, 'Entry modal must not stay open after leaving lobby');
+      assert.equal(await page.locator('.modal-card[open]').count(), 0, 'Entry modal must not stay open after leaving lobby');
       assert.equal(await page.evaluate(() => document.body.style.overflow), '', 'Scroll must remain unlocked after returning home');
       await verifyRealScrollReach('HOME_AFTER_LEAVE', '.rv-stats');
       console.log('  ✓ Screen transition (Lobby -> Home) scroll verified');

@@ -283,7 +283,7 @@ async function checkHomepage(page: Page, vp: (typeof VIEWPORTS)[number], withScr
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
   if (await page.locator('.rv-entry').isVisible().catch(() => false)) {
-    await page.locator('.modal-close-btn').first().click();
+    await page.locator('button[aria-label="Close"]').first().click();
     await page.waitForTimeout(200);
   }
 

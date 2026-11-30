@@ -89,6 +89,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       title="Invite Players"
       ariaLabel="Invite Friends"
       maxWidth={460}
+      cardClassName="share-modal-card"
     >
       <div className="share-modal-body">
         {/* 1. Large Room Code Pill */}
