@@ -26,3 +26,13 @@ dialog.astryx-dialog {
 dialog.astryx-dialog .astryx-dialog-header {
   padding: 18px 20px 14px;
 }
+
+/* Switch, off state only. Astryx draws the track from --color-border-emphasized
+   and the thumb from --color-background-surface; on this card those two land at
+   1.68:1 (track vs card) and 1.91:1 (thumb vs track), under the 3:1 its own
+   guidance requires. Lifting just the unchecked track to 3.40:1 against the
+   card also puts the dark thumb at 3.88:1 against it. The checked state already
+   passes (accent track 4.10:1, thumb 4.67:1) and is left to Astryx. */
+.astryx-switch:not([data-checked]) {
+  background-color: #7a6fb0;
+}
