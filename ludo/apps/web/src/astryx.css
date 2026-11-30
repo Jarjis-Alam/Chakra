@@ -1,0 +1,28 @@
+/*
+ * Astryx base styles.
+ *
+ * Astryx ships pre-compiled CSS in cascade layers (`reset`, `astryx-base`,
+ * `astryx-theme`). The game's own stylesheet keeps only its universal reset in
+ * a lower layer (`legacy-reset`), so Astryx components keep their own spacing
+ * while every other game rule stays unlayered and keeps overriding component
+ * CSS — the same priority the app had before Astryx was added.
+ *
+ * The order below must be declared before any Astryx stylesheet is evaluated.
+ */
+@layer legacy-reset, reset, astryx-base, astryx-theme;
+
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
+
+/* The game's universal reset zeroes every margin, which also removes the UA
+   `margin: auto` that centres a `position: fixed; inset: 0` dialog. Astryx
+   relies on it, so restore centring for Astryx dialogs only. */
+dialog.astryx-dialog {
+  margin: auto;
+}
+
+/* Dialog padding is set to 0 so the game's own .modal-body controls body
+   spacing; put the original header inset back on the Astryx header. */
+dialog.astryx-dialog .astryx-dialog-header {
+  padding: 18px 20px 14px;
+}

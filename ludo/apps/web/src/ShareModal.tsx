@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { Button } from '@astryxdesign/core/Button';
 import { Modal } from './Modal';
 
 interface ShareModalProps {
@@ -88,7 +89,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       title="Invite Players"
       ariaLabel="Invite Friends"
       maxWidth={460}
-      className="share-modal-card"
     >
       <div className="share-modal-body">
         {/* 1. Large Room Code Pill */}
@@ -96,13 +96,12 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <span className="share-label">ROOM CODE</span>
           <div className="share-code-display">
             <span className="share-code-text">#{roomCode}</span>
-            <button
-              type="button"
-              className={`share-action-btn ${copiedCode ? 'btn-copied' : ''}`}
+            <Button
+              variant="secondary"
+              size="sm"
+              label={copiedCode ? 'Copied' : 'Copy code'}
               onClick={handleCopyCode}
-            >
-              {copiedCode ? '✓ COPIED' : '📋 COPY CODE'}
-            </button>
+            />
           </div>
         </div>
 
@@ -125,22 +124,20 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
         {/* 3. Direct Share Link & Native Share Button */}
         <div className="share-link-group">
-          <button
-            type="button"
-            className={`btn-secondary share-copy-link-btn ${copiedLink ? 'btn-copied' : ''}`}
+          <Button
+            variant="secondary"
+            width="100%"
+            label={copiedLink ? 'Link copied' : 'Copy invitation link'}
             onClick={handleCopyLink}
-          >
-            {copiedLink ? '✓ LINK COPIED!' : '🔗 COPY INVITATION LINK'}
-          </button>
+          />
 
           {hasNativeShare && (
-            <button
-              type="button"
-              className="btn-primary share-native-btn"
+            <Button
+              variant="primary"
+              width="100%"
+              label="Share via apps"
               onClick={handleNativeShare}
-            >
-              📤 SHARE VIA APPS (WhatsApp, Messages, etc.)
-            </button>
+            />
           )}
         </div>
 

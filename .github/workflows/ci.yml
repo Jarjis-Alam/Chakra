@@ -45,6 +45,11 @@ jobs:
       - name: Typecheck client
         run: pnpm typecheck
 
+      # The committed Astryx theme output (src/rollverse-table.*) is generated from
+      # src/ludo-theme.ts; fail if someone edits the source without rebuilding.
+      - name: Theme output matches its source
+        run: pnpm theme:check
+
       # postgres-persistence.test.ts connects to a real database; the local default is a unix socket.
       - name: Test
         env:

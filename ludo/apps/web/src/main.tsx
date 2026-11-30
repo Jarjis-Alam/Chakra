@@ -36,6 +36,11 @@ import {
 } from './AppIcons';
 import { Modal } from './Modal';
 import type { TurnPhase } from './TurnIndicatorBar';
+import { Button } from '@astryxdesign/core/Button';
+import { Theme } from '@astryxdesign/core/theme';
+import { rollverseTableTheme } from './rollverse-table';
+import './astryx.css';
+import './rollverse-table.css';
 import './style.css';
 
 const socket: Socket = io(import.meta.env.VITE_SERVER_URL || 'http://localhost:3001', {
@@ -1612,14 +1617,20 @@ function App() {
               </p>
 
               <div className="rv-cta-row">
-                <button type="button" className="rv-btn rv-btn-primary" onClick={() => openEntry('create')}>
-                  <PlayTriangleIcon size={18} />
-                  Play Now
-                </button>
-                <button type="button" className="rv-btn rv-btn-ghost" onClick={() => openEntry('join')}>
-                  <PlayersIcon size={20} />
-                  Play with Friends
-                </button>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  label="Play Now"
+                  icon={<PlayTriangleIcon size={18} />}
+                  onClick={() => openEntry('create')}
+                />
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  label="Play with Friends"
+                  icon={<PlayersIcon size={20} />}
+                  onClick={() => openEntry('join')}
+                />
               </div>
 
               <ul className="rv-features">
@@ -1743,20 +1754,23 @@ function App() {
 
               {message && <div className="table-error-banner">{message}</div>}
 
-              <button
-                type="button"
-                className="rv-btn rv-btn-primary rv-entry-submit"
-                disabled={!entryReady || entryBusy}
+              <Button
+                variant="primary"
+                size="lg"
+                width="100%"
+                label={
+                  entryBusy
+                    ? entryMode === 'join'
+                      ? 'Entering Table…'
+                      : 'Creating Table…'
+                    : entryMode === 'join'
+                      ? 'Join Table'
+                      : 'Create Table'
+                }
+                isLoading={entryBusy}
+                isDisabled={!entryReady}
                 onClick={() => (entryMode === 'join' ? join() : create())}
-              >
-                {entryBusy
-                  ? entryMode === 'join'
-                    ? 'Entering Table…'
-                    : 'Creating Table…'
-                  : entryMode === 'join'
-                    ? 'Join Table'
-                    : 'Create Table'}
-              </button>
+              />
             </div>
           </Modal>
 
@@ -1805,15 +1819,14 @@ function App() {
                 </p>
               </div>
               <div className="room-actions">
-                <button type="button" className="secondary-violet-btn" onClick={copyInvite}>
-                  🔗 Copy Invite
-                </button>
-                <button type="button" className="secondary-violet-btn" onClick={copyCode}>
-                  📋 Copy Code
-                </button>
-                <button type="button" className="secondary-violet-btn btn-share" onClick={() => setShareModalOpen(true)}>
-                  📱 QR Code
-                </button>
+                <Button variant="secondary" size="sm" label="Copy invite" onClick={copyInvite} />
+                <Button variant="secondary" size="sm" label="Copy code" onClick={copyCode} />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  label="QR code"
+                  onClick={() => setShareModalOpen(true)}
+                />
               </div>
             </div>
 
@@ -2174,4 +2187,8 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <Theme theme={rollverseTableTheme} mode="dark">
+    <App />
+  </Theme>
+);

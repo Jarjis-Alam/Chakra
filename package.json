@@ -12,6 +12,8 @@
     "dev:web": "pnpm --filter @ludo/web dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm --filter @ludo/web typecheck",
+    "theme:build": "pnpm --filter @ludo/web theme:build",
+    "theme:check": "pnpm --filter @ludo/web theme:check",
     "test": "pnpm --filter @ludo/game-engine test",
     "test:engine": "pnpm --filter @ludo/game-engine test",
     "test:server": "pnpm --filter @ludo/server test",

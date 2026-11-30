@@ -1,6 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { acquireScrollLock } from './scrollLock';
+import React from 'react';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 
 export interface ModalProps {
   isOpen: boolean;
@@ -9,10 +8,14 @@ export interface ModalProps {
   eyebrow?: string;
   ariaLabel?: string;
   maxWidth?: number;
-  className?: string;
   children: React.ReactNode;
 }
 
+/**
+ * App-wide dialog shell built on Astryx's Dialog: native modal semantics,
+ * focus trapping, Escape/backdrop dismissal and focus return come from the
+ * component system, while the header layout and body spacing stay the game's.
+ */
 export const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,
@@ -20,69 +23,36 @@ export const Modal: React.FC<ModalProps> = ({
   eyebrow,
   ariaLabel,
   maxWidth = 480,
-  className = '',
   children,
 }) => {
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const handleOpenChange = (open: boolean) => {
+    if (!open) onClose();
+  };
 
-  // Prevent background scrolling while modal is open & restore cleanly when closed.
-  // onClose lives in a ref so parent re-renders (e.g. turn countdown ticks) never
-  // cycle the scroll lock mid-modal.
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const releaseLock = acquireScrollLock();
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onCloseRef.current();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      releaseLock();
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
-  return createPortal(
-    <div
-      className="modal-backdrop modal-overlay"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={ariaLabel || title}
+  return (
+    <Dialog
+      isOpen={isOpen}
+      onOpenChange={handleOpenChange}
+      width={maxWidth}
+      padding={0}
+      purpose="info"
+      aria-label={ariaLabel ?? title}
     >
-      <div
-        className={`modal-card ${className}`}
-        style={{ maxWidth: `${maxWidth}px` }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-header">
-          <div className="modal-title-group">
-            {eyebrow && <span className="modal-badge-eyebrow">{eyebrow}</span>}
-            <h3 className="modal-title">{title}</h3>
-          </div>
-          <button
-            type="button"
-            className="modal-close-btn"
-            onClick={onClose}
-            aria-label="Close dialog"
-          >
-            ✕
-          </button>
-        </div>
+      <DialogHeader
+        title={
+          <span className="modal-title-stack">
+            {eyebrow && (
+              <span className="modal-badge-eyebrow" aria-hidden="true">
+                {eyebrow}
+              </span>
+            )}
+            <span className="modal-title">{title}</span>
+          </span>
+        }
+        onOpenChange={handleOpenChange}
+      />
 
-        <div className="modal-body">
-          {children}
-        </div>
-      </div>
-    </div>,
-    document.body
+      <div className="modal-body">{children}</div>
+    </Dialog>
   );
 };
