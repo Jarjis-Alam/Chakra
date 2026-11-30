@@ -122,9 +122,9 @@ async function runQoLE2E() {
     console.log('  - Both mobile players connected in lobby ✅');
 
     // Wait for start button to become enabled
-    await pAlice.waitForSelector('button:has-text("Start game"):not([disabled])', { timeout: 5000 });
+    await pAlice.waitForSelector('button:has-text("Start game"):not([aria-disabled="true"])', { timeout: 5000 });
     await sleep(200);
-    await pAlice.click('button:has-text("Start game"):not([disabled])');
+    await pAlice.click('button:has-text("Start game"):not([aria-disabled="true"])');
     await pAlice.waitForSelector('#ludoBoard', { timeout: 8000 });
     await pBob.waitForSelector('#ludoBoard', { timeout: 8000 });
     console.log('  - Game board active on both mobile clients ✅');
@@ -312,9 +312,9 @@ async function runQoLE2E() {
     await joinTable(pGuest2, 'Guest2', roomCode3P);
 
     await pHost.waitForSelector('.lobby-footer-bar:has-text("3/4 Players · 3 Connected")', { timeout: 5000 });
-    await pHost.waitForSelector('button:has-text("Start game"):not([disabled])', { timeout: 5000 });
+    await pHost.waitForSelector('button:has-text("Start game"):not([aria-disabled="true"])', { timeout: 5000 });
     await sleep(200);
-    await pHost.click('button:has-text("Start game"):not([disabled])');
+    await pHost.click('button:has-text("Start game"):not([aria-disabled="true"])');
     await pHost.waitForSelector('#ludoBoard', { timeout: 8000 });
 
     const room3P = ludoServer.service['rooms'].get(roomCode3P)!;

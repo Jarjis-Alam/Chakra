@@ -119,8 +119,8 @@ async function runLayoutVerification() {
     console.log('  - Odonil joined room');
 
     // Start 2-player game
-    await p1.waitForSelector('button:has-text("Start game"):not([disabled])');
-    await p1.click('button:has-text("Start game"):not([disabled])');
+    await p1.waitForSelector('button:has-text("Start game"):not([aria-disabled="true"])');
+    await p1.click('button:has-text("Start game"):not([aria-disabled="true"])');
     await p1.waitForSelector('#ludoBoard', { timeout: 10000 });
     await p2.waitForSelector('#ludoBoard', { timeout: 10000 });
     await sleep(600);
@@ -153,8 +153,8 @@ async function runLayoutVerification() {
       await joinTable(p, name, roomCode3);
     }
 
-    await host3.waitForSelector('button:has-text("Start game")');
-    await host3.click('button:has-text("Start game")');
+    await host3.waitForSelector('button:has-text("Start game"):not([aria-disabled="true"])');
+    await host3.click('button:has-text("Start game"):not([aria-disabled="true"])');
     await host3.waitForSelector('#ludoBoard', { timeout: 10000 });
     await sleep(600);
 
@@ -185,8 +185,8 @@ async function runLayoutVerification() {
       await joinTable(p, name, roomCode4);
     }
 
-    await host4.waitForSelector('button:has-text("Start game")');
-    await host4.click('button:has-text("Start game")');
+    await host4.waitForSelector('button:has-text("Start game"):not([aria-disabled="true"])');
+    await host4.click('button:has-text("Start game"):not([aria-disabled="true"])');
     await host4.waitForSelector('#ludoBoard', { timeout: 10000 });
     await sleep(600);
 

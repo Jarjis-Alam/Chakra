@@ -106,7 +106,7 @@ async function runRealMultiplayerE2E() {
 
     // Step 3: Alice (Host) starts match via UI button
     console.log('[Step 3] Alice starts match via real UI button...');
-    await p0.click('button:has-text("Start game")');
+    await p0.click('button:has-text("Start game"):not([aria-disabled="true"])');
 
     // Wait for active 2D Ludo board to render on both browsers
     await p0.waitForSelector('#ludoBoard', { timeout: 8000 });
@@ -439,7 +439,7 @@ async function runRealMultiplayerE2E() {
     console.log('  - Real 4-player lobby ready with 4 connected players ✅');
 
     // Host starts match
-    await pageHost.click('button:has-text("Start game")');
+    await pageHost.click('button:has-text("Start game"):not([aria-disabled="true"])');
     await pageHost.waitForSelector('#ludoBoard');
     console.log('  - 4-Player match active on board ✅');
 

@@ -148,8 +148,8 @@ async function runMobilePolishE2E() {
     console.log('  - Bob joined room ✅');
 
     // Alice starts game
-    await pageAlice.waitForSelector('button:has-text("Start game")', { timeout: 5000 });
-    await pageAlice.click('button:has-text("Start game")');
+    await pageAlice.waitForSelector('button:has-text("Start game"):not([aria-disabled="true"])', { timeout: 5000 });
+    await pageAlice.click('button:has-text("Start game"):not([aria-disabled="true"])');
 
     await pageAlice.waitForSelector('.game-screen-main', { timeout: 10000 });
     await pageBob.waitForSelector('.game-screen-main', { timeout: 10000 });

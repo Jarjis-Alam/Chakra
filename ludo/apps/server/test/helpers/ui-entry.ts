@@ -27,7 +27,10 @@ export async function submitEntry(page: Page): Promise<void> {
       () => {
         const socket = (window as any).__SOCKET__;
         const button = document.querySelector<HTMLButtonElement>('.rv-entry-submit');
-        return !!button && !button.disabled && (!socket || socket.connected);
+        // Astryx keeps the native attribute off and blocks the click through
+        // aria-disabled, so both have to be checked before pressing.
+        const enabled = !!button && !button.disabled && button.getAttribute('aria-disabled') !== 'true';
+        return enabled && (!socket || socket.connected);
       },
       null,
       { timeout: 15000 }
