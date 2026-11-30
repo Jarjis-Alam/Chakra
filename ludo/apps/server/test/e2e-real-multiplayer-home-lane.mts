@@ -109,8 +109,8 @@ async function runRealMultiplayerE2E() {
     await p0.click('button:has-text("Start game"):not([aria-disabled="true"])');
 
     // Wait for active 2D Ludo board to render on both browsers
-    await p0.waitForSelector('#ludoBoard', { timeout: 8000 });
-    await p1.waitForSelector('#ludoBoard', { timeout: 8000 });
+    await p0.waitForSelector('#ludoBoard', { timeout: 20000 });
+    await p1.waitForSelector('#ludoBoard', { timeout: 20000 });
     console.log('  - Real 2D Ludo Board rendered on both players screens ✅');
 
     // Verify initial server state

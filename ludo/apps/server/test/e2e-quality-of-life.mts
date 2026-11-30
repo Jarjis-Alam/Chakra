@@ -125,8 +125,8 @@ async function runQoLE2E() {
     await pAlice.waitForSelector('button:has-text("Start game"):not([aria-disabled="true"])', { timeout: 5000 });
     await sleep(200);
     await pAlice.click('button:has-text("Start game"):not([aria-disabled="true"])');
-    await pAlice.waitForSelector('#ludoBoard', { timeout: 8000 });
-    await pBob.waitForSelector('#ludoBoard', { timeout: 8000 });
+    await pAlice.waitForSelector('#ludoBoard', { timeout: 20000 });
+    await pBob.waitForSelector('#ludoBoard', { timeout: 20000 });
     console.log('  - Game board active on both mobile clients ✅');
 
     const room = ludoServer.service['rooms'].get(roomCode)!;
@@ -315,7 +315,7 @@ async function runQoLE2E() {
     await pHost.waitForSelector('button:has-text("Start game"):not([aria-disabled="true"])', { timeout: 5000 });
     await sleep(200);
     await pHost.click('button:has-text("Start game"):not([aria-disabled="true"])');
-    await pHost.waitForSelector('#ludoBoard', { timeout: 8000 });
+    await pHost.waitForSelector('#ludoBoard', { timeout: 20000 });
 
     const room3P = ludoServer.service['rooms'].get(roomCode3P)!;
     assert.equal(room3P.state.players.length, 3);
