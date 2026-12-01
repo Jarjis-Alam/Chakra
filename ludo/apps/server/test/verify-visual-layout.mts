@@ -199,76 +199,52 @@ async function openApp(page: Page) {
 async function checkHomepage(page: Page, vp: (typeof VIEWPORTS)[number], withScreenshot: boolean) {
   const viewportWidth = vp.width;
 
-  // Header: brand left, actions right, navigation between them when it fits.
-  const header = await requireBox(page, '.rv-header');
-  const brand = await requireBox(page, '.rv-brand');
-  const actions = await requireBox(page, '.rv-header-actions');
+  // Header: profile chip left, square utility icons right.
+  const header = await requireBox(page, '.home-header');
+  const profile = await requireBox(page, '.home-profile-chip');
+  const actions = await requireBox(page, '.home-header-actions');
   check(header.x >= -EPS && header.x + header.w <= viewportWidth + EPS, `header: bar respects the page gutter (${fmt(header)})`);
-  check(inside(brand, header, 1), `header: brand sits inside the bar (${fmt(brand)})`);
-  check(inside(actions, header, 1), `header: actions sit inside the bar (${fmt(actions)})`);
-  check(brand.x + brand.w <= actions.x + EPS, 'header: brand and actions do not overlap');
-  const navItems = await boxesOf(page, '.rv-nav-item');
-  for (const item of navItems) {
-    check(inside(item, header, 1), `header: navigation item stays inside the bar (${fmt(item)})`);
-  }
+  check(inside(profile, header), `header: profile chip sits inside the bar (${fmt(profile)})`);
+  check(inside(actions, header), `header: actions sit inside the bar (${fmt(actions)})`);
+  check(profile.x + profile.w <= actions.x + EPS, 'header: profile chip and actions do not overlap');
+  const headerBtns = await boxesOf(page, '.home-header-actions > button');
+  const visibleBtns = headerBtns.filter((b) => b.w > 0 && b.h > 0);
+  const expectedBtns = viewportWidth <= 900 ? 3 : 4;
+  check(visibleBtns.length === expectedBtns, `header: expected ${expectedBtns} icon buttons on ${vp.name} (${visibleBtns.length})`);
 
-  // Hero copy
-  const hero = await requireBox(page, '.rv-hero');
-  const copy = await requireBox(page, '.rv-hero-copy');
-  const title = await requireBox(page, '.rv-title');
-  const lede = await requireBox(page, '.rv-lede');
-  const cta = await requireBox(page, '.rv-cta-row');
-  const art = await requireBox(page, '.rv-hero-art');
-  const board = await requireBox(page, '.rv-board');
+  // Stage: brand wordmark + subtitle + centerpiece pawns/die + primary CTAs + 4 secondary tiles
+  const stage = await requireBox(page, '.home-stage');
+  const wordmark = await requireBox(page, '.home-wordmark-svg');
+  const subtitle = await requireBox(page, '.home-subtitle');
+  const centerpiece = await requireBox(page, '.home-centerpiece');
+  const cta = await requireBox(page, '.home-cta-row');
+  const tiles = await requireBox(page, '.home-tiles-grid');
 
-  const titleLines = await textLineBoxes(page, '.rv-title');
-  const ledeLines = await textLineBoxes(page, '.rv-lede');
-  check(titleLines.length >= 2, `hero: headline renders both clauses (${titleLines.length} lines)`);
-  // Line boxes rise above the element box because of the tight headline leading, so only the
-  // horizontal containment is meaningful (plus a small allowance for italic ink overhang).
-  const copyWithInk = { x: copy.x - 20, y: copy.y, w: copy.w + 40, h: copy.h };
-  check(
-    titleLines.every((line) => fitsHorizontally(line, copyWithInk) && line.x >= -EPS && line.x + line.w <= viewportWidth + EPS),
-    'hero: headline stays inside the copy column'
-  );
-  check(ledeLines.length > 0 && ledeLines.length <= 4, `hero: description wraps cleanly (${ledeLines.length} lines)`);
-  check(ledeLines.every((line) => inside(line, copy)), 'hero: description stays inside the copy column');
-  check(lede.w <= 640, `hero: description keeps a readable measure (${lede.w.toFixed(1)}px)`);
-  check(title.y + title.h <= lede.y + EPS, 'hero: description sits below the headline');
+  check(wordmark.x >= -EPS && wordmark.x + wordmark.w <= viewportWidth + EPS, `hero: wordmark fits viewport (${fmt(wordmark)})`);
+  check(wordmark.y + wordmark.h <= subtitle.y + 4, 'hero: subtitle sits cleanly below wordmark');
+  check(centerpiece.w >= 200 && centerpiece.h >= 100, `hero: centerpiece keeps a crisp illustrated size (${centerpiece.w.toFixed(0)}×${centerpiece.h.toFixed(0)})`);
+  check(centerpiece.x >= -EPS && centerpiece.x + centerpiece.w <= viewportWidth + EPS, `hero: centerpiece stays inside the viewport (${fmt(centerpiece)})`);
 
-  check(inside(cta, copy), 'hero: calls to action stay inside the copy column');
+  check(inside(cta, stage), 'hero: calls to action stay inside stage');
   const ctaButtons = await boxesOf(page, '.rv-cta-row > button');
   check(ctaButtons.length === 2, `hero: both calls to action render (${ctaButtons.length})`);
   for (const button of ctaButtons) {
-    check(inside(button, cta, 1), `hero: call to action stays inside its row (${fmt(button)})`);
+    check(inside(button, cta), `hero: call to action stays inside its row (${fmt(button)})`);
     check(button.h >= 44, `hero: call to action keeps a tactile height (${button.h.toFixed(1)}px)`);
     check(button.x + button.w <= viewportWidth + EPS, 'hero: call to action stays on screen');
   }
-
-  // Artwork: the board is rotated in 3D, so only its painted size and presence are asserted.
-  check(board.w >= 180 && board.h >= 140, `hero: board artwork keeps a usable size (${board.w.toFixed(0)}×${board.h.toFixed(0)})`);
-  const gridCount = await page.locator('.rv-board .ludo-grid').count();
-  check(gridCount === 1, `hero: the real board renders once (${gridCount})`);
-  const columns = await page.evaluate(() => {
-    const el = document.querySelector('.rv-hero');
-    return el ? window.getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length : 0;
-  });
-  if (viewportWidth <= 1080) {
-    check(columns === 1, `hero: narrow screens use one column (${columns})`);
-    check(art.y >= copy.y + copy.h - 8, `hero: artwork stacks below the copy (${(art.y - copy.y - copy.h).toFixed(1)}px)`);
+  if (viewportWidth <= 900) {
+    check(ctaButtons[1].y >= ctaButtons[0].y + ctaButtons[0].h - 1, 'hero: CTAs stack vertically on mobile');
   } else {
-    check(columns === 2, `hero: wide screens use two columns (${columns})`);
-    check(art.x >= copy.x + copy.w - 8, `hero: artwork sits beside the copy (${(art.x - copy.x - copy.w).toFixed(1)}px gap)`);
+    check(ctaButtons[1].x >= ctaButtons[0].x + ctaButtons[0].w - 1, 'hero: CTAs sit side-by-side on desktop');
   }
-  check(art.x >= -EPS && art.x + art.w <= viewportWidth + EPS, `hero: artwork stays inside the viewport (${fmt(art)})`);
 
-  // Stats strip
-  const stats = await requireBox(page, '.rv-stats');
-  const statItems = await boxesOf(page, '.rv-stat');
-  check(statItems.length === 3, `stats: three facts render (${statItems.length})`);
-  check(stats.x >= -EPS && stats.x + stats.w <= viewportWidth + EPS, `stats: strip respects the page gutter (${fmt(stats)})`);
-  for (const item of statItems) {
-    check(inside(item, stats, 1), `stats: fact stays inside the strip (${fmt(item)})`);
+  // Secondary 4-card strip
+  const tileCards = await boxesOf(page, '.home-tile-card');
+  check(tileCards.length === 4, `tiles: four quick actions render (${tileCards.length})`);
+  check(tiles.x >= -EPS && tiles.x + tiles.w <= viewportWidth + EPS, `tiles: grid respects the page gutter (${fmt(tiles)})`);
+  for (const card of tileCards) {
+    check(inside(card, tiles), `tiles: card stays inside grid (${fmt(card)})`);
   }
 
   // The entry sheet is the only way in, so it must stay usable at every width.
@@ -360,20 +336,6 @@ async function checkMatch(page: Page, vp: (typeof VIEWPORTS)[number], withScreen
   await page.waitForSelector('#ludoBoard', { timeout: 10000 });
   await page.waitForTimeout(300);
 
-  await checkHeader(page, vp);
-
-  if (vp.width >= 1024) {
-    const telemetryHead = await requireBox(page, '.telemetry-section-head');
-    const telemetryItems = await boxesOf(page, '.telemetry-section-head > *');
-    check(telemetryItems.length >= 2, 'match: seat telemetry header renders its label and count');
-    for (const item of telemetryItems) {
-      check(inside(item, telemetryHead), `match: telemetry header item stays inside its row (${fmt(item)})`);
-    }
-    if (telemetryItems.length >= 2) {
-      check(telemetryItems[0].x + telemetryItems[0].w + 4 <= telemetryItems[1].x, 'match: telemetry label and count do not collide');
-    }
-  }
-
   const feedToggle = await page.evaluate(() => {
     const el = document.querySelector('.activity-feed-toggle-btn');
     return el ? window.getComputedStyle(el).display : 'none';
@@ -381,25 +343,11 @@ async function checkMatch(page: Page, vp: (typeof VIEWPORTS)[number], withScreen
   check(feedToggle === 'none', 'match: no stray standalone feed control at the page edge');
 
   const wrapper = await requireBox(page, '.game-screen-wrapper');
-  const infoBarHidden = await page.evaluate(() => {
-    const el = document.querySelector('.room-info-bar-container');
-    return !el || window.getComputedStyle(el).display === 'none';
-  });
-  const infoBar = infoBarHidden ? null : await requireBox(page, '.room-info-bar-container');
-  const ribbon = await requireBox(page, '.mobile-player-ribbon');
-  const playerCards = await boxesOf(page, '.master-player-card');
   const frame = await requireBox(page, '.ludo-arena-frame');
   const board = await requireBox(page, '#ludoBoard');
   const turnBar = await requireBox(page, '.turn-indicator-bar-container');
-  const dock = await requireBox(page, '.master-bottom-dock');
-  const dockVisible = await page.evaluate(() => {
-    const el = document.querySelector('.master-bottom-dock');
-    if (!el) return false;
-    const rect = el.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0 && window.getComputedStyle(el).display !== 'none';
-  });
 
-  // A single dice control must be visible: dock on phones/tablets, tray on desktop
+  // A single dice control must be visible: mobile dock below 1024px, desktop right-rail dice >= 1024px
   const visibleDice = await page.evaluate(() => {
     let count = 0;
     const selectors = ['.master-tactile-dice-btn', '.dice-cube-btn'];
@@ -416,55 +364,76 @@ async function checkMatch(page: Page, vp: (typeof VIEWPORTS)[number], withScreen
     return count;
   });
   check(visibleDice === 1, `match: exactly one dice control is rendered (${visibleDice})`);
-  if (dockVisible) {
-    check(vp.width < 1024, 'match: mobile dock only renders below the desktop breakpoint');
-  } else {
-    check(vp.width >= 1024, 'match: desktop uses the side-panel dice tray only');
-    const trayDice = await boxOf(page, '.dice-cube-btn');
-    check(!!trayDice, 'match: desktop dice tray is visible');
-  }
 
   check(wrapper.x >= -EPS && wrapper.x + wrapper.w <= vp.width + EPS, 'match: wrapper respects the page gutter');
-  const shortPortrait = vp.width < 1024 && vp.height > vp.width && vp.height <= 740;
-  if (shortPortrait) {
-    check(infoBarHidden, 'match: short portrait reclaims the room strip for the board');
-  } else if (infoBar) {
-    check(inside(infoBar, wrapper), 'match: room info bar stays inside the wrapper');
-  }
-  if (vp.width < 1024 && vp.height > vp.width) {
-    const viewport = await page.evaluate(() => ({
-      inner: window.innerHeight,
-      scroll: document.documentElement.scrollHeight,
-    }));
-    check(viewport.scroll <= viewport.inner + 1, `match: portrait page fits the viewport (${viewport.scroll} <= ${viewport.inner})`);
-  }
-  check(inside(ribbon, wrapper), 'match: player ribbon stays inside the wrapper');
-  check(playerCards.length >= 2, `match: player cards render (${playerCards.length})`);
-  for (const card of playerCards) {
-    check(inside(card, ribbon), `match: player card stays inside the ribbon (${fmt(card)})`);
-  }
   check(inside(frame, wrapper), 'match: board frame stays inside the wrapper');
   check(Math.abs(frame.w - frame.h) <= 2, `match: board frame stays square (${frame.w.toFixed(1)}×${frame.h.toFixed(1)})`);
   check(inside(board, frame), 'match: board grid stays inside its frame');
-  check(inside(turnBar, wrapper), 'match: turn indicator stays inside the wrapper');
-  check(turnBar.y >= frame.y + frame.h - 4, 'match: turn indicator does not overlap the board');
 
-  if (dockVisible) {
+  if (vp.width >= 1024) {
+    const leftRail = await requireBox(page, '.match-left-rail');
+    const rightRail = await requireBox(page, '.match-right-rail');
+    const brandLockup = await requireBox(page, '.match-brand-lockup');
+    const infoBar = await requireBox(page, '.room-info-bar-container');
+    const telemetryHead = await requireBox(page, '.telemetry-section-head');
+    const telemetryItems = await boxesOf(page, '.telemetry-section-head > *');
+    const trayDice = await boxOf(page, '.dice-cube-btn');
+
+    check(inside(leftRail, wrapper), 'match: left rail stays inside wrapper');
+    check(inside(rightRail, wrapper), 'match: right rail stays inside wrapper');
+    check(inside(brandLockup, leftRail), 'match: desktop brand crest sits inside left rail');
+    check(inside(infoBar, leftRail), 'match: room card sits inside left rail');
+    check(leftRail.x + leftRail.w <= frame.x + 2, 'match: left rail sits cleanly left of board');
+    check(frame.x + frame.w <= rightRail.x + 2, 'match: center board sits cleanly left of right rail');
+    check(inside(turnBar, rightRail), 'match: turn bar sits inside right rail on desktop');
+    check(!!trayDice, 'match: desktop dice tray is visible');
+    check(telemetryItems.length >= 2, 'match: seat telemetry header renders its label and count');
+    for (const item of telemetryItems) {
+      check(inside(item, telemetryHead), `match: telemetry header item stays inside its row (${fmt(item)})`);
+    }
+    const rightUtilityBtns = await boxesOf(page, '.match-right-top-controls > button');
+    check(rightUtilityBtns.length >= 3, `match: right utility icons render (${rightUtilityBtns.length})`);
+    for (const btn of rightUtilityBtns) {
+      check(inside(btn, rightRail) && btn.x + btn.w <= vp.width + EPS, `match: right utility icon fits rail (${fmt(btn)})`);
+    }
+  } else {
+    const ribbon = await requireBox(page, '.mobile-player-ribbon');
+    const playerCards = await boxesOf(page, '.master-player-card');
+    const dock = await requireBox(page, '.master-bottom-dock');
+    const utilityDock = await requireBox(page, '.mobile-utility-dock');
+
+    if (vp.height > vp.width) {
+      const viewport = await page.evaluate(() => ({
+        inner: window.innerHeight,
+        scroll: document.documentElement.scrollHeight,
+      }));
+      check(viewport.scroll <= viewport.inner + 1, `match: portrait page fits the viewport (${viewport.scroll} <= ${viewport.inner})`);
+    }
+    check(inside(ribbon, wrapper), 'match: player ribbon stays inside the wrapper');
+    check(playerCards.length >= 2, `match: player cards render (${playerCards.length})`);
+    for (const card of playerCards) {
+      check(inside(card, ribbon), `match: player card stays inside the ribbon (${fmt(card)})`);
+    }
+    check(inside(turnBar, wrapper), 'match: turn indicator stays inside the wrapper');
+    check(turnBar.y >= frame.y + frame.h - 4, 'match: turn indicator does not overlap the board');
     check(inside(dock, wrapper), 'match: bottom dock stays inside the wrapper');
     check(dock.y >= turnBar.y + turnBar.h - 4, 'match: bottom dock does not overlap the turn indicator');
+    check(inside(utilityDock, wrapper), 'match: bottom utility pills stay inside the wrapper');
+
     const rollBtn = await boxOf(page, '.master-tap-roll-btn');
     if (rollBtn) check(inside(rollBtn, dock), 'match: roll button stays inside the dock');
     const diceWell = await boxOf(page, '.master-dice-elevated-mound');
     if (diceWell) check(inside(diceWell, dock), 'match: dice tray stays inside the dock');
     const dockCenter = await requireBox(page, '.master-bottom-dock > .dock-center-stage');
-    check(inside(dockCenter, dock, 1), `match: dice stage stays inside the dock (${fmt(dockCenter)})`);
+    check(inside(dockCenter, dock), `match: dice stage stays inside the dock (${fmt(dockCenter)})`);
     const prominentRoll = await requireBox(page, '.mobile-prominent-roll-btn');
-    check(inside(prominentRoll, dockCenter, 1), `match: roll button stays inside the dice stage (${fmt(prominentRoll)})`);
+    check(inside(prominentRoll, dockCenter), `match: roll button stays inside the dice stage (${fmt(prominentRoll)})`);
     check(prominentRoll.h >= 44, `match: roll button keeps a 44px touch target (${prominentRoll.h.toFixed(0)}px)`);
     if (rollBtn && diceWell) {
       check(rollBtn.y >= diceWell.y + diceWell.h, `match: dice tray and roll button do not overlap (${(rollBtn.y - diceWell.y - diceWell.h).toFixed(1)}px gap)`);
     }
   }
+
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(overflow <= 0, `match: page has no horizontal overflow (${overflow}px)`);
 

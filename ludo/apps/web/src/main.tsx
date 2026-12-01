@@ -4,7 +4,6 @@ import { io, Socket } from 'socket.io-client';
 import { DEFAULT_TURN_DURATION_MS, legalTokens, TURN_DURATION_OPTIONS } from '@ludo/game-engine';
 import { AudioEngine } from './AudioEngine';
 import { Board2D } from './Board2D';
-import { LandingBoard2D } from './LandingBoard2D';
 import { DiceFaceSVG, DiceRoller } from './DiceRoller';
 import { ShareModal } from './ShareModal';
 import { SettingsModal } from './SettingsModal';
@@ -17,31 +16,49 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { RoomInfoBar } from './RoomInfoBar';
 import { TurnIndicatorBar } from './TurnIndicatorBar';
 import {
-  BellIcon,
-  BookIcon,
-  BoltIcon,
-  ChevronDownIcon,
+  CrownEmojiBadge,
+  HomeAvatarPortrait,
+  HomeBarsSvg,
+  HomeBoltSolidSvg,
+  HomeBookSolidSvg,
+  HomeCenterpieceIllustration,
+  HomeCrownSolidSvg,
+  HomeExitSvg,
+  HomeGearSvg,
+  HomeHeroHeader,
+  HomePlusSvg,
+  HomeScenicBackdrop,
+  HomeTrophySvg,
+  HomeUsersSolidSvg,
+} from './HomeArtwork';
+import {
+  DiceLotusMandalaAura,
+  MatchBrandHeaderSvg,
+  MatchBulbSvg,
+  MatchChatSvg,
+  MatchExitDoorSvg,
+  MatchInviteUsersSvg,
+  MatchMiniDieSvg,
+  MatchPalaceBackdrop,
+} from './BoardOrnamentFrame';
+import {
   CloseIcon,
   FeedIcon,
-  GamepadIcon,
   GearIcon,
-  HomeIcon,
-  LayersIcon,
   LinkIcon,
-  PlayersIcon,
-  PlayTriangleIcon,
-  ShieldIcon,
   SpeakerIcon,
-  TrophyIcon,
 } from './AppIcons';
 import { Modal } from './Modal';
 import type { TurnPhase } from './TurnIndicatorBar';
 import { Button } from '@astryxdesign/core/Button';
 import { Theme } from '@astryxdesign/core/theme';
 import { rollverseTableTheme } from './rollverse-table';
+import './design-tokens.css';
 import './astryx.css';
 import './rollverse-table.css';
 import './style.css';
+import './home-palace.css';
+import './match-palace.css';
 
 const socket: Socket = io(import.meta.env.VITE_SERVER_URL || 'http://localhost:3001', {
   autoConnect: false,
@@ -191,6 +208,24 @@ function useScreenWakeLock(active: boolean) {
   }, [active]);
 }
 
+/** Tracks the 1024px desktop split so only the active match chrome mounts controls. */
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isDesktop;
+}
+
 /**
  * Desktop Side Panel Player Telemetry Card
  */
@@ -202,18 +237,16 @@ const PlayerTelemetryCard: React.FC<{
   dice: number | null;
   tokens: Token[];
   turnTimeLeft: number;
-}> = ({ player, isLocal, isHost, isActiveTurn, dice, tokens, turnTimeLeft }) => {
+}> = ({ player, isLocal, isHost, isActiveTurn, tokens, turnTimeLeft }) => {
   const finishedCount = tokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
   const isUrgent = isActiveTurn && turnTimeLeft <= 5 && turnTimeLeft > 0;
 
   return (
     <div
+      data-seat-color={player.color}
       className={`player-hud-card ${isActiveTurn ? 'active-turn' : ''} ${
         isUrgent ? 'urgent-border' : ''
       } ${!player.connected ? 'player-disconnected' : ''}`}
-      style={{
-        borderColor: isActiveTurn ? 'var(--accent-violet, #7650F5)' : undefined,
-      }}
     >
       <div className="hud-card-top-row">
         <PlayerAvatar
@@ -225,41 +258,32 @@ const PlayerTelemetryCard: React.FC<{
 
         <div className="hud-identity">
           <div className="hud-name-row">
-            <span className="hud-player-name">{player.name}</span>
-            {isLocal && <span className="hud-badge-local">YOU</span>}
+            <span className="hud-player-name">
+              {player.name}
+              {isLocal ? ' (You)' : ''}
+            </span>
+            {isHost && <span className="hud-host-crown" aria-hidden="true">👑</span>}
           </div>
           <div className="hud-sub-row">
-            <span className={player.connected ? 'conn-status-online' : 'conn-status-reconnecting'}>
-              <span className={`status-dot-mini ${player.connected ? 'online' : 'reconnecting'}`} />
-              <span>{player.connected ? 'ONLINE' : 'RECONNECTING'}</span>
+            <span className="hud-home-pill">
+              <span aria-hidden="true">♟</span>
+              <span>{finishedCount}/4</span>
             </span>
+            {!player.connected && (
+              <span className="conn-status-reconnecting">OFFLINE</span>
+            )}
           </div>
         </div>
 
-        {isActiveTurn && (
+        {isActiveTurn && player.connected && (
           <div className="turn-timer-chip-yellow">
-            <span>⏱ {turnTimeLeft}s</span>
+            <span>{turnTimeLeft}s</span>
           </div>
         )}
       </div>
 
-      {/* Visual 4-Pawn Progress Dots */}
+      {/* Kept minimal for token progress consistency */}
       <div className="token-pips-row">
-        <div className="token-pips-list">
-          {[0, 1, 2, 3].map((idx) => {
-            const t = tokens[idx];
-            const isHome = t && t.kind === 'home' && t.progress >= 6;
-            return (
-              <span
-                key={idx}
-                className={`master-token-dot ${isHome ? 'dot-finished' : 'dot-active'}`}
-                style={{
-                  backgroundColor: isHome ? colorHex[player.color] || '#ED3945' : 'rgba(255, 255, 255, 0.25)',
-                }}
-              />
-            );
-          })}
-        </div>
         <div className="hud-tokens-summary">
           <span>{finishedCount}/4 HOME</span>
         </div>
@@ -267,6 +291,26 @@ const PlayerTelemetryCard: React.FC<{
     </div>
   );
 };
+
+const SEAT_COLOR_ORDER = ['red', 'green', 'yellow', 'blue'] as const;
+
+const VacantSeatCard: React.FC<{ seat: number; onInvite: () => void }> = ({ seat, onInvite }) => (
+  <button
+    type="button"
+    className="vacant-seat-card"
+    data-seat-color={SEAT_COLOR_ORDER[seat] || 'blue'}
+    onClick={onInvite}
+    title="Invite friend to join this seat"
+  >
+    <span className="vacant-avatar-circle" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="12" cy="8.5" r="4" />
+        <path d="M5 19.5c0-3.4 3.1-5.5 7-5.5s7 2.1 7 5.5H5z" />
+      </svg>
+    </span>
+    <span className="vacant-seat-label">Vacant</span>
+  </button>
+);
 
 /**
  * Mobile Horizontal Player Ribbon
@@ -307,6 +351,7 @@ const MobilePlayerRibbon: React.FC<MobilePlayerRibbonProps> = ({
         return (
           <div
             key={p.id}
+            data-seat-color={p.color}
             className={`master-player-card ${isActive ? 'card-active-glow' : ''} ${
               !p.connected ? 'chip-offline' : ''
             }`}
@@ -446,15 +491,19 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
           </span>
         )}
       </div>
-      {/* Center Elevated Violet Dice Well */}
+      {/* Center Elevated Radiant Die Well */}
       <div className="dock-center-stage mobile-unified-control-card">
         <div className={`master-dice-elevated-mound mobile-central-dice-area ${canRoll ? 'mound-glow-active' : ''}`}>
-          {/* Action Sparkle Lines */}
+          <DiceLotusMandalaAura />
+          {/* 6 Crisp Golden Sparkle Rays left & right matching mockup */}
           {canRoll && (
             <div className="dice-action-sparkles" aria-hidden="true">
-              <span className="sparkle-ray ray-1" />
-              <span className="sparkle-ray ray-2" />
-              <span className="sparkle-ray ray-3" />
+              <span className="sparkle-ray ray-l1" />
+              <span className="sparkle-ray ray-l2" />
+              <span className="sparkle-ray ray-l3" />
+              <span className="sparkle-ray ray-r1" />
+              <span className="sparkle-ray ray-r2" />
+              <span className="sparkle-ray ray-r3" />
             </div>
           )}
 
@@ -474,23 +523,24 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
           </button>
         </div>
 
-        {/* Massive Golden-Yellow TAP TO ROLL Primary Button */}
+        {/* Golden-Yellow TAP TO ROLL Pill Button */}
         <button
           type="button"
-          className={`master-tap-roll-btn mobile-prominent-roll-btn ${canRoll ? 'btn-can-roll' : 'btn-disabled'} ${
+          className={`master-tap-roll-btn mobile-prominent-roll-btn palace-roll-pill ${canRoll ? 'btn-can-roll' : 'btn-disabled'} ${
             isUrgent && canRoll ? 'btn-urgent-pulse' : ''
           }`}
           onClick={onRoll}
           disabled={!canRoll}
         >
+          <MatchMiniDieSvg />
           {rolling ? (
-            <span className="animate-pulse">🎲 ROLLING…</span>
+            <span className="animate-pulse">ROLLING…</span>
           ) : canRoll ? (
-            <span>🎲 TAP TO ROLL</span>
+            <span>TAP TO ROLL</span>
           ) : isMyTurn && dice !== null ? (
-            <span>👉 CHOOSE A PAWN ({dice})</span>
+            <span>CHOOSE A PAWN ({dice})</span>
           ) : (
-            <span>⏳ WAITING FOR {activePlayer?.name?.toUpperCase() || 'PLAYER'}</span>
+            <span>WAITING FOR {activePlayer?.name?.toUpperCase() || 'PLAYER'}</span>
           )}
         </button>
       </div>
@@ -499,14 +549,15 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
 };
 
 function App() {
+  const isDesktop = useIsDesktop();
   const [name, setName] = useState(localStorage.getItem('ludo_player_name') || '');
   const [roomInput, setRoomInput] = useState(new URLSearchParams(location.search).get('room') || '');
   /** Which homepage entry sheet is open, if any. An invite link opens join. */
   const [entryMode, setEntryMode] = useState<'create' | 'join' | null>(() =>
     typeof location !== 'undefined' && new URLSearchParams(location.search).get('room') ? 'join' : null
   );
-  /** Homepage info sheets: the rules recap and the leaderboard placeholder. */
-  const [infoSheet, setInfoSheet] = useState<'rules' | 'leaderboard' | null>(null);
+  /** Homepage info sheets: rules, leaderboard, stats, or profile. */
+  const [infoSheet, setInfoSheet] = useState<'rules' | 'leaderboard' | 'stats' | 'profile' | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [sessionId, setSessionId] = useState('');
   const [message, setMessage] = useState('');
@@ -1383,6 +1434,35 @@ function App() {
    * Master Design Top Header
    * Matching 3-color clover logo + LUDO + MULTIPLAYER pill + circular controls.
    */
+  const renderStatusBanners = () => (
+    <>
+      {!connected && (
+        <div className="reconnect-floating-banner" role="alert">
+          <span className="reconnect-spinner" />
+          <span>Reconnecting to game server… Actions locked.</span>
+        </div>
+      )}
+
+      {reconnectToast && connected && (
+        <div className="reconnect-success-toast" role="status">
+          <span className="reconnect-success-icon">✓</span>
+          <span>Reconnected — you're back at the table.</span>
+        </div>
+      )}
+
+      {autoMoveNotice && snapshot?.status === 'playing' && (
+        <div
+          key={autoMoveNotice.id}
+          className={`auto-move-toast auto-move-toast-${autoMoveNotice.reason}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span>{autoMoveNotice.message}</span>
+        </div>
+      )}
+    </>
+  );
+
   const renderHeader = (actions?: React.ReactNode) => (
     <>
       <header className="master-app-header app-header">
@@ -1473,30 +1553,7 @@ function App() {
         </div>
       </header>
 
-      {!connected && (
-        <div className="reconnect-floating-banner" role="alert">
-          <span className="reconnect-spinner" />
-          <span>Reconnecting to game server… Actions locked.</span>
-        </div>
-      )}
-
-      {reconnectToast && connected && (
-        <div className="reconnect-success-toast" role="status">
-          <span className="reconnect-success-icon">✓</span>
-          <span>Reconnected — you're back at the table.</span>
-        </div>
-      )}
-
-      {autoMoveNotice && snapshot?.status === 'playing' && (
-        <div
-          key={autoMoveNotice.id}
-          className={`auto-move-toast auto-move-toast-${autoMoveNotice.reason}`}
-          role="status"
-          aria-live="polite"
-        >
-          <span>{autoMoveNotice.message}</span>
-        </div>
-      )}
+      {renderStatusBanners()}
     </>
   );
 
@@ -1523,6 +1580,7 @@ function App() {
         onToggleHaptic={toggleHaptic}
         reducedMotion={reducedMotion}
         onToggleReducedMotion={toggleReducedMotion}
+        inRoom={Boolean(snapshot)}
         onLeaveMatch={() => {
           setSettingsModalOpen(false);
           leave();
@@ -1567,185 +1625,155 @@ function App() {
   }
 
   // =========================================================================
-  // VIEW 1: HOME (Rollverse landing)
+  // VIEW 1: HOME (Palace royal landing)
   // =========================================================================
   if (!snapshot) {
-    const entryTitle = entryMode === 'join' ? 'Join a Table' : 'Create Private Table';
+    const entryTitle = entryMode === 'join' ? 'Join Room' : 'Create Room';
     const entryBusy = entryMode === 'join' ? isJoining : isCreating;
     const entryReady = entryMode === 'join' ? canJoin && roomInput.trim().length === 6 : canJoin;
+    const profileDisplayName = name.trim() || 'Jarvis';
+    const infoTitleMap: Record<'rules' | 'leaderboard' | 'stats' | 'profile', string> = {
+      leaderboard: 'Leaderboard',
+      rules: 'How to Play',
+      stats: 'Player Stats',
+      profile: 'Player Profile',
+    };
+    const infoTitle = infoSheet ? infoTitleMap[infoSheet] : 'How to Play';
 
     return (
       <GameBackground>
         <main className={`rv-home ${reducedMotion ? 'reduced-motion' : ''}`}>
-          <header className="rv-header">
+          <HomeScenicBackdrop />
+
+          {/* Header Bar: Profile Chip (left) + Framed Utility Icons (right) */}
+          <header className="home-header">
             <button
               type="button"
-              className="rv-brand"
-              onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })}
-              aria-label="Rollverse home"
+              className="home-profile-chip"
+              onClick={() => setInfoSheet('profile')}
+              aria-label={`Player profile: ${profileDisplayName}, Level 12`}
             >
-              <span className="rv-brand-mark" aria-hidden="true">
-                <DiceFaceSVG value={5} size={26} />
+              <span className="home-avatar-ring">
+                <HomeAvatarPortrait />
               </span>
-              <span className="rv-brand-name">ROLLVERSE</span>
+              <span className="home-profile-meta">
+                <span className="home-profile-name-row">
+                  <span>{profileDisplayName}</span>
+                  <CrownEmojiBadge />
+                </span>
+                <span className="home-profile-level">Level 12</span>
+                <span className="home-xp-bar" aria-hidden="true">
+                  <span className="home-xp-fill" style={{ width: '68%', display: 'block' }} />
+                </span>
+              </span>
             </button>
 
-            <nav className="rv-nav" aria-label="Main">
+            <div className="home-header-actions">
               <button
                 type="button"
-                className="rv-nav-item is-active"
-                aria-current="page"
-                onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })}
-              >
-                <HomeIcon size={18} />
-                Home
-              </button>
-              <button type="button" className="rv-nav-item" onClick={() => openEntry('create')}>
-                <GamepadIcon size={18} />
-                Play
-              </button>
-              <button
-                type="button"
-                className="rv-nav-item"
+                className="home-square-btn"
                 onClick={() => setInfoSheet('leaderboard')}
+                aria-label="Leaderboard"
+                title="Leaderboard"
               >
-                <TrophyIcon size={18} />
-                Leaderboard
-              </button>
-              <button type="button" className="rv-nav-item" onClick={() => setInfoSheet('rules')}>
-                <BookIcon size={18} />
-                How to Play
-              </button>
-            </nav>
-
-            <div className="rv-header-actions">
-              <button
-                type="button"
-                className="rv-icon-btn"
-                onClick={toggleSound}
-                aria-label={isMuted ? 'Unmute sound' : 'Mute sound'}
-                title={isMuted ? 'Unmute sound' : 'Mute sound'}
-              >
-                <BellIcon size={20} />
-                {!isMuted && <span className="rv-bell-dot" aria-hidden="true" />}
+                <HomeTrophySvg />
               </button>
               <button
                 type="button"
-                className="rv-avatar-btn"
+                className="home-square-btn"
+                onClick={() => setInfoSheet('stats')}
+                aria-label="Player stats"
+                title="Player stats"
+              >
+                <HomeBarsSvg />
+              </button>
+              <button
+                type="button"
+                className="home-square-btn"
                 onClick={() => setSettingsModalOpen(true)}
                 aria-label="Open settings"
                 title="Settings"
               >
-                <PlayerAvatar seat={0} name={name || 'Player'} size={34} />
-                <ChevronDownIcon size={16} />
+                <HomeGearSvg />
+              </button>
+              <button
+                type="button"
+                className="home-square-btn home-desktop-only-btn"
+                onClick={() => openEntry('join')}
+                aria-label="Join with room code"
+                title="Join with room code"
+              >
+                <HomeExitSvg />
               </button>
             </div>
           </header>
 
-          <section className="rv-hero">
-            <div className="rv-hero-copy">
-              <h1 className="rv-title">
-                Classic Ludo.
-                <br />
-                <span>Multiplayer Fun.</span>
-              </h1>
-              <p className="rv-lede">
-                Play Ludo with your friends online. Create private rooms, join with a code, and enjoy a
-                smooth, real-time experience.
-              </p>
+          {/* Centered Stage: Lotus Crest + Ludo Wordmark + Pawns/Die Court + CTAs + 4 Feature Cards */}
+          <section className="home-stage">
+            <HomeHeroHeader />
 
-              <div className="rv-cta-row">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  label="Play Now"
-                  icon={<PlayTriangleIcon size={18} />}
-                  onClick={() => openEntry('create')}
-                />
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  label="Play with Friends"
-                  icon={<PlayersIcon size={20} />}
-                  onClick={() => openEntry('join')}
-                />
-              </div>
+            <HomeCenterpieceIllustration />
 
-              <ul className="rv-features">
-                <li>
-                  <BoltIcon size={24} />
-                  <span>
-                    Real-time
-                    <br />
-                    Multiplayer
-                  </span>
-                </li>
-                <li>
-                  <ShieldIcon size={24} />
-                  <span>
-                    Private
-                    <br />
-                    Rooms
-                  </span>
-                </li>
-                <li>
-                  <GamepadIcon size={24} />
-                  <span>
-                    Classic
-                    <br />
-                    Rules
-                  </span>
-                </li>
-              </ul>
+            <div className="home-cta-row rv-cta-row">
+              <button
+                type="button"
+                className="home-cta-btn home-cta-create"
+                onClick={() => openEntry('create')}
+              >
+                <HomePlusSvg />
+                <span>Create Room</span>
+              </button>
+              <button
+                type="button"
+                className="home-cta-btn home-cta-join"
+                onClick={() => openEntry('join')}
+              >
+                <HomeUsersSolidSvg />
+                <span>Join Room</span>
+              </button>
             </div>
 
-            <div className="rv-hero-art" aria-hidden="true">
-              <span className="rv-ghost rv-ghost-a">
-                <DiceFaceSVG value={6} size={150} />
-              </span>
-              <span className="rv-ghost rv-ghost-b">
-                <DiceFaceSVG value={4} size={110} />
-              </span>
-              <span className="rv-glow rv-glow-a" />
-              <span className="rv-glow rv-glow-b" />
-              <svg className="rv-swoosh" viewBox="0 0 120 90" fill="none">
-                <path d="M8 80C24 46 52 24 90 16" stroke="#FFD23F" strokeWidth="7" strokeLinecap="round" />
-                <path
-                  d="M30 86C44 58 66 40 96 32"
-                  stroke="#FFD23F"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  opacity="0.7"
-                />
-              </svg>
-              <div className="rv-die">
-                <DiceFaceSVG value={6} size={128} />
-              </div>
-              <div className="rv-board">
-                <LandingBoard2D />
-              </div>
-            </div>
-          </section>
-
-          <section className="rv-bottom">
-            <div className="rv-stats">
-              <div className="rv-stat">
-                <PlayersIcon size={26} />
-                <strong>2 – 4</strong>
-                <span>Players</span>
-              </div>
-              <span className="rv-stat-divider" aria-hidden="true" />
-              <div className="rv-stat">
-                <LayersIcon size={26} />
-                <strong>Zero</strong>
-                <span>Downloads</span>
-              </div>
-              <span className="rv-stat-divider" aria-hidden="true" />
-              <div className="rv-stat">
-                <BoltIcon size={26} />
-                <strong>Instant</strong>
-                <span>Play</span>
-              </div>
+            <div className="home-tiles-grid" role="navigation" aria-label="Quick actions">
+              <button
+                type="button"
+                className="home-tile-card"
+                onClick={() => openEntry('create')}
+              >
+                <HomeUsersSolidSvg />
+                <span>
+                  Play with
+                  <br />
+                  Friends
+                </span>
+              </button>
+              <button
+                type="button"
+                className="home-tile-card"
+                onClick={() => (canJoin ? create() : openEntry('create'))}
+              >
+                <HomeBoltSolidSvg />
+                <span>
+                  Quick
+                  <br />
+                  Match
+                </span>
+              </button>
+              <button
+                type="button"
+                className="home-tile-card"
+                onClick={() => setInfoSheet('leaderboard')}
+              >
+                <HomeCrownSolidSvg />
+                <span>Leaderboard</span>
+              </button>
+              <button
+                type="button"
+                className="home-tile-card"
+                onClick={() => setInfoSheet('rules')}
+              >
+                <HomeBookSolidSvg />
+                <span>How to Play</span>
+              </button>
             </div>
           </section>
 
@@ -1753,7 +1781,7 @@ function App() {
             isOpen={entryMode !== null}
             onClose={() => setEntryMode(null)}
             title={entryTitle}
-            eyebrow="ROLLVERSE TABLE"
+            eyebrow="LUDO MULTIPLAYER"
             ariaLabel={entryTitle}
           >
             <div className="rv-entry">
@@ -1800,41 +1828,117 @@ function App() {
                 label={
                   entryBusy
                     ? entryMode === 'join'
-                      ? 'Entering Table…'
-                      : 'Creating Table…'
+                      ? 'Entering Room…'
+                      : 'Creating Room…'
                     : entryMode === 'join'
-                      ? 'Join Table'
-                      : 'Create Table'
+                      ? 'Join Room'
+                      : 'Create Room'
                 }
                 isLoading={entryBusy}
                 isDisabled={!entryReady}
                 onClick={() => (entryMode === 'join' ? join() : create())}
               />
+
+              <button
+                type="button"
+                className="home-entry-switch"
+                onClick={() => openEntry(entryMode === 'join' ? 'create' : 'join')}
+              >
+                {entryMode === 'join'
+                  ? 'Need a new table? Create a room instead'
+                  : 'Already have a room code? Join a room'}
+              </button>
             </div>
           </Modal>
 
           <Modal
             isOpen={infoSheet !== null}
             onClose={() => setInfoSheet(null)}
-            title={infoSheet === 'leaderboard' ? 'Leaderboards' : 'How to Play'}
-            eyebrow="ROLLVERSE"
-            ariaLabel={infoSheet === 'leaderboard' ? 'Leaderboards' : 'How to Play'}
+            title={infoTitle}
+            eyebrow="LUDO CLUB"
+            ariaLabel={infoTitle}
           >
             {infoSheet === 'leaderboard' ? (
-              <p className="rv-info-text">
-                Ranked boards arrive in the next update. Every table you create today is a private room
-                shared by code, so your results stay with you.
-              </p>
+              <div className="rv-entry">
+                <ul className="home-leaderboard-list">
+                  <li className="home-leaderboard-row">
+                    <span className="home-leaderboard-rank">#1</span>
+                    <span className="home-leaderboard-player">Maharaja</span>
+                    <span className="home-leaderboard-score">2,480 pts</span>
+                  </li>
+                  <li className="home-leaderboard-row is-you">
+                    <span className="home-leaderboard-rank">#2</span>
+                    <span className="home-leaderboard-player">{profileDisplayName} (You)</span>
+                    <span className="home-leaderboard-score">Lvl 12</span>
+                  </li>
+                  <li className="home-leaderboard-row">
+                    <span className="home-leaderboard-rank">#3</span>
+                    <span className="home-leaderboard-player">Odonil</span>
+                    <span className="home-leaderboard-score">1,910 pts</span>
+                  </li>
+                </ul>
+                <p className="home-modal-hint">
+                  Private room tables run on live authoritative server sync; global seasonal ladders unlock soon.
+                </p>
+              </div>
+            ) : infoSheet === 'stats' ? (
+              <div className="rv-entry">
+                <div className="home-stats-grid">
+                  <div className="home-stat-box">
+                    <strong>12</strong>
+                    <span>Level</span>
+                  </div>
+                  <div className="home-stat-box">
+                    <strong>68%</strong>
+                    <span>Next Rank</span>
+                  </div>
+                  <div className="home-stat-box">
+                    <strong>2–4</strong>
+                    <span>Table Size</span>
+                  </div>
+                </div>
+                <p className="home-modal-hint">
+                  Every private room supports 2 to 4 players with real-time turn timers, safe stars, and capture bonuses.
+                </p>
+              </div>
+            ) : infoSheet === 'profile' ? (
+              <div className="rv-entry">
+                <label className="rv-field">
+                  <span>DISPLAY NAME</span>
+                  <input
+                    className="royal-input"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={16}
+                    placeholder="Jarvis"
+                    autoFocus
+                    autoComplete="off"
+                  />
+                </label>
+                <p className="home-modal-hint">
+                  Your display name appears above your avatar and carries straight into Create Room and Join Room tables.
+                </p>
+                <Button
+                  className="rv-entry-submit"
+                  variant="primary"
+                  size="lg"
+                  width="100%"
+                  label="Done"
+                  onClick={() => setInfoSheet(null)}
+                />
+              </div>
             ) : (
               <ol className="rv-info-list">
                 <li>Roll a 6 to bring a pawn out of your yard onto its start cell.</li>
                 <li>Land on an opponent and their pawn goes back to the yard — that earns you a bonus roll.</li>
                 <li>A 6, a capture or getting a pawn home all grant another roll.</li>
                 <li>The first player to bring all four pawns to the centre crown wins.</li>
-                <li>Each turn runs on the table clock (30s by default) and auto-passes when it runs out.</li>
+                <li>Each turn runs on the table clock (30s by default) and passes or picks a legal move on timeout.</li>
               </ol>
             )}
           </Modal>
+
+          {renderModals()}
         </main>
       </GameBackground>
     );
@@ -2056,40 +2160,83 @@ function App() {
 
   return (
     <GameBackground dimmed>
-      <main className={`game-screen-main ${reducedMotion ? 'reduced-motion' : ''}`}>
-        {renderHeader()}
+      <main className={`game-screen-main match-palace-screen ${reducedMotion ? 'reduced-motion' : ''}`}>
+        <MatchPalaceBackdrop />
+        {renderStatusBanners()}
 
-        <div className="game-screen-wrapper">
-          {/* Recreated Room Information Bar from Master Screenshot */}
-          <RoomInfoBar
-            roomCode={snapshot.roomCode}
-            playerCount={snapshot.players.length}
-            maxPlayers={4}
-            latency={latency}
-            copied={copiedCode}
-            onCopy={copyCode}
-            openSeats={seatsLeft}
-            onInvite={() => setShareModalOpen(true)}
-          />
-
-          {/* Recreated Mobile Horizontal Player Ribbon */}
-          <MobilePlayerRibbon
-            players={snapshot.players}
-            currentPlayer={snapshot.currentPlayer}
-            localSeat={localSeat}
-            tokens={snapshot.tokens}
-            turnTimeLeft={turnTimeLeft}
-            expanded={ribbonExpanded}
-            onToggleExpanded={() => setRibbonExpanded((prev) => !prev)}
-          />
-
+        <div className="game-screen-wrapper match-palace-shell">
           <div className="sr-only" aria-live="polite" aria-atomic="true">
             {turnAnnouncement}
           </div>
 
-          <div className="game-main-stage">
-            {/* Main 2D Board Stage */}
-            <div className="board-column">
+          <div className="game-main-stage match-palace-grid">
+            {/* Desktop Left Rail: Crest + Room Card + 4-Seat Telemetry Cards */}
+            {isDesktop && (
+              <aside className="match-left-rail desktop-only" aria-label="Room and players">
+                <MatchBrandHeaderSvg />
+
+                <RoomInfoBar
+                  roomCode={snapshot.roomCode}
+                  playerCount={snapshot.players.length}
+                  maxPlayers={4}
+                  latency={latency}
+                  copied={copiedCode}
+                  onCopy={copyCode}
+                  openSeats={seatsLeft}
+                  onInvite={() => setShareModalOpen(true)}
+                />
+
+                <div className="telemetry-section match-telemetry-stack">
+                  <div className="telemetry-section-head">
+                    <span className="hero-eyebrow">PLAYERS</span>
+                    <span>{snapshot.players.length}/4 ACTIVE</span>
+                  </div>
+
+                  <div className="telemetry-list">
+                    {[0, 1, 2, 3].map((seatIdx) => {
+                      const p = snapshot.players.find((pl) => pl.seat === seatIdx);
+                      if (!p) {
+                        return (
+                          <VacantSeatCard
+                            key={`vacant-${seatIdx}`}
+                            seat={seatIdx}
+                            onInvite={() => setShareModalOpen(true)}
+                          />
+                        );
+                      }
+                      const isActive = p.seat === snapshot.currentPlayer;
+                      return (
+                        <PlayerTelemetryCard
+                          key={p.id}
+                          player={p}
+                          isLocal={p.id === sessionId}
+                          isHost={p.id === snapshot.host}
+                          isActiveTurn={isActive}
+                          dice={snapshot.dice}
+                          tokens={snapshot.tokens[p.seat] || []}
+                          turnTimeLeft={turnTimeLeft}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              </aside>
+            )}
+
+            {/* Center Stage: Mobile Ribbon + Ornate Framed 15x15 Board + Mobile Dock */}
+            <div className="board-column match-center-board">
+              {!isDesktop && (
+                <MobilePlayerRibbon
+                  players={snapshot.players}
+                  currentPlayer={snapshot.currentPlayer}
+                  localSeat={localSeat}
+                  tokens={snapshot.tokens}
+                  turnTimeLeft={turnTimeLeft}
+                  expanded={ribbonExpanded}
+                  onToggleExpanded={() => setRibbonExpanded((prev) => !prev)}
+                />
+              )}
+
               <div className="game-board-container">
                 <Board2D
                   players={snapshot.players}
@@ -2105,110 +2252,234 @@ function App() {
                 />
               </div>
 
-              <div className="board-under-rail">
-              {/* Landscape keeps player identity and progress visible without the ribbon */}
-              <div className="landscape-seat-strip" aria-label="Players and progress">
-                {snapshot.players.map((p) => {
-                  const home = (snapshot.tokens[p.seat] || []).filter(
-                    (t) => t.kind === 'home' && t.progress >= 6
-                  ).length;
-                  return (
-                    <div
-                      key={p.id}
-                      className={`landscape-seat ${p.seat === snapshot.currentPlayer ? 'is-active' : ''} ${
-                        !p.connected ? 'is-offline' : ''
-                      }`}
+              {!isDesktop && (
+                <div className="board-under-rail">
+                  {/* Landscape keeps player identity visible when ribbon hides */}
+                  <div className="landscape-seat-strip" aria-label="Players and progress">
+                    {snapshot.players.map((p) => {
+                      const home = (snapshot.tokens[p.seat] || []).filter(
+                        (t) => t.kind === 'home' && t.progress >= 6
+                      ).length;
+                      return (
+                        <div
+                          key={p.id}
+                          className={`landscape-seat ${p.seat === snapshot.currentPlayer ? 'is-active' : ''} ${
+                            !p.connected ? 'is-offline' : ''
+                          }`}
+                        >
+                          <PlayerAvatar seat={p.seat} name={p.name} size={24} isHost={p.id === snapshot.host} />
+                          <span className="landscape-seat-name">{p.name}</span>
+                          <span className="landscape-seat-home">{home}/4</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <TurnIndicatorBar
+                    playerName={activePlayer?.name || 'Player'}
+                    seat={snapshot.currentPlayer}
+                    isMyTurn={isMyTurn}
+                    timeLeft={turnTimeLeft}
+                    maxTime={turnSeconds}
+                    diceValue={snapshot.dice}
+                    hasLegalMoves={legal.length > 0}
+                    phase={turnPhase}
+                    noticeMessage={turnNoticeMessage}
+                  />
+
+                  <MobileBottomDock
+                    isMyTurn={isMyTurn}
+                    dice={snapshot.dice}
+                    displayDice={displayDiceValue}
+                    rolling={rolling}
+                    isMoving={isMoving}
+                    turnTimeLeft={turnTimeLeft}
+                    legal={legal}
+                    tokens={snapshot.tokens}
+                    localSeat={localSeat}
+                    activePlayer={activePlayer}
+                    activityNotice={activityNotice}
+                    lastNotice={snapshot.lastNotice}
+                    onRoll={rollDice}
+                    onMoveToken={moveToken}
+                  />
+
+                  {/* Mobile Bottom Action Bar matching the 3-4 pill strip at bottom */}
+                  <div className="mobile-utility-dock header-controls" role="toolbar" aria-label="Match actions">
+                    <button
+                      type="button"
+                      className="match-palace-icon-btn btn-feed"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setActivityFeedOpen((prev) => !prev);
+                      }}
+                      title="Match Activity Feed"
+                      aria-label="Activity Feed"
                     >
-                      <PlayerAvatar seat={p.seat} name={p.name} size={24} isHost={p.id === snapshot.host} />
-                      <span className="landscape-seat-name">{p.name}</span>
-                      <span className="landscape-seat-home">{home}/4</span>
-                    </div>
-                  );
-                })}
-              </div>
+                      <MatchChatSvg />
+                      {activityLog.length > 0 && (
+                        <span className="activity-unread-badge">{activityLog.length}</span>
+                      )}
+                    </button>
 
-              {/* Turn state bar: roll, select, extra turn, timeout */}
-              <TurnIndicatorBar
-                playerName={activePlayer?.name || 'Player'}
-                seat={snapshot.currentPlayer}
-                isMyTurn={isMyTurn}
-                timeLeft={turnTimeLeft}
-                maxTime={turnSeconds}
-                diceValue={snapshot.dice}
-                hasLegalMoves={legal.length > 0}
-                phase={turnPhase}
-                noticeMessage={turnNoticeMessage}
-              />
+                    <button
+                      type="button"
+                      className="match-palace-icon-btn btn-share"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setShareModalOpen(true);
+                      }}
+                      title="Share Room / QR"
+                      aria-label="Share Room"
+                    >
+                      <MatchInviteUsersSvg />
+                    </button>
 
-              {/* Master Recreated Bottom Gameplay Controls (Mobile Bottom Dock) */}
-              <MobileBottomDock
-                isMyTurn={isMyTurn}
-                dice={snapshot.dice}
-                displayDice={displayDiceValue}
-                rolling={rolling}
-                isMoving={isMoving}
-                turnTimeLeft={turnTimeLeft}
-                legal={legal}
-                tokens={snapshot.tokens}
-                localSeat={localSeat}
-                activePlayer={activePlayer}
-                activityNotice={activityNotice}
-                lastNotice={snapshot.lastNotice}
-                onRoll={rollDice}
-                onMoveToken={moveToken}
-              />
-              </div>
+                    <button
+                      type="button"
+                      className="match-palace-icon-btn sound-toggle-btn"
+                      onClick={toggleSound}
+                      title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
+                      aria-label={isMuted ? 'Unmute' : 'Mute'}
+                    >
+                      <SpeakerIcon muted={isMuted} />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="match-palace-icon-btn btn-settings"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setSettingsModalOpen(true);
+                      }}
+                      title="Game Settings"
+                      aria-label="Settings"
+                    >
+                      <GearIcon />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="match-palace-icon-btn btn-header-exit"
+                      onClick={leave}
+                      title="Exit Match"
+                      aria-label="Exit Table"
+                    >
+                      <MatchExitDoorSvg />
+                      <span>Exit</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Desktop Right Side Control & Telemetry Panel (Hidden on Mobile < 1024px) */}
-            <aside className="side-panel desktop-only">
-              {/* Dedicated Tactile Royal Dice Tray */}
-              <div className="dice-tray-card master-card">
-                <span className="hero-eyebrow text-center mb-1">TACTILE DICE TRAY</span>
-                <DiceRoller
-                  value={displayDiceValue}
-                  activeDice={snapshot.dice}
-                  rolling={rolling}
-                  canRoll={isMyTurn && snapshot.dice === null}
+            {/* Desktop Right Rail: Utility Icons + Turn Pill + Glowing Die + CTA + Quick Pills */}
+            {isDesktop && (
+              <aside className="match-right-rail side-panel desktop-only" aria-label="Turn and actions">
+                <div className="match-right-top-controls header-controls">
+                  <button
+                    type="button"
+                    className="match-palace-icon-btn btn-feed"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setActivityFeedOpen((prev) => !prev);
+                    }}
+                    title="Match Activity Feed"
+                    aria-label="Activity Feed"
+                  >
+                    <MatchChatSvg />
+                    {activityLog.length > 0 && (
+                      <span className="activity-unread-badge">{activityLog.length}</span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="match-palace-icon-btn btn-share"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setShareModalOpen(true);
+                    }}
+                    title="Share Room / Invite"
+                    aria-label="Share Room"
+                  >
+                    <MatchInviteUsersSvg />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="match-palace-icon-btn sound-toggle-btn"
+                    onClick={toggleSound}
+                    title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
+                    aria-label={isMuted ? 'Unmute' : 'Mute'}
+                  >
+                    <SpeakerIcon muted={isMuted} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="match-palace-icon-btn btn-settings"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setSettingsModalOpen(true);
+                    }}
+                    title="Game Settings"
+                    aria-label="Settings"
+                  >
+                    <GearIcon />
+                  </button>
+                </div>
+
+                <TurnIndicatorBar
+                  playerName={activePlayer?.name || 'Player'}
+                  seat={snapshot.currentPlayer}
                   isMyTurn={isMyTurn}
-                  onRoll={rollDice}
-                  playerColor={activePlayer?.color}
-                  playerName={activePlayer?.name}
                   timeLeft={turnTimeLeft}
                   maxTime={turnSeconds}
+                  diceValue={snapshot.dice}
+                  hasLegalMoves={legal.length > 0}
+                  phase={turnPhase}
+                  noticeMessage={turnNoticeMessage}
                 />
-              </div>
 
-              {/* Players HUD / Telemetry List */}
-              <div className="telemetry-section master-card">
-                <div className="telemetry-section-head">
-                  <span className="hero-eyebrow">SEAT TELEMETRY</span>
-                  <span className="text-[11px] font-mono text-amber-300">
-                    {snapshot.players.length}/4 ACTIVE
-                  </span>
+                <div className="dice-tray-card match-right-dice-card">
+                  <DiceRoller
+                    value={displayDiceValue}
+                    activeDice={snapshot.dice}
+                    rolling={rolling}
+                    canRoll={isMyTurn && snapshot.dice === null}
+                    isMyTurn={isMyTurn}
+                    onRoll={rollDice}
+                    playerColor={activePlayer?.color}
+                    playerName={activePlayer?.name}
+                    timeLeft={turnTimeLeft}
+                    maxTime={turnSeconds}
+                  />
                 </div>
 
-                <div className="telemetry-list">
-                  {snapshot.players.map((p) => {
-                    const isActive = p.seat === snapshot.currentPlayer;
-                    return (
-                      <PlayerTelemetryCard
-                        key={p.id}
-                        player={p}
-                        isLocal={p.id === sessionId}
-                        isHost={p.id === snapshot.host}
-                        isActiveTurn={isActive}
-                        dice={snapshot.dice}
-                        tokens={snapshot.tokens[p.seat] || []}
-                        turnTimeLeft={turnTimeLeft}
-                      />
-                    );
-                  })}
+                <div className="match-right-secondary-actions">
+                  <button
+                    type="button"
+                    className={`match-pill-action ${captureHints ? 'is-active' : ''}`}
+                    onClick={toggleCaptureHints}
+                  >
+                    <MatchBulbSvg />
+                    <span>{captureHints ? 'Capture Hints: On' : 'Capture Hints'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="match-pill-action btn-header-exit"
+                    onClick={leave}
+                    aria-label="Exit Table"
+                  >
+                    <MatchExitDoorSvg />
+                    <span>Exit Table</span>
+                  </button>
                 </div>
-              </div>
 
-              {message && <p className="text-amber-400 text-xs text-center p-2">{message}</p>}
-            </aside>
+                {message && <p className="text-amber-300 text-xs text-center p-2">{message}</p>}
+              </aside>
+            )}
           </div>
         </div>
 

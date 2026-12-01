@@ -5,14 +5,24 @@ import { neutralTheme, neutralIconRegistry } from '@astryxdesign/theme-neutral/b
  * Rollverse table theme.
  *
  * Extends Astryx's neutral theme so the system keeps its typography scale,
- * motion and accessibility defaults, then re-points only the colour, type and
- * radius tokens at the game's own palette: deep midnight surfaces, a single
- * violet accent, the four jewel-tone player colours for status, and restrained
- * radii. No gradients, glows or glass — the surfaces stay flat and the accent
- * is reserved for primary actions.
+ * motion and accessibility defaults, then re-points only the colour and radius
+ * tokens at the game's visual foundation: warm parchment cream against deep
+ * midnight navy, four lacquer player colours (coral, cobalt, ochre, teal), and
+ * ochre reserved for the primary action and the focus ring.
+ *
+ * Phase 1 scope: this recolours the reusable Astryx components (buttons,
+ * dialogs, switches, toggles). The board, PixiJS rendering and gameplay are
+ * untouched, and the legacy `--bg-*` / `--player-*` tokens in style.css still
+ * power the existing screens until Phase 2 migrates them.
  *
  * Token values are [light, dark] tuples. The app renders in dark mode only, so
- * the dark stop is the one that ships.
+ * the dark stop is the one that ships; the light stop exists so the same theme
+ * works when the cream screens land.
+ *
+ * Contrast, measured in sRGB against the dark surface (#1F3757):
+ * cream text 12.4:1, secondary 8.0:1, ochre accent with navy text 7.6:1.
+ * Ochre is the primary action because it is the only pairing in the palette
+ * that clears 4.5:1 in both directions on navy.
  */
 export const ludoTheme = defineTheme({
   name: 'rollverse-table',
@@ -24,7 +34,8 @@ export const ludoTheme = defineTheme({
 
   typography: {
     // The neutral theme's 14px base is tuned for dense app chrome; a table
-    // game reads better one step larger.
+    // game reads better one step larger. The six-step display scale lives in
+    // design-tokens.css; this base drives Astryx component text.
     scale: { base: 15, ratio: 1.2 },
     body: { family: 'Inter', fallbacks: 'system-ui, -apple-system, sans-serif' },
     heading: { family: 'Sora', fallbacks: "'Space Grotesk', sans-serif" },
@@ -35,28 +46,35 @@ export const ludoTheme = defineTheme({
   radius: { base: 8, multiplier: 1 },
 
   tokens: {
-    // Accent — the brand violet, lightened one step on dark surfaces.
-    '--color-accent': ['#5E3DD8', '#8B6CFF'],
-    '--color-on-accent': '#FFFFFF',
+    // Accent — golden ochre, because navy-on-ochre is the strongest pairing
+    // the palette offers (7.6:1). Coral stays a player colour, not an action.
+    '--color-accent': ['#B23B2B', '#E8B63E'],
+    '--color-on-accent': ['#FFF8EA', '#172B46'],
 
-    // Surfaces — midnight navy / deep purple, flat, no gradients.
-    '--color-background-body': ['#F6F4FB', '#111329'],
-    '--color-background-surface': ['#FFFFFF', '#1B1733'],
-    '--color-background-card': ['#FFFFFF', '#272049'],
-    '--color-background-muted': ['#EFEBF8', '#171430'],
+    // Surfaces — midnight navy, flat, no gradients.
+    '--color-background-body': ['#F5EBD8', '#172B46'],
+    '--color-background-surface': ['#FFF8EA', '#1F3757'],
+    '--color-background-card': ['#FFF8EA', '#1F3757'],
+    '--color-background-muted': ['#EADFC8', '#122238'],
 
     // Text.
-    '--color-text-primary': ['#1B1733', '#FFF9F0'],
-    '--color-text-secondary': ['#4B4468', '#C7C1DE'],
+    '--color-text-primary': ['#172B46', '#F5EBD8'],
+    '--color-text-secondary': ['#40536B', '#C8D3E0'],
 
     // Borders — one quiet step above the surface, never a glow.
-    '--color-border': ['#DDD6EC', '#352D59'],
-    '--color-border-emphasized': ['#C3B9DA', '#4B4178'],
+    '--color-border': ['#DFD2B8', '#2C4A6E'],
+    '--color-border-emphasized': ['#C9B896', '#44618A'],
 
-    // Status colours reuse the player jewel tones so the UI matches the board.
-    '--color-success': ['#0B7F52', '#08A66A'],
-    '--color-warning': ['#8A5800', '#FFAA13'],
-    '--color-error': ['#C0242F', '#ED3945'],
+    // Status colours reuse the palette so the UI matches the board.
+    '--color-success': ['#1F6B52', '#5FD3A8'],
+    '--color-warning': ['#8A5A00', '#E8B63E'],
+    '--color-error': ['#B23B2B', '#FF9A85'],
+
+    // Destructive controls use the muted pair as their fill. Left at the neutral
+    // theme's defaults they rendered a washed mauve with pale text (~2:1); this
+    // is the palette's deep coral with cream on it (5.1:1).
+    '--color-error-muted': ['#B23B2B', '#B23B2B'],
+    '--color-on-error-muted': ['#FFF8EA', '#FFF8EA'],
 
     // Touch-friendly control heights: the board is played on phones, so every
     // Astryx control clears a 44px finger target at medium and large sizes.
@@ -66,23 +84,24 @@ export const ludoTheme = defineTheme({
   },
 
   components: {
-    // A dialog is a table surface: flat card, quiet border, one soft shadow.
+    // A dialog is a drawn card: flat surface, keyline edge, one hard offset.
     dialog: {
       base: {
         backgroundColor: 'var(--color-background-card)',
-        borderColor: 'var(--color-border)',
-        borderWidth: '1px',
+        borderColor: 'var(--color-border-emphasized)',
+        borderWidth: '1.5px',
         borderStyle: 'solid',
       },
     },
     // Secondary buttons get a real surface and edge instead of the theme's
-    // translucent wash, so they read as controls on the dark card rather than
-    // as plain text.
+    // translucent wash, so they read as controls on the navy card rather than
+    // as plain text. The fill/shadow grammar for solid buttons is applied in
+    // astryx.css, on top of these tokens.
     button: {
       'variant:secondary': {
         backgroundColor: 'var(--color-background-surface)',
         borderColor: 'var(--color-border)',
-        borderWidth: '1px',
+        borderWidth: '1.5px',
         borderStyle: 'solid',
       },
     },

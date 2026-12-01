@@ -1,5 +1,6 @@
 import React from 'react';
 import { SeatGlyph } from './SeatGlyph';
+import { MatchCrownGoldSvg } from './BoardOrnamentFrame';
 
 export type TurnPhase = 'roll' | 'select' | 'waiting' | 'extra' | 'notice' | 'passed';
 
@@ -35,23 +36,31 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = ({
   // The bar always answers "whose turn is it?" first; the last event or the next
   // action sits underneath, so a timeout notice can never read as if it were
   // describing the player who is up now.
-  let headline = isMyTurn ? 'Your Turn' : `${playerName}’s Turn`;
+  let headline = isMyTurn ? 'Your Turn — Roll the dice' : `${playerName}’s Turn`;
   let subline: string | null = null;
 
   if (phase === 'notice' && noticeMessage) {
+    headline = isMyTurn ? 'Your Turn' : `${playerName}’s Turn`;
     subline = noticeMessage;
   } else if (phase === 'passed') {
+    headline = isMyTurn ? 'Your Turn' : `${playerName}’s Turn`;
     subline = 'Turn passed to the next player';
   } else if (isExtra) {
+    headline = isMyTurn ? 'Bonus Roll!' : `${playerName}’s Bonus Roll`;
     subline = isMyTurn
-      ? 'Bonus roll — six, capture or home entry'
+      ? 'Six, capture or home entry — roll again'
       : `${playerName} earned a bonus roll`;
   } else if (isMyTurn && diceValue !== null) {
-    subline = hasLegalMoves ? `Rolled ${diceValue} — choose a pawn` : `No moves for ${diceValue} — turn passed`;
+    headline = `Your Turn — Rolled ${diceValue}`;
+    subline = hasLegalMoves ? 'Tap a glowing pawn to move' : `No moves for ${diceValue} — turn passed`;
   } else if (isMyTurn) {
-    subline = 'Tap the dice or press Space to roll';
+    headline = 'Your Turn — Roll the dice';
+    subline = 'Tap the dice or press Space';
   } else if (diceValue !== null) {
-    subline = `Rolled ${diceValue}`;
+    headline = `${playerName} rolled ${diceValue}`;
+    subline = 'Selecting a pawn…';
+  } else {
+    subline = `Waiting for ${playerName} to roll`;
   }
 
   return (
@@ -62,26 +71,23 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = ({
     >
       <div className="turn-indicator-left">
         <span className="turn-crown-icon" aria-hidden="true">
-          {isExtra ? '✨' : '👑'}
+          <MatchCrownGoldSvg />
         </span>
         <div className="turn-headline-wrapper">
           <span className="turn-headline-text">
-            {typeof seat === 'number' && (
+            {typeof seat === 'number' && !isMyTurn && (
               <SeatGlyph
                 seat={seat}
-                size={13}
-                tone={isMyTurn ? 'gold' : 'cream'}
+                size={12}
+                tone="cream"
                 className="turn-seat-glyph"
               />
             )}
             {headline}
           </span>
-          {/* Rendered even when empty: the reserved line keeps the bar (and the
-              board it sits under) the same height as messages come and go. */}
           <span className="turn-subline-text" aria-hidden={!subline}>
             {subline || '\u00A0'}
           </span>
-          {/* Smooth Golden Progress Bar directly under the headline */}
           <div className="turn-progress-track">
             <div
               className={`turn-progress-fill ${isUrgent ? 'progress-urgent' : ''}`}
@@ -93,7 +99,11 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = ({
 
       <div className="turn-indicator-right">
         <div className={`turn-timer-badge ${isUrgent ? 'timer-urgent-pulse' : ''}`}>
-          <span className="timer-clock-icon">⏱</span>
+          <svg className="timer-clock-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="13" r="8" />
+            <path d="M12 9v4l2.5 2.5" />
+            <path d="M9 2h6" />
+          </svg>
           <span className="timer-seconds-number">{Math.max(0, timeLeft)}s</span>
         </div>
       </div>

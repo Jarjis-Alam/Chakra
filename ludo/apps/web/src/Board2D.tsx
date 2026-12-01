@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BoardScene, type BoardSceneState } from './board/BoardScene';
 import type { BoardPlayer, BoardToken } from './board/types';
+import { BoardBezelOrnaments } from './BoardOrnamentFrame';
 
 export type { BoardPlayer, BoardToken };
 
@@ -118,7 +119,8 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
 
   return (
     <div className="ludo-arena-container board-v2-container">
-      <div className="ludo-arena-frame board-v2-frame">
+      <div className={`ludo-arena-frame board-v2-frame ${!props.compactPawns ? 'palace-board-frame' : ''}`}>
+        {!props.compactPawns && <BoardBezelOrnaments />}
         <div
           className="ludo-grid board-v2-grid board-pixi-grid"
           id="ludoBoard"

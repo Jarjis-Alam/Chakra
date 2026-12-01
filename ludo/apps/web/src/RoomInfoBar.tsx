@@ -27,16 +27,22 @@ export const RoomInfoBar: React.FC<RoomInfoBarProps> = ({
 }) => {
   return (
     <div className={`room-info-bar-container ${className}`}>
-      {/* Room Code with Copy Action */}
       <div
         className="room-info-pill-item room-code-section"
         onClick={onCopy}
         role="button"
         tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          onCopy();
+        }}
         title="Tap to copy Room Code"
       >
-        <span className="room-label-prefix">Room</span>
-        <span className="room-code-digits">#{roomCode}</span>
+        <div className="room-code-main">
+          <span className="room-label-prefix">Room</span>
+          <span className="room-code-digits">#{roomCode}</span>
+        </div>
         <button
           type="button"
           className="room-copy-btn"
@@ -46,7 +52,14 @@ export const RoomInfoBar: React.FC<RoomInfoBarProps> = ({
             onCopy();
           }}
         >
-          {copied ? '✓' : '⧉'}
+          {copied ? (
+            '✓'
+          ) : (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="11" height="11" rx="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+          )}
         </button>
       </div>
 
@@ -70,26 +83,29 @@ export const RoomInfoBar: React.FC<RoomInfoBarProps> = ({
             : undefined
         }
       >
-        <span className="room-pill-icon">👥</span>
+        <svg className="room-pill-users-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="9" cy="8.5" r="3.2" />
+          <path d="M3 19c0-2.9 2.6-5 6-5s6 2.1 6 5H3z" />
+          <circle cx="16.5" cy="9.5" r="2.4" />
+          <path d="M16 14.3c2.8.2 5 1.9 5 4.7h-4c0-1.7-.4-3.3-1-4.7z" />
+        </svg>
         <span className="player-count-text">
-          <span className="player-count-bold">{playerCount}</span> / {maxPlayers} Players
+          <span className="player-count-bold">{playerCount}</span> Players
         </span>
         {openSeats > 0 && (
           <span className="open-seats-chip">
-            ＋{openSeats}
+            +{openSeats}
             <span className="open-seats-word"> open</span>
           </span>
         )}
       </div>
 
-      {/* Network Latency — a measured round trip, or a dash until one exists */}
+      {/* Network Latency — compact ping indicator */}
       <div
         className="room-info-pill-item latency-section"
         title={latency === null ? 'Measuring connection…' : `Round trip ${latency} ms`}
       >
-        <span className="latency-icon" aria-hidden="true">
-          📶
-        </span>
+        <span className="latency-dot" aria-hidden="true" />
         <span
           className="latency-text"
           aria-label={latency === null ? 'Latency not measured yet' : `Latency ${latency} milliseconds`}

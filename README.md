@@ -33,15 +33,15 @@ Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine
 
 | Homepage (1440×900) | Lobby (1280×720) |
 | :---: | :---: |
-| <img src="docs/screenshots/homepage.png" width="440" alt="Landing page with create-table and join-with-code entry points" /> | <img src="docs/screenshots/lobby.png" width="440" alt="Private lobby with four connected players and start control" /> |
+| <img src="docs/screenshots/homepage.png" width="440" alt="Palace parchment landing page with Create Room and Join Room actions" /> | <img src="docs/screenshots/lobby.png" width="440" alt="Private lobby with four connected players and start control" /> |
 
-| Desktop match (1440×900) | Victory (1440×940) |
+| Desktop match (1440×900) | Victory (1440×900) |
 | :---: | :---: |
-| <img src="docs/screenshots/desktop-gameplay.png" width="440" alt="Desktop match with board, dice tray and seat telemetry" /> | <img src="docs/screenshots/victory.png" width="440" alt="Victory podium at the end of a match" /> |
+| <img src="docs/screenshots/desktop-gameplay.png" width="440" alt="Midnight palace desktop match with ornamented Ludo board, lotus die stage and seat HUD" /> | <img src="docs/screenshots/victory.png" width="440" alt="Victory podium at the end of a match" /> |
 
-<p align="center">
-  <img src="docs/screenshots/mobile-gameplay.png" width="300" alt="Mobile match on a 390x844 viewport" />
-</p>
+| Mobile homepage (390×844) | Mobile match (390×844) |
+| :---: | :---: |
+| <img src="docs/screenshots/mobile-homepage.png" width="280" alt="Mobile palace landing page on a 390x844 viewport" /> | <img src="docs/screenshots/mobile-gameplay.png" width="280" alt="Mobile match on a 390x844 viewport" /> |
 
 ## Features
 
@@ -55,8 +55,8 @@ Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine
 
 ### Interface
 
-- **Neo Arcade design system** — midnight navy, violet and gold palette, inline SVG chrome, safe-area handling from 320 px phones to 1440 px desktops.
-- **Guided entry flow** — board preview on the landing page, create/join sheets, room code copy and QR invite.
+- **Palace & Midnight Navy design system** — warm cream parchment landing stage paired with a midnight navy match arena featuring Indian jali latticework, palace skyline silhouettes, scalloped corner yards, lotus mandalas, inline SVG chrome and safe-area handling from 320 px phones to 1440 px desktops.
+- **Guided entry flow** — illustrated Ludo centerpiece on the landing page, create/join sheets, room code copy and QR invite.
 - **Stable match layout** — the board keeps a fixed square footprint while turn text, timers and dice results change around it.
 - **Tactile controls and accessibility** — elevated dice tray, prominent roll action, animated pawn flights, reduced-motion mode, sound/haptic toggles and live-region turn announcements.
 
@@ -184,7 +184,7 @@ The server reads the process environment; it does not load `.env` files itself. 
 
 ## Testing
 
-Verified on this revision: `pnpm build` succeeds and `pnpm test:all` reports **85 passing tests** — 48 engine rules tests (3 files) and 37 server integration, netcode, turn-clock, auto-play and persistence tests (7 files). Nothing is mocked at the protocol level: server tests drive real Socket.IO clients.
+Verified on this revision: `pnpm build` succeeds and `pnpm test:all` reports **90 passing tests** — 48 engine rules tests (3 files) and 42 server integration, netcode, turn-clock, auto-play, leave-match and persistence tests (8 files). Nothing is mocked at the protocol level: server tests drive real Socket.IO clients.
 
 ```bash
 pnpm typecheck       # TypeScript check of the React client

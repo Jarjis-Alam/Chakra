@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AudioEngine } from './AudioEngine';
+import { DiceLotusMandalaAura, MatchMiniDieSvg } from './BoardOrnamentFrame';
 
 interface DiceRollerProps {
   value: number | null;
@@ -178,13 +179,17 @@ export const DiceRoller: React.FC<DiceRollerProps> = ({
 
   return (
     <div className="dice-roller-container select-none">
-      {/* Elevated Violet Stage Mound */}
+      {/* Elevated Navy-Gold Radiant Die Stage */}
       <div className={`dice-elevated-stage ${canRoll ? 'stage-active-turn' : ''}`}>
-        {/* Playful Action Sparkle Rays around the dice */}
+        <DiceLotusMandalaAura />
+        {/* 6 Crisp Golden Sparkle Rays left & right matching both board mockups */}
         <div className="dice-action-sparkles" aria-hidden="true">
-          <span className="sparkle-ray ray-1" />
-          <span className="sparkle-ray ray-2" />
-          <span className="sparkle-ray ray-3" />
+          <span className="sparkle-ray ray-l1" />
+          <span className="sparkle-ray ray-l2" />
+          <span className="sparkle-ray ray-l3" />
+          <span className="sparkle-ray ray-r1" />
+          <span className="sparkle-ray ray-r2" />
+          <span className="sparkle-ray ray-r3" />
         </div>
 
         {/* Tactile Ivory Dice Button */}
@@ -200,54 +205,33 @@ export const DiceRoller: React.FC<DiceRollerProps> = ({
           aria-label={canRoll ? 'Roll dice' : `Dice value ${displayVal}`}
         >
           <span className="dice-face-settle" key={`face-${displayVal}-${rolling ? 'roll' : 'idle'}`}>
-            <DiceFaceSVG value={displayVal} size={64} />
+            <DiceFaceSVG value={displayVal} size={72} />
           </span>
-          <div className="dice-corner-badge" key={`badge-${displayVal}`}>
-            {displayVal}
-          </div>
         </button>
       </div>
 
-      {/* Prominent Golden-Yellow Roll Action Button */}
+      {/* Prominent Golden-Yellow Pill Roll Action Button */}
       <div className="dice-action-button-area">
         <button
           type="button"
-          className={`primary-game-btn roll-primary-btn ${canRoll ? 'btn-active' : 'btn-disabled'} ${isUrgent && canRoll ? 'btn-urgent-pulse' : ''
+          className={`primary-game-btn roll-primary-btn palace-roll-pill ${canRoll ? 'btn-active' : 'btn-disabled'} ${isUrgent && canRoll ? 'btn-urgent-pulse' : ''
             }`}
           onClick={() => {
             if (canRoll && !rolling) onRoll();
           }}
           disabled={!canRoll || rolling}
         >
+          <MatchMiniDieSvg />
           {rolling ? (
-            <span className="animate-pulse">🎲 ROLLING…</span>
+            <span className="animate-pulse">ROLLING…</span>
           ) : canRoll ? (
-            <span>🎲 TAP TO ROLL</span>
+            <span>TAP TO ROLL</span>
           ) : isMyTurn && activeDice !== null ? (
-            <span>👉 CHOOSE A PAWN ({activeDice})</span>
+            <span>CHOOSE A PAWN ({activeDice})</span>
           ) : (
-            <span>⏳ WAITING FOR {playerName?.toUpperCase() || 'PLAYER'}</span>
+            <span>WAITING FOR {playerName?.toUpperCase() || 'PLAYER'}</span>
           )}
         </button>
-      </div>
-
-      {/* Contextual Sub-Callout */}
-      <div className="dice-rolled-callout">
-        {value !== null ? (
-          <span className="dice-rolled-desc">
-            {displayVal === 6
-              ? '🎉 ROLLED A 6 (EXTRA TURN AWARDED!)'
-              : activeDice !== null && isMyTurn
-                ? `ROLLED ${displayVal} • SELECT GLOWING PAWN`
-                : activeDice !== null && playerName
-                  ? `${playerName.toUpperCase()} ROLLED ${displayVal}`
-                  : `LAST ROLL: ${displayVal}`}
-          </span>
-        ) : (
-          <span className="dice-rolled-desc">
-            {canRoll ? 'YOUR TURN • TAP TO ROLL' : `WAITING FOR TURN (${timeLeft}s)`}
-          </span>
-        )}
       </div>
     </div>
   );

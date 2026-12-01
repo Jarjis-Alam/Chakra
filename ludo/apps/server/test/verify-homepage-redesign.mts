@@ -47,16 +47,23 @@ const webServer = http.createServer((req, res) => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const heroColumns = (page: any) =>
+const ctaColumns = (page: any) =>
   page.evaluate(() => {
-    const el = document.querySelector('.rv-hero');
+    const el = document.querySelector('.home-cta-row');
+    if (!el) return 0;
+    return window.getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length;
+  });
+
+const tileColumns = (page: any) =>
+  page.evaluate(() => {
+    const el = document.querySelector('.home-tiles-grid');
     if (!el) return 0;
     return window.getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length;
   });
 
 async function runHomepageVerification() {
   console.log('================================================================');
-  console.log('--- STARTING HOMEPAGE (ROLLVERSE) PLAYWRIGHT AUDIT ---');
+  console.log('--- STARTING HOMEPAGE (PALACE) PLAYWRIGHT AUDIT ---');
   console.log('================================================================\n');
 
   const ludoServer = await createLudoServer();
@@ -78,45 +85,39 @@ async function runHomepageVerification() {
     await page.evaluate(() => document.fonts.ready);
     await sleep(400);
 
-    const titleText = (await page.textContent('.rv-title'))?.replace(/\s+/g, ' ').trim();
-    assert.ok(titleText?.includes('Classic Ludo.'), 'Headline reads "Classic Ludo."');
-    assert.ok(titleText?.includes('Multiplayer Fun.'), 'Headline accent reads "Multiplayer Fun."');
-    console.log('  - Hero headline verified ✅');
+    const profileText = (await page.textContent('.home-profile-chip'))?.replace(/\s+/g, ' ').trim();
+    assert.ok(profileText?.includes('Jarvis'), 'Profile chip shows "Jarvis"');
+    assert.ok(profileText?.includes('Level 12'), 'Profile chip shows "Level 12"');
+    console.log('  - Header profile badge verified ✅');
 
-    const lede = (await page.textContent('.rv-lede')) ?? '';
-    assert.ok(lede.includes('Create private rooms'), 'Description explains private rooms and codes');
-    console.log('  - Hero description verified ✅');
+    const desktopHeaderBtns = await page.locator('.home-header-actions > button:visible').count();
+    assert.equal(desktopHeaderBtns, 4, 'Desktop header shows 4 framed square buttons');
+    console.log('  - Desktop 4 utility icon buttons verified ✅');
+
+    const subtitle = (await page.textContent('.home-subtitle'))?.replace(/\s+/g, ' ').trim() ?? '';
+    assert.ok(subtitle.includes('Multiplayer Board Game'), 'Subtitle reads "Multiplayer Board Game"');
+    assert.ok(await page.locator('.home-wordmark-svg').isVisible(), 'Ludo wordmark renders');
+    assert.ok(await page.locator('.home-centerpiece-svg').isVisible(), 'Illustrated 4 pawns & die centerpiece renders');
+    console.log('  - Hero lotus, Ludo wordmark & centerpiece verified ✅');
 
     const ctaLabels = await page.locator('.rv-cta-row > button').allTextContents();
     assert.equal(ctaLabels.length, 2, 'Two calls to action render');
-    assert.ok(ctaLabels[0].includes('Play Now'), 'Primary call to action is "Play Now"');
-    assert.ok(ctaLabels[1].includes('Play with Friends'), 'Secondary call to action is "Play with Friends"');
+    assert.ok(ctaLabels[0].includes('Create Room'), 'Primary gold button is "Create Room"');
+    assert.ok(ctaLabels[1].includes('Join Room'), 'Secondary blue button is "Join Room"');
+    assert.equal(await ctaColumns(page), 2, 'Desktop CTAs render side-by-side in 2 columns');
     console.log('  - Both calls to action verified ✅');
 
-    const navLabels = await page.locator('.rv-nav-item').allTextContents();
-    for (const expected of ['Home', 'Play', 'Leaderboard', 'How to Play']) {
+    const tileLabels = await page.locator('.home-tile-card').allTextContents();
+    assert.equal(tileLabels.length, 4, 'Four quick-action tiles render');
+    for (const expected of ['Play withFriends', 'QuickMatch', 'Leaderboard', 'How to Play']) {
+      const normalized = expected.replace(/\s+/g, '');
       assert.ok(
-        navLabels.some((label) => label.includes(expected)),
-        `Navigation keeps "${expected}"`
+        tileLabels.some((label) => label.replace(/\s+/g, '').includes(normalized)),
+        `Tile grid keeps "${expected}"`
       );
     }
-    console.log('  - Header navigation verified ✅');
-
-    // The hero artwork is the real Pixi board renderer, not an image.
-    const ludoGridCount = await page.locator('.rv-board .ludo-grid').count();
-    assert.equal(ludoGridCount, 1, 'The real 15x15 Ludo grid renders in the hero artwork');
-    const heroCanvas = await page.locator('.rv-board .ludo-grid canvas').count();
-    assert.equal(heroCanvas, 1, `Hero board renders on its Pixi canvas (${heroCanvas})`);
-    await page.waitForFunction(() => !!(window as any).__LUDO_BOARD__?.state().ready, null, { timeout: 10000 });
-    const heroPawns = await page.evaluate(() => (window as any).__LUDO_BOARD__.state().pawns.length);
-    assert.ok(heroPawns >= 16, `Hero board renders its pawns (${heroPawns})`);
-    console.log('  - Genuine 15x15 Ludo board rendering verified ✅');
-
-    const statLabels = await page.locator('.rv-stat').allTextContents();
-    assert.equal(statLabels.length, 3, 'Three hero facts render (players, downloads, instant play)');
-    console.log('  - Hero stats strip verified ✅');
-
-    assert.equal(await heroColumns(page), 2, 'Desktop hero uses a two-column layout');
+    assert.equal(await tileColumns(page), 4, 'Desktop tiles render in a single 4-column row');
+    console.log('  - Secondary 4-card strip verified ✅');
 
     await page.screenshot({ path: path.join(artifactDir, 'homepage_desktop_1440.png'), fullPage: true });
     console.log('  - Captured homepage_desktop_1440.png ✅');
@@ -134,15 +135,10 @@ async function runHomepageVerification() {
       await page.setViewportSize({ width: dev.w, height: dev.h });
       await sleep(250);
 
-      assert.equal(await heroColumns(page), 1, `Hero collapses to one column on ${dev.name} (${dev.w}px)`);
-
-      const artBelowCopy = await page.evaluate(() => {
-        const copy = document.querySelector('.rv-hero-copy')?.getBoundingClientRect();
-        const art = document.querySelector('.rv-hero-art')?.getBoundingClientRect();
-        if (!copy || !art) return false;
-        return art.top >= copy.bottom - 8;
-      });
-      assert.ok(artBelowCopy, `Board artwork stacks below the copy on ${dev.name}`);
+      assert.equal(await ctaColumns(page), 1, `CTAs stack in one column on ${dev.name} (${dev.w}px)`);
+      assert.equal(await tileColumns(page), 2, `Tiles collapse to 2x2 grid on ${dev.name} (${dev.w}px)`);
+      const mobileHeaderBtns = await page.locator('.home-header-actions > button:visible').count();
+      assert.equal(mobileHeaderBtns, 3, `Mobile header shows 3 utility buttons on ${dev.name}`);
 
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
       const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
@@ -152,8 +148,20 @@ async function runHomepageVerification() {
       assert.ok(ctaVisible, `Primary call to action is visible on ${dev.name}`);
 
       await page.screenshot({ path: path.join(artifactDir, `homepage_${dev.name}.png`), fullPage: false });
-      console.log(`  - Verified ${dev.name} (${dev.w}px): single column, art stacked, 0 overflow ✅`);
+      console.log(`  - Verified ${dev.name} (${dev.w}px): stacked CTAs, 2x2 cards, 3 header icons, 0 overflow ✅`);
     }
+
+    // Also test opening Settings Modal directly from Homepage gear button
+    await page.getByRole('button', { name: 'Open settings' }).click();
+    await page.locator('.settings-modal-card').waitFor({ state: 'visible', timeout: 5000 });
+    assert.equal(
+      await page.locator('.btn-danger-outline').count(),
+      0,
+      'Homepage settings hides Leave match table when not in a room'
+    );
+    await page.click('.settings-modal-card button[aria-label="Close"]');
+    await sleep(200);
+    console.log('  - Homepage Settings modal verified ✅');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: path.join(artifactDir, 'homepage_iphone_390_fullpage.png'), fullPage: true });

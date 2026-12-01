@@ -364,15 +364,8 @@ export class BoardScene {
   private buildBoard(): void {
     const g = new Graphics();
 
-    // Grout plate + gilded rim, matching the DOM frame's enamel tablet.
-    g.roundRect(0, 0, BOARD_DESIGN, BOARD_DESIGN, 56).fill(BOARD_COLORS.grout);
-    g.roundRect(3, 3, BOARD_DESIGN - 6, BOARD_DESIGN - 6, 54).stroke({
-      width: 4,
-      color: 0xffc83d,
-      alpha: 0.2,
-    });
-
-    for (let seat = 0; seat < 4; seat += 1) this.paintYard(g, seat);
+    // Base warm cream tile field + crisp navy outer rim
+    g.roundRect(0, 0, BOARD_DESIGN, BOARD_DESIGN, 36).fill(BOARD_COLORS.ivory);
 
     // 72 playable cells: 52 outer-track cells + 4x5 home lanes.
     for (let abs = 0; abs < 52; abs += 1) {
@@ -396,6 +389,8 @@ export class BoardScene {
       });
     }
 
+    for (let seat = 0; seat < 4; seat += 1) this.paintYard(g, seat);
+
     this.paintCentre(g);
     this.boardLayer.addChild(g);
   }
@@ -410,46 +405,39 @@ export class BoardScene {
     const y = cell.row * 100;
     const base = ribbon ? ribbon[1] : BOARD_COLORS.ivory;
 
-    g.rect(x + 1, y + 1, 98, 98).fill(base);
+    g.rect(x, y, 100, 100).fill(base);
 
     if (ribbon) {
-      // Enamel ribbon: light 158deg top, deep bottom.
-      g.rect(x + 1, y + 1, 98, 62).fill({ color: ribbon[0], alpha: isStart ? 0.55 : 0.45 });
-      g.rect(x + 1, y + 70, 98, 29).fill({ color: ribbon[2], alpha: isStart ? 0.4 : 0.32 });
-      g.rect(x + 1, y + 1, 98, 16).fill({ color: '#ffffff', alpha: 0.26 });
+      g.rect(x + 2, y + 2, 96, 56).fill({ color: ribbon[0], alpha: isStart ? 0.55 : 0.45 });
+      g.rect(x + 2, y + 72, 96, 26).fill({ color: ribbon[2], alpha: isStart ? 0.35 : 0.28 });
     } else {
-      g.rect(x + 1, y + 1, 98, 56).fill({ color: BOARD_COLORS.ivoryTop, alpha: 0.62 });
-      g.rect(x + 1, y + 70, 98, 29).fill({ color: BOARD_COLORS.ivoryWarm, alpha: 0.75 });
-      g.rect(x + 1, y + 84, 98, 15).fill({ color: '#7a582a', alpha: 0.12 });
-      g.rect(x + 1, y + 1, 98, 10).fill({ color: '#ffffff', alpha: 0.42 });
+      g.rect(x + 2, y + 2, 96, 54).fill({ color: BOARD_COLORS.ivoryTop, alpha: 0.58 });
+      g.rect(x + 2, y + 74, 96, 24).fill({ color: BOARD_COLORS.ivoryWarm, alpha: 0.42 });
     }
 
-    g.rect(x, y, 100, 100).stroke({ width: 1, color: ribbon ? 0x000000 : 0xecd8be, alpha: ribbon ? 0.16 : 0.85 });
+    g.rect(x, y, 100, 100).stroke({ width: 2.2, color: 0x162b46, alpha: ribbon ? 0.65 : 0.48 });
   }
 
   private paintSafeCell(g: Graphics, cell: { col: number; row: number }): void {
     const x = cell.col * 100;
     const y = cell.row * 100;
-    g.rect(x + 1, y + 1, 98, 98).fill(BOARD_COLORS.safe);
-    g.circle(x + 50, y + 44, 46).fill({ color: BOARD_COLORS.safeCore, alpha: 0.85 });
-    g.rect(x + 1, y + 1, 98, 12).fill({ color: '#ffffff', alpha: 0.6 });
-    g.rect(x, y, 100, 100).stroke({ width: 1, color: 0xd4af37, alpha: 0.35 });
+    g.rect(x, y, 100, 100).fill(BOARD_COLORS.safe);
+    g.rect(x + 2, y + 2, 96, 96).fill({ color: BOARD_COLORS.safeCore, alpha: 0.78 });
+    g.rect(x, y, 100, 100).stroke({ width: 2.2, color: 0x162b46, alpha: 0.5 });
 
+    // Classic golden 5-point safe star with bold navy ink outline
     const cx = x + 50;
-    const cy = y + 50;
-    g.circle(cx, cy, 29).fill({ color: '#fef3c7', alpha: 0.72 }).stroke({ width: 2.6, color: 0xd4af37, alpha: 0.85 });
-    g.circle(cx, cy, 23).fill({ color: '#fde68a', alpha: 0.42 }).stroke({ width: 1.8, color: 0xf59e0b, alpha: 0.8 });
-
+    const cy = y + 51;
     const points: number[] = [];
-    const outer = 18;
-    const inner = 7.6;
-    for (let i = 0; i < 16; i += 1) {
+    const outer = 30;
+    const inner = 13;
+    for (let i = 0; i < 10; i += 1) {
       const radius = i % 2 === 0 ? outer : inner;
-      const angle = (Math.PI / 8) * i - Math.PI / 2;
+      const angle = (Math.PI / 5) * i - Math.PI / 2;
       points.push(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
     }
-    g.poly(points).fill('#f7c948').stroke({ width: 2, color: '#b45309' });
-    g.circle(cx, cy - 2.5, 3.4).fill({ color: '#ffffff', alpha: 0.85 });
+    g.poly(points).fill('#ffc62e').stroke({ width: 4.5, color: '#0e2744', join: 'round' });
+    g.circle(cx - 5, cy - 7, 3.6).fill({ color: '#ffffff', alpha: 0.6 });
   }
 
   private paintChevron(
@@ -457,23 +445,24 @@ export class BoardScene {
     cell: { col: number; row: number },
     direction: 'right' | 'down' | 'left' | 'up'
   ): void {
-    const cx = cell.col * 100 + 82;
-    const cy = cell.row * 100 + 19;
-    g.circle(cx, cy, 14).fill({ color: 0x100c20, alpha: 0.78 }).stroke({
-      width: 2.4,
-      color: 0xffe2a0,
-      alpha: 0.9,
+    const cx = cell.col * 100 + 50;
+    const cy = cell.row * 100 + 50;
+    g.circle(cx, cy, 34).fill({ color: 0x0e2744, alpha: 0.25 });
+    g.circle(cx, cy, 31).fill({ color: 0x102845, alpha: 0.85 }).stroke({
+      width: 4.5,
+      color: 0xfbf2df,
+      alpha: 0.96,
     });
 
-    const a = 4.4;
-    const b = 6.2;
+    const a = 8.5;
+    const b = 12;
     const shape: Record<typeof direction, number[]> = {
-      right: [cx - a, cy - b, cx + b, cy, cx - a, cy + b],
-      down: [cx - b, cy - a, cx, cy + b, cx + b, cy - a],
-      left: [cx + a, cy - b, cx - b, cy, cx + a, cy + b],
-      up: [cx - b, cy + a, cx, cy - b, cx + b, cy + a],
+      right: [cx - a, cy - b, cx + b + 2, cy, cx - a, cy + b],
+      down: [cx - b, cy - a, cx, cy + b + 2, cx + b, cy - a],
+      left: [cx + a, cy - b, cx - b - 2, cy, cx + a, cy + b],
+      up: [cx - b, cy + a, cx, cy - b - 2, cx + b, cy + a],
     };
-    g.poly(shape[direction]).fill('#fff6dd');
+    g.poly(shape[direction]).fill('#fff9ec');
   }
 
   private paintYard(g: Graphics, seat: number): void {
@@ -482,31 +471,72 @@ export class BoardScene {
     const x = rect.x * 100;
     const y = rect.y * 100;
     const size = rect.w * 100;
+    const cx = x + size / 2;
+    const cy = y + size / 2;
 
-    g.roundRect(x, y, size, size, 56).fill(style.yard[1]);
-    g.roundRect(x + 5, y + 5, size - 10, size - 10, 51).fill({ color: style.yard[0], alpha: 0.34 });
-    g.roundRect(x + 5, y + 5, size - 10, 230, 40).fill({ color: '#ffffff', alpha: 0.12 });
-    g.roundRect(x, y, size, size, 56).stroke({ width: 3, color: 0xffecc4, alpha: 0.32 });
-
-    // Inner cream plate (8% padding, like the CSS).
-    const pad = size * 0.08;
-    const inner = size - pad * 2;
-    g.roundRect(x + pad, y + pad, inner, inner, 42).fill('#f9efdc');
-    g.roundRect(x + pad + 4, y + pad + 4, inner - 8, inner * 0.42, 38).fill({ color: '#fffcf3', alpha: 0.85 });
-    g.roundRect(x + pad + 4, y + pad + inner * 0.62, inner - 8, inner * 0.34, 38).fill({
-      color: '#604016',
-      alpha: 0.05,
+    // Enamel quadrant base with crisp dark navy border
+    g.roundRect(x, y, size, size, 28).fill(style.yard[1]);
+    g.roundRect(x + 8, y + 8, size - 16, size - 16, 22).fill({ color: style.yard[0], alpha: 0.24 });
+    g.roundRect(x, y, size, size, 28).stroke({ width: 4.5, color: 0x0e2744 });
+    g.roundRect(x + 12, y + 12, size - 24, size - 24, 18).stroke({
+      width: 2,
+      color: 0xf7cf6c,
+      alpha: 0.45,
     });
-    g.roundRect(x + pad, y + pad, inner, inner, 42).stroke({ width: 2, color: '#ffffff', alpha: 0.5 });
 
-    const radius = (SOCKET_UNITS * 100) / 2;
+    // Corner gold/cream Mughal leaf flourishes tucked into the 4 corners of the yard
+    const drawCornerLeaf = (ox: number, oy: number, dx: number, dy: number) => {
+      g.moveTo(ox, oy)
+        .quadraticCurveTo(ox + dx * 48, oy + dy * 6, ox + dx * 56, oy + dy * 56)
+        .quadraticCurveTo(ox + dx * 6, oy + dy * 48, ox, oy)
+        .closePath()
+        .fill({ color: '#f7b928', alpha: 0.88 })
+        .stroke({ width: 1.5, color: 0x0e2744, alpha: 0.55 });
+      g.moveTo(ox + dx * 8, oy + dy * 18)
+        .quadraticCurveTo(ox + dx * 28, oy + dy * 16, ox + dx * 44, oy + dy * 44)
+        .stroke({ width: 2, color: '#fff8ea', alpha: 0.7 });
+    };
+    drawCornerLeaf(x + 22, y + 22, 1, 1);
+    drawCornerLeaf(x + size - 22, y + 22, -1, 1);
+    drawCornerLeaf(x + 22, y + size - 22, 1, -1);
+    drawCornerLeaf(x + size - 22, y + size - 22, -1, -1);
+
+    // Scalloped Mughal arch-flower center plate matching the reference mockups cleanly
+    const petalOuter = size * 0.455;
+    const petalShoulder = size * 0.435;
+    const cuspInner = size * 0.365;
+    g.moveTo(cx + cuspInner, cy);
+    for (let i = 0; i < 4; i += 1) {
+      const a0 = (i * Math.PI) / 2;
+      const aNext = ((i + 1) * Math.PI) / 2;
+      const aMid = a0 + Math.PI / 4;
+      const aLeft = a0 + Math.PI / 8;
+      const aRight = aNext - Math.PI / 8;
+      g.bezierCurveTo(
+        cx + Math.cos(aLeft) * petalShoulder,
+        cy + Math.sin(aLeft) * petalShoulder,
+        cx + Math.cos(aMid) * petalOuter,
+        cy + Math.sin(aMid) * petalOuter,
+        cx + Math.cos(aRight) * petalShoulder,
+        cy + Math.sin(aRight) * petalShoulder
+      );
+      g.quadraticCurveTo(
+        cx + Math.cos(aRight + 0.08) * (cuspInner * 1.05),
+        cy + Math.sin(aRight + 0.08) * (cuspInner * 1.05),
+        cx + Math.cos(aNext) * cuspInner,
+        cy + Math.sin(aNext) * cuspInner
+      );
+    }
+    g.closePath();
+    g.fill(style.plate).stroke({ width: 5, color: '#fff8ea' });
+
+    // Compact socket rings sized cleanly beneath pawns with generous margin from the scalloped plate
+    const radius = (SOCKET_UNITS * 100) * 0.27;
     BASE_SOCKETS[seat].forEach((socket) => {
       const sx = socket.x * 100;
       const sy = socket.y * 100;
-      g.circle(sx, sy, radius).fill('#f8efdd');
-      g.circle(sx, sy + radius * 0.08, radius * 0.94).fill({ color: '#543612', alpha: 0.12 });
-      g.circle(sx, sy - radius * 0.14, radius * 0.86).fill({ color: '#ffffff', alpha: 0.92 });
-      g.circle(sx, sy, radius).stroke({ width: 7, color: style.socketRim });
+      g.circle(sx, sy, radius).fill({ color: '#ffffff', alpha: 0.24 });
+      g.circle(sx, sy, radius).stroke({ width: 4.5, color: style.socketRim, alpha: 0.62 });
     });
   }
 
@@ -516,7 +546,6 @@ export class BoardScene {
     const size = CENTRE_RECT.w * 100;
 
     g.rect(x, y, size, size).fill(BOARD_COLORS.ink);
-    g.rect(x, y, size, size).stroke({ width: 4, color: 0xffc83d, alpha: 0.45 });
 
     const cx = x + size / 2;
     const cy = y + size / 2;
@@ -528,26 +557,21 @@ export class BoardScene {
     ];
     triangles.forEach(({ seat, points }) => {
       const style = seatStyle(seat);
-      g.poly(points).fill(style.lane[1]).stroke({ width: 1.6, color: 0xd4af37, alpha: 0.9 });
-      // Enamel sheen toward each quadrant's outer corner.
-      g.poly(points).fill({ color: style.lane[0], alpha: 0.18 });
+      g.poly(points).fill(style.lane[1]).stroke({ width: 3.5, color: 0x0e2744 });
     });
+    g.rect(x, y, size, size).stroke({ width: 3.5, color: 0x0e2744 });
 
-    // Gilded crown rosette.
-    g.circle(cx, cy, 34).fill(BOARD_COLORS.gold).stroke({ width: 4, color: BOARD_COLORS.crownDark });
-    g.circle(cx, cy - 8, 26).fill({ color: '#ffe9a6', alpha: 0.9 });
-    g.poly([
-      cx - 14, cy + 10,
-      cx - 14, cy - 3,
-      cx - 7, cy + 3,
-      cx, cy - 7,
-      cx + 7, cy + 3,
-      cx + 14, cy - 3,
-      cx + 14, cy + 10,
-    ])
-      .fill(BOARD_COLORS.crownDark)
-      .stroke({ width: 1.4, color: '#8a6212', alpha: 0.8 });
-    g.circle(cx, cy, 34).stroke({ width: 4, color: BOARD_COLORS.crownDark });
+    // Centered white-rimmed 8-petal floral rosette matching both board mockups
+    g.circle(cx, cy, 48).fill('#fff9ec').stroke({ width: 3.5, color: 0x0e2744 });
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i * Math.PI) / 4;
+      const px = cx + Math.cos(angle) * 23;
+      const py = cy + Math.sin(angle) * 23;
+      const petalColor = i % 2 === 0 ? '#e54834' : '#f7ba29';
+      g.ellipse(px, py, 14, 9).fill(petalColor).stroke({ width: 2, color: 0x0e2744 });
+    }
+    g.circle(cx, cy, 13).fill('#188660').stroke({ width: 2.5, color: 0x0e2744 });
+    g.circle(cx, cy, 5.5).fill('#ffd24c');
   }
 
   /* ------------------------------------------------------------------ */
@@ -579,9 +603,24 @@ export class BoardScene {
     for (let seat = 0; seat < 4; seat += 1) {
       const veil = new Graphics();
       const rect = YARD_RECTS[seat];
-      veil.roundRect(rect.x * 100, rect.y * 100, rect.w * 100, rect.h * 100, 56).fill({
-        color: 0x100c20,
-        alpha: 0.4,
+      const vx = rect.x * 100;
+      const vy = rect.y * 100;
+      const vs = rect.w * 100;
+      // Warm muted stone-parchment yard overlay for empty seats matching the reference
+      veil.roundRect(vx, vy, vs, vs, 28).fill(BOARD_COLORS.vacantOuter).stroke({ width: 4.5, color: 0x0e2744 });
+      const pad = vs * 0.085;
+      veil.roundRect(vx + pad, vy + pad, vs - pad * 2, vs - pad * 2, 42).fill(BOARD_COLORS.vacantInner);
+      veil.roundRect(vx + pad, vy + pad, vs - pad * 2, vs - pad * 2, 42).stroke({
+        width: 4,
+        color: BOARD_COLORS.vacantRing,
+        alpha: 0.55,
+      });
+      const radius = (SOCKET_UNITS * 100) * 0.27;
+      BASE_SOCKETS[seat].forEach((socket) => {
+        const sx = socket.x * 100;
+        const sy = socket.y * 100;
+        veil.circle(sx, sy, radius).fill('#ddd0bb');
+        veil.circle(sx, sy, radius).stroke({ width: 4, color: BOARD_COLORS.vacantRing, alpha: 0.72 });
       });
       veil.visible = false;
       this.overlayLayer.addChild(veil);
@@ -606,8 +645,8 @@ export class BoardScene {
       BASE_SOCKETS[seat].forEach((socket) => {
         const glow = new Sprite(this.glowTexture!);
         glow.anchor.set(0.5);
-        glow.width = SOCKET_UNITS * 100 * 2.1;
-        glow.height = SOCKET_UNITS * 100 * 2.1;
+        glow.width = SOCKET_UNITS * 100 * 1.45;
+        glow.height = SOCKET_UNITS * 100 * 1.45;
         this.deployGlowScale.push(glow.scale.x);
         glow.position.set(socket.x * 100, socket.y * 100);
         glow.tint = 0xffc83d;
@@ -773,28 +812,40 @@ export class BoardScene {
     name: string,
     active: boolean
   ): void {
-    const text = name.toUpperCase();
+    const text = active ? name : 'VACANT';
     if (badge.label.text !== text) badge.label.text = text;
-    badge.label.style.fill = active ? '#ffffff' : 'rgba(255,255,255,0.72)';
+    badge.label.style.fontSize = active ? 27 : 22;
+    badge.label.style.letterSpacing = active ? 0.4 : 1.5;
+    badge.label.style.fill = active ? '#0e2744' : '#ffffff';
 
-    const width = Math.min(250, Math.max(70, badge.label.width + 22));
+    const width = Math.min(260, Math.max(114, badge.label.width + 40));
+    const height = active ? 48 : 40;
     badge.bg.clear();
-    badge.bg.roundRect(0, 0, width, 36, 9).fill({ color: 0x100c20, alpha: 0.62 }).stroke({
-      width: 1.4,
-      color: 0xffe2a0,
-      alpha: 0.38,
-    });
-    badge.label.position.set((width - badge.label.width) / 2, (36 - badge.label.height) / 2);
+    if (active) {
+      badge.bg
+        .roundRect(0, 0, width, height, height / 2)
+        .fill('#fff9ec')
+        .stroke({ width: 3, color: 0x0e2744, alpha: 0.94 });
+    } else {
+      badge.bg
+        .roundRect(0, 0, width, height, height / 2)
+        .fill(BOARD_COLORS.vacantPill)
+        .stroke({ width: 2, color: 0x5c4c3d, alpha: 0.9 });
+    }
+    badge.label.position.set((width - badge.label.width) / 2, (height - badge.label.height) / 2 - 1);
 
     const rect = YARD_RECTS[badge.seat];
     const x = rect.x * 100;
     const y = rect.y * 100;
     const size = rect.w * 100;
-    const inset = 14;
-    if (badge.seat === 0) badge.container.position.set(x + inset, y + 9);
-    if (badge.seat === 1) badge.container.position.set(x + size - inset - width, y + 9);
-    if (badge.seat === 2) badge.container.position.set(x + size - inset - width, y + size - 45);
-    if (badge.seat === 3) badge.container.position.set(x + inset, y + size - 45);
+    const cx = x + (size - width) / 2;
+    if (!active) {
+      badge.container.position.set(cx, y + size - height - 12);
+    } else if (badge.seat === 0 || badge.seat === 1) {
+      badge.container.position.set(cx, y + 12);
+    } else {
+      badge.container.position.set(cx, y + size - height - 12);
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -832,13 +883,13 @@ export class BoardScene {
             ? token.kind === 'base'
               ? 'base'
               : key.startsWith('goal-')
-              ? 'goal'
-              : 'cluster'
+                ? 'goal'
+                : 'cluster'
             : token.kind === 'base'
-            ? 'base'
-            : token.kind === 'home' && token.progress >= 6
-            ? 'goal'
-            : 'track';
+              ? 'base'
+              : token.kind === 'home' && token.progress >= 6
+                ? 'goal'
+                : 'track';
 
         this.placePawn(pawn, anchor.x + offset.x, anchor.y + offset.y, sizes[kind], kind);
       });
@@ -900,10 +951,10 @@ export class BoardScene {
       mover.from.kind === 'base'
         ? 'deploy'
         : mover.to.kind === 'home' && mover.to.progress >= 6
-        ? 'goal'
-        : mover.to.kind === 'home'
-        ? 'home'
-        : 'move';
+          ? 'goal'
+          : mover.to.kind === 'home'
+            ? 'home'
+            : 'move';
     const stepMs = mode === 'deploy' ? 240 : mode === 'goal' ? 210 : 170;
 
     const designPoints = waypoints.map((p) => ({ x: p.x * 100, y: p.y * 100 }));

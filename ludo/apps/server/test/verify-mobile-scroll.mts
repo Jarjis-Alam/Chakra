@@ -187,11 +187,11 @@ async function runScrollVerification() {
       await page.goto(`http://localhost:${WEB_PORT}`);
       await page.waitForSelector('.rv-home');
       await assertCleanScrollArchitecture('HOME');
-      await verifyRealScrollReach('HOME', '.rv-stats');
+      await verifyRealScrollReach('HOME', '.home-tiles-grid');
       console.log('  ✓ Homepage scroll & bottom reach verified');
 
       // 2. REAL ROOM CREATION -> LOBBY SCREEN
-      await page.getByRole('button', { name: 'Play Now' }).first().click();
+      await page.getByRole('button', { name: 'Create Room' }).first().click();
       await page.waitForSelector('.rv-entry .royal-input');
       // Modal must lock scroll while open (Astryx locks the document root)
       assert.ok(
@@ -281,7 +281,7 @@ async function runScrollVerification() {
       await page.waitForTimeout(150);
       assert.equal(await page.locator('.modal-card[open]').count(), 0, 'Entry modal must not stay open after leaving lobby');
       assert.equal(await page.evaluate(() => document.body.style.overflow), '', 'Scroll must remain unlocked after returning home');
-      await verifyRealScrollReach('HOME_AFTER_LEAVE', '.rv-stats');
+      await verifyRealScrollReach('HOME_AFTER_LEAVE', '.home-tiles-grid');
       console.log('  ✓ Screen transition (Lobby -> Home) scroll verified');
 
       // 5. MATCH & VICTORY SCREENS

@@ -27,12 +27,75 @@ dialog.astryx-dialog .astryx-dialog-header {
   padding: 18px 20px 14px;
 }
 
+/* ---------------------------------------------------------------------------
+   Keyline + hard-offset grammar (design-tokens.css §keyline).
+
+   Solid buttons are drawn, not rendered: one 1.5px ink edge, a 4px offset with
+   zero blur, and a press that travels exactly one shadow width onto it. Ghost
+   and secondary variants keep their quieter treatment — the grammar unifies
+   the illustrated controls, it does not outline the whole interface.
+   --------------------------------------------------------------------------- */
+.astryx-button:not([data-variant='secondary']):not([data-variant='ghost']):not([data-variant='link']) {
+  border: var(--ds-keyline-width) solid var(--ds-keyline-color);
+  box-shadow: var(--ds-shadow-offset);
+  transition:
+    transform var(--ds-dur-press) var(--ds-ease-standard),
+    box-shadow var(--ds-dur-press) var(--ds-ease-standard);
+}
+
+.astryx-button:not([data-variant='secondary']):not([data-variant='ghost']):not([data-variant='link']):hover:not(:disabled):not([aria-disabled='true']) {
+  box-shadow: var(--ds-shadow-offset-raised);
+}
+
+.astryx-button:not([data-variant='secondary']):not([data-variant='ghost']):not([data-variant='link']):active:not(:disabled):not([aria-disabled='true']) {
+  transform: translateY(var(--ds-press-travel));
+  box-shadow: var(--ds-shadow-none);
+}
+
+/* Astryx marks disabled buttons with aria-disabled and cancels the click in
+   its handler, so the disabled state has to be handled here too: no offset, no
+   travel, and a legible (not vanished) face. */
+.astryx-button:not([data-variant='secondary']):not([data-variant='ghost']):not([data-variant='link']):disabled,
+.astryx-button:not([data-variant='secondary']):not([data-variant='ghost']):not([data-variant='link'])[aria-disabled='true'] {
+  box-shadow: none;
+  transform: none;
+  opacity: 0.6;
+}
+
+/* Buttons sit on the same radius step as the drawn components. Astryx derives
+   16px from the theme's radius base, which turns a 52px control into a capsule;
+   the system's step for controls is 12px. */
+.astryx-button {
+  border-radius: var(--ds-radius-md);
+}
+
+/* Dialogs are drawn cards too: the same 1.5px edge, the container radius step
+   and the same hard offset. Astryx's theme border width does not survive to the
+   rendered element (it computes to 1px), so the keyline is set here. */
+dialog.astryx-dialog {
+  border-width: var(--ds-keyline-width);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .astryx-button,
+  dialog.astryx-dialog {
+    transition-duration: 1ms;
+  }
+}
+
 /* Switch, off state only. Astryx draws the track from --color-border-emphasized
-   and the thumb from --color-background-surface; on this card those two land at
-   1.68:1 (track vs card) and 1.91:1 (thumb vs track), under the 3:1 its own
-   guidance requires. Lifting just the unchecked track to 3.40:1 against the
-   card also puts the dark thumb at 3.88:1 against it. The checked state already
-   passes (accent track 4.10:1, thumb 4.67:1) and is left to Astryx. */
+   and the thumb from --color-background-surface; on this card those two land
+   under the 3:1 its own guidance requires. Against the card (#1F3757) the new
+   track sits at 3.8:1, and the navy thumb reads at 4.5:1 against the track.
+   The checked state already passes against the accent and is left to Astryx. */
 .astryx-switch:not([data-checked]) {
-  background-color: #7a6fb0;
+  background-color: #7c93af;
+}
+
+/* On the cream screens a black scrim reads as grime. The backdrop is the deep
+   navy ink so the page dims into the identity instead of greying out. */
+dialog.astryx-dialog::backdrop {
+  background: rgba(14, 28, 46, 0.55);
 }

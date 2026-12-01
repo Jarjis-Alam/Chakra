@@ -1,0 +1,701 @@
+/* ==========================================================================
+   HOME PALACE — Warm parchment royal aesthetic (Desktop & Mobile reference)
+   Loaded after style.css so it owns .rv-home completely without touching
+   Lobby, Match, or Victory styling.
+   ========================================================================== */
+
+main.rv-home {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(8px, 1.5vh, 18px);
+  padding:
+    clamp(16px, 2.2vh, 26px)
+    clamp(20px, 3vw, 44px)
+    max(clamp(20px, 3vh, 34px), env(safe-area-inset-bottom, 0px));
+  background: #fbf0d9;
+  color: #0e2744;
+  overflow-x: clip;
+}
+
+/* Disable legacy coral/teal blurred/flat blobs from style.css */
+main.rv-home::before,
+main.rv-home::after {
+  content: none;
+  display: none;
+}
+
+/* ---------- Full-bleed Scenic & Corner Ornament Layer ---------- */
+.home-scenic-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.home-palace-horizon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.home-palace-mobile {
+  display: none;
+}
+
+.home-corner {
+  position: absolute;
+  display: block;
+  height: auto;
+  z-index: 1;
+}
+
+.home-corner-tl {
+  top: 0;
+  left: 0;
+  width: clamp(104px, 10.5vw, 152px);
+}
+
+.home-corner-tr {
+  top: 0;
+  right: 0;
+  width: clamp(104px, 10.5vw, 152px);
+  transform: scaleX(-1);
+}
+
+.home-corner-bl {
+  bottom: 0;
+  left: 0;
+  width: clamp(165px, 19vw, 285px);
+  transform: scaleY(-1);
+}
+
+.home-corner-br {
+  bottom: 0;
+  right: 0;
+  width: clamp(165px, 19vw, 285px);
+  transform: scale(-1, -1);
+}
+
+.home-top-arch {
+  display: none;
+}
+
+.home-leaf-spray {
+  position: absolute;
+  top: clamp(175px, 23vh, 238px);
+  width: clamp(90px, 9.8vw, 145px);
+  height: auto;
+  z-index: 1;
+  opacity: 0.94;
+}
+
+.home-leaf-left {
+  left: -4px;
+}
+
+.home-leaf-right {
+  right: -4px;
+}
+
+/* ---------- Header Row ---------- */
+.home-header {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.home-profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(9px, 1vw, 13px);
+  padding: 2px 10px 2px 4px;
+  margin-left: clamp(6px, 0.8vw, 14px);
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: #0e2744;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.home-profile-chip:hover {
+  transform: translateY(-1px);
+}
+
+.home-profile-chip:focus-visible {
+  outline: 2.5px solid #0e2744;
+  outline-offset: 4px;
+}
+
+.home-avatar-ring {
+  width: clamp(46px, 4.4vw, 60px);
+  height: clamp(46px, 4.4vw, 60px);
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: block;
+  box-shadow: 0 3px 0 rgba(14, 39, 68, 0.14);
+}
+
+.home-avatar-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.home-profile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-profile-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Sora', var(--font-heading);
+  font-size: clamp(16px, 1.45vw, 21px);
+  font-weight: 800;
+  line-height: 1.1;
+  color: #0e2744;
+}
+
+.home-profile-name-row span {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-profile-level {
+  font-family: var(--font-body);
+  font-size: clamp(12px, 1vw, 14px);
+  font-weight: 600;
+  color: #203956;
+  line-height: 1.15;
+}
+
+.home-xp-bar {
+  margin-top: 3px;
+  width: clamp(96px, 10.5vw, 144px);
+  height: 10px;
+  border-radius: 9999px;
+  border: 1.8px solid #0e2744;
+  background: #fdf6e4;
+  overflow: hidden;
+}
+
+.home-xp-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #ffd34f 0%, #f4ae1a 100%);
+  border-right: 1.5px solid #0e2744;
+}
+
+.home-header-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 0.9vw, 12px);
+  padding-top: 4px;
+}
+
+.home-square-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  border: 2px solid #0e2744;
+  background: #fcf4df;
+  color: #0e2744;
+  box-shadow: 0 3px 0 #0e2744;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.home-square-btn:hover {
+  background: #fff9ec;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #0e2744;
+}
+
+.home-square-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0e2744;
+}
+
+.home-square-btn:focus-visible {
+  outline: 2.5px solid #0e2744;
+  outline-offset: 2px;
+}
+
+/* Desktop shows 4 square icon buttons; mobile hides the 4th button cleanly */
+.home-desktop-only-btn {
+  display: grid;
+}
+
+/* ---------- Centered Stage ---------- */
+.home-stage {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 720px;
+  margin: -10px auto 0;
+  gap: clamp(4px, 0.9vh, 10px);
+}
+
+.home-hero-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.home-lotus-crest {
+  width: clamp(84px, 8.6vw, 118px);
+  height: auto;
+  display: block;
+  margin-bottom: clamp(-6px, -0.5vw, -3px);
+}
+
+.home-wordmark-heading {
+  margin: 0;
+  line-height: 1;
+}
+
+.home-wordmark-svg {
+  width: clamp(195px, 21vw, 296px);
+  height: auto;
+  display: block;
+}
+
+.home-subtitle {
+  margin: 2px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Sora', var(--font-heading);
+  font-size: clamp(13.5px, 1.3vw, 18.5px);
+  font-weight: 700;
+  color: #0e2744;
+  letter-spacing: -0.01em;
+}
+
+.home-sparkle-star {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+
+.home-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: min(296px, 72vw);
+  margin-top: 4px;
+}
+
+.home-divider-line {
+  flex: 1;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent 0%, #dfb074 100%);
+}
+
+.home-divider-line:last-child {
+  background: linear-gradient(90deg, #dfb074 0%, transparent 100%);
+}
+
+/* ---------- Centerpiece Pawns + Die ---------- */
+.home-centerpiece {
+  width: clamp(260px, 34vw, 455px);
+  max-width: 96%;
+  margin: clamp(0px, 0.4vh, 6px) 0;
+}
+
+.home-centerpiece-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ---------- Primary CTA Buttons ---------- */
+.home-cta-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  width: min(556px, 90vw);
+  margin-top: clamp(2px, 0.7vh, 8px);
+}
+
+.home-cta-btn {
+  min-height: clamp(52px, 6.2vh, 60px);
+  padding: 0 24px;
+  border-radius: 9999px;
+  border: 2.5px solid #0e2744;
+  box-shadow: 0 5px 0 #0e2744;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: 'Sora', var(--font-heading);
+  font-size: clamp(16.5px, 1.45vw, 19.5px);
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.home-cta-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 0 #0e2744;
+  filter: brightness(1.03);
+}
+
+.home-cta-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #0e2744;
+}
+
+.home-cta-btn:focus-visible {
+  outline: 3px solid #0e2744;
+  outline-offset: 3px;
+}
+
+.home-cta-create {
+  background: linear-gradient(180deg, #ffd34e 0%, #ffb91c 100%);
+  color: #0e2744;
+}
+
+.home-cta-join {
+  background: linear-gradient(180deg, #1b6bc2 0%, #104e99 100%);
+  color: #ffffff;
+}
+
+/* ---------- Secondary 4-Card Strip ---------- */
+.home-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  width: min(616px, 92vw);
+  margin-top: clamp(8px, 1.3vh, 14px);
+}
+
+.home-tile-card {
+  min-height: clamp(78px, 8.6vh, 92px);
+  padding: 10px 8px;
+  border-radius: 16px;
+  border: 2px solid #0e2744;
+  background: #fcf4df;
+  color: #0e2744;
+  box-shadow: 0 4px 0 #0e2744;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  font-family: 'Sora', var(--font-heading);
+  font-size: clamp(12.5px, 1vw, 13.5px);
+  font-weight: 700;
+  line-height: 1.18;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.home-tile-card:hover {
+  background: #fff9ec;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 #0e2744;
+}
+
+.home-tile-card:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0e2744;
+}
+
+.home-tile-card:focus-visible {
+  outline: 2.5px solid #0e2744;
+  outline-offset: 2px;
+}
+
+/* ---------- Modal Polish for Profile / Stats / Leaderboard / Entry ---------- */
+.home-modal-hint {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ds-text-secondary);
+}
+
+.home-entry-switch {
+  display: inline-flex;
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffd34e;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.home-stat-box {
+  background: var(--ds-surface-sunk);
+  border: 1.5px solid var(--ds-border);
+  border-radius: 12px;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.home-stat-box strong {
+  font-family: 'Sora', var(--font-heading);
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffd34e;
+}
+
+.home-stat-box span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ds-text-secondary);
+}
+
+.home-leaderboard-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-leaderboard-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--ds-border);
+  background: var(--ds-surface-sunk);
+  font-size: 14px;
+}
+
+.home-leaderboard-row.is-you {
+  border-color: #ffd34e;
+  background: rgba(232, 182, 62, 0.14);
+}
+
+.home-leaderboard-rank {
+  font-family: 'Sora', var(--font-heading);
+  font-weight: 800;
+  color: #ffd34e;
+  min-width: 24px;
+}
+
+.home-leaderboard-player {
+  flex: 1;
+  font-weight: 700;
+  color: var(--ds-text);
+}
+
+.home-leaderboard-score {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ds-text-secondary);
+}
+
+/* ---------- Mobile & Tablet Breakpoint (<= 900px) ---------- */
+@media (max-width: 900px) {
+  main.rv-home {
+    padding:
+      max(20px, calc(env(safe-area-inset-top, 0px) + 16px))
+      16px
+      max(22px, calc(env(safe-area-inset-bottom, 0px) + 18px));
+    gap: 10px;
+  }
+
+  .home-palace-desktop {
+    display: none;
+  }
+
+  .home-palace-mobile {
+    display: block;
+  }
+
+  .home-profile-chip {
+    margin-left: 0;
+    padding-left: 2px;
+  }
+
+  .home-desktop-only-btn {
+    display: none;
+  }
+
+  .home-top-arch {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: clamp(98px, 26vw, 130px);
+    height: auto;
+    z-index: 1;
+  }
+
+  .home-corner-tl,
+  .home-corner-tr {
+    width: clamp(74px, 21vw, 102px);
+  }
+
+  .home-corner-bl,
+  .home-corner-br {
+    width: clamp(118px, 31vw, 168px);
+  }
+
+  .home-leaf-spray {
+    top: clamp(238px, 28vh, 275px);
+    width: clamp(64px, 16.5vw, 88px);
+  }
+
+  .home-square-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .home-stage {
+    margin-top: -6px;
+    gap: 7px;
+  }
+
+  .home-lotus-crest {
+    width: clamp(78px, 22vw, 98px);
+  }
+
+  .home-wordmark-svg {
+    width: clamp(188px, 52vw, 242px);
+  }
+
+  .home-centerpiece {
+    width: clamp(268px, 82vw, 376px);
+  }
+
+  .home-cta-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+    width: min(352px, 100%);
+  }
+
+  .home-cta-btn {
+    width: 100%;
+    min-height: 54px;
+    font-size: 18px;
+  }
+
+  .home-tiles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    width: min(352px, 100%);
+    margin-top: 6px;
+  }
+
+  .home-tile-card {
+    min-height: 80px;
+  }
+}
+
+/* ---------- Compact Mobile (320px - 375px) ---------- */
+@media (max-width: 375px) {
+  main.rv-home {
+    padding: 14px 12px 18px;
+    gap: 8px;
+  }
+
+  .home-header {
+    gap: 6px;
+  }
+
+  .home-avatar-ring {
+    width: 40px;
+    height: 40px;
+  }
+
+  .home-profile-name-row {
+    font-size: 15px;
+    gap: 4px;
+  }
+
+  .home-profile-name-row span {
+    max-width: 96px;
+  }
+
+  .home-xp-bar {
+    width: 82px;
+    height: 8.5px;
+  }
+
+  .home-header-actions {
+    gap: 6px;
+  }
+
+  .home-square-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .home-top-arch {
+    width: 94px;
+  }
+
+  .home-centerpiece {
+    width: 244px;
+  }
+
+  .home-cta-btn {
+    min-height: 50px;
+    font-size: 16.5px;
+  }
+
+  .home-tile-card {
+    min-height: 74px;
+    font-size: 12px;
+    padding: 8px 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-profile-chip,
+  .home-square-btn,
+  .home-cta-btn,
+  .home-tile-card {
+    transition: none;
+  }
+}

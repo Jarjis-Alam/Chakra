@@ -16,6 +16,7 @@ interface SettingsModalProps {
   onToggleHaptic: () => void;
   reducedMotion: boolean;
   onToggleReducedMotion: () => void;
+  inRoom?: boolean;
   onLeaveMatch: () => void;
   triggerHaptic?: (type?: 'light' | 'medium' | 'success') => void;
 }
@@ -33,6 +34,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleHaptic,
   reducedMotion,
   onToggleReducedMotion,
+  inRoom = true,
   onLeaveMatch,
   triggerHaptic,
 }) => {
@@ -135,43 +137,45 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           />
         </div>
 
-        {/* Setting 6: Leave Match Table */}
-        <div className="settings-danger-zone">
-          {!confirmLeave ? (
-            <Button
-              className="btn-danger-outline"
-              variant="destructive"
-              label="Leave match table"
-              onClick={() => {
-                triggerHaptic?.('medium');
-                setConfirmLeave(true);
-              }}
-            />
-          ) : (
-            <div className="leave-confirmation-card">
-              <span className="leave-confirm-text">
-                Forfeit your seat and return to lobby?
-              </span>
-              <div className="leave-confirm-actions">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  label="Cancel"
-                  onClick={() => setConfirmLeave(false)}
-                />
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  label="Yes, leave"
-                  onClick={() => {
-                    triggerHaptic?.('success');
-                    onLeaveMatch();
-                  }}
-                />
+        {/* Setting 6: Leave Match Table (only shown while inside a room) */}
+        {inRoom && (
+          <div className="settings-danger-zone">
+            {!confirmLeave ? (
+              <Button
+                className="btn-danger-outline"
+                variant="destructive"
+                label="Leave match table"
+                onClick={() => {
+                  triggerHaptic?.('medium');
+                  setConfirmLeave(true);
+                }}
+              />
+            ) : (
+              <div className="leave-confirmation-card">
+                <span className="leave-confirm-text">
+                  Forfeit your seat and return to lobby?
+                </span>
+                <div className="leave-confirm-actions">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="Cancel"
+                    onClick={() => setConfirmLeave(false)}
+                  />
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    label="Yes, leave"
+                    onClick={() => {
+                      triggerHaptic?.('success');
+                      onLeaveMatch();
+                    }}
+                  />
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </Modal>
   );

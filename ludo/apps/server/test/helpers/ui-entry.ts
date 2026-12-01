@@ -1,17 +1,15 @@
 /**
- * Shared browser choreography for the Rollverse landing page.
+ * Shared browser choreography for the Ludo homepage.
  *
- * The landing screen no longer renders a name field inline: "Play Now" opens the
- * create sheet, while "Play with Friends" (or any `/?room=CODE` invite link) opens
- * the join sheet. Both sheets live in `.rv-entry` and submit through
- * `.rv-entry-submit`, so every audit goes through these helpers instead of
- * re-encoding the flow.
+ * "Create Room" opens the create sheet, while "Join Room" (or any `/?room=CODE`
+ * invite link) opens the join sheet. Both sheets live in `.rv-entry` and submit
+ * through `.rv-entry-submit`, so every audit goes through these helpers.
  */
 import type { Page } from 'playwright';
 
 export async function openEntrySheet(page: Page, mode: 'create' | 'join'): Promise<void> {
   if (await page.locator('.rv-entry').isVisible().catch(() => false)) return;
-  const label = mode === 'join' ? 'Play with Friends' : 'Play Now';
+  const label = mode === 'join' ? 'Join Room' : 'Create Room';
   await page.getByRole('button', { name: label }).first().click();
   await page.locator('.rv-entry').waitFor({ state: 'visible', timeout: 15000 });
 }
