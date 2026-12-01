@@ -459,73 +459,19 @@ export const CrownEmojiBadge: React.FC = () => (
 );
 
 /**
- * Hero Lotus Crest + Custom Chunky Ludo Wordmark + Diamond-ruled Subtitle
+ * Hero Chakra Crest Emblem + Diamond-ruled Subtitle
  */
 export const HomeHeroHeader: React.FC = () => (
   <div className="home-hero-brand">
-    <svg className="home-lotus-crest" viewBox="0 0 180 76" fill="none" aria-hidden="true">
-      <path d="M62 56 C42 40 16 40 8 52 C28 62 50 64 62 56 Z" fill="#177D5C" stroke="#FAF0DA" strokeWidth="2" />
-      <path d="M118 56 C138 40 164 40 172 52 C152 62 130 64 118 56 Z" fill="#177D5C" stroke="#FAF0DA" strokeWidth="2" />
-      <path d="M74 52 C52 38 38 22 44 10 C62 18 76 34 74 52 Z" fill="#EC5338" stroke="#FAF0DA" strokeWidth="2" />
-      <path d="M106 52 C128 38 142 22 136 10 C118 18 104 34 106 52 Z" fill="#EC5338" stroke="#FAF0DA" strokeWidth="2" />
-      <path d="M72 48 C60 36 52 24 53 16 C65 25 71 36 72 48 Z" fill="#F9C152" opacity="0.7" />
-      <path d="M108 48 C120 36 128 24 127 16 C115 25 109 36 108 48 Z" fill="#F9C152" opacity="0.7" />
-      <path d="M90 4 C72 22 72 46 90 60 C108 46 108 22 90 4 Z" fill="#E4432E" stroke="#FAF0DA" strokeWidth="2.5" />
-      <path d="M90 12 C82 26 82 40 90 50 C98 40 98 26 90 12 Z" fill="#F47458" opacity="0.45" />
-      <path d="M90 52 L98 61 L90 70 L82 61 Z" fill="#F7B827" stroke="#FAF0DA" strokeWidth="2.2" />
-    </svg>
-
     <h1 className="home-wordmark-heading">
-      <span className="sr-only">Ludo — Multiplayer Board Game</span>
-      <svg
-        className="home-wordmark-svg"
-        viewBox="0 0 430 132"
-        fill="none"
-        role="img"
-        aria-label="Ludo"
-      >
-        <defs>
-          <filter id="ludoWordmarkShadow" x="-8%" y="-8%" width="116%" height="124%">
-            <feDropShadow dx="0" dy="5" stdDeviation="2.5" floodColor="#B58E5C" floodOpacity="0.28" />
-          </filter>
-        </defs>
-        <g filter="url(#ludoWordmarkShadow)">
-          <path
-            d="M31 49 C19 49 11 40 12 29 C14 14 34 8 62 12 C82 15 95 16 104 16 C108 16 109 24 103 26 C95 29 90 33 90 43 V96 C90 101 94 104 101 104 H114 C126 104 134 95 139 83 C141 78 148 80 147 86 L142 117 C141 120 138 121 134 121 H36 C31 121 29 118 29 114 C29 110 32 108 37 107 C45 105 49 102 49 95 V38 C49 30 43 26 35 28 C28 30 27 36 31 40 C35 44 37 49 31 49 Z"
-            fill="#0E2744"
-            stroke="#FFFFFF"
-            strokeWidth="12"
-            strokeLinejoin="round"
-            paintOrder="stroke fill"
-          />
-          <path
-            d="M150 52 C150 47 154 45 160 45 H182 C188 45 190 48 190 54 V92 C190 99 194 103 200 103 C206 103 211 98 213 91 V54 C213 48 216 45 222 45 H242 C248 45 251 48 251 54 V101 C251 106 254 108 258 109 C261 110 262 118 257 119 L226 121 C220 121 217 117 216 111 C208 118 197 122 184 122 C164 122 153 111 153 91 V61 C153 57 150 56 150 52 Z"
-            fill="#0E2744"
-            stroke="#FFFFFF"
-            strokeWidth="12"
-            strokeLinejoin="round"
-            paintOrder="stroke fill"
-          />
-          <path
-            d="M312 16 C318 14 328 11 335 11 C340 11 342 14 342 20 V101 C342 106 345 108 349 109 C352 110 353 118 348 119 L317 121 C312 121 309 117 308 111 C301 118 291 122 279 122 C259 122 246 106 246 84 C246 61 261 44 283 44 C293 44 301 47 306 51 V32 C306 25 304 23 300 22 C296 20 298 15 304 14 Z M295 99 C301 99 306 94 306 87 V73 C306 66 301 61 295 61 C287 61 282 70 282 81 C282 93 287 99 295 99 Z"
-            fillRule="evenodd"
-            fill="#0E2744"
-            stroke="#FFFFFF"
-            strokeWidth="12"
-            strokeLinejoin="round"
-            paintOrder="stroke fill"
-          />
-          <path
-            d="M385 44 C412 44 429 60 429 83 C429 107 411 122 385 122 C359 122 341 107 341 83 C341 60 359 44 385 44 Z M385 104 C392 104 395 96 395 83 C395 70 392 62 385 62 C378 62 375 70 375 83 C375 96 378 104 385 104 Z"
-            fillRule="evenodd"
-            fill="#0E2744"
-            stroke="#FFFFFF"
-            strokeWidth="12"
-            strokeLinejoin="round"
-            paintOrder="stroke fill"
-          />
-        </g>
-      </svg>
+      <span className="sr-only">Chakra — Multiplayer Board Game</span>
+      <img
+        className="home-wordmark-svg home-chakra-logo"
+        src="/chakra-logo.png"
+        alt="Chakra"
+        width={661}
+        height={568}
+      />
     </h1>
 
     <p className="home-subtitle">

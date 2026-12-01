@@ -595,13 +595,13 @@
   }
 
   .victory-page-root .master-brand-title {
-    font-size: 1.18rem;
+    font-size: 1.06rem;
   }
 
   .victory-page-root .master-badge-multiplayer {
     display: inline-flex;
-    padding: 2px 8px;
-    font-size: 0.56rem;
+    padding: 2px 7px;
+    font-size: 0.54rem;
   }
 
   .victory-page-root .header-controls {
@@ -777,6 +777,12 @@
     flex: 0 0 44px;
     width: 44px;
     height: 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .victory-page-root .master-badge-multiplayer {
+    display: none;
   }
 }
 

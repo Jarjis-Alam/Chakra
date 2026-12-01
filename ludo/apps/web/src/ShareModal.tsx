@@ -70,8 +70,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     try {
       triggerHaptic?.('medium');
       await navigator.share({
-        title: 'Join My Royal Ludo Salon',
-        text: `Play Ludo with me! Join Private Room #${roomCode}:`,
+        title: 'Join My Royal Chakra Salon',
+        text: `Play Chakra with me! Join Private Room #${roomCode}:`,
         url: inviteUrl,
       });
     } catch (err: any) {

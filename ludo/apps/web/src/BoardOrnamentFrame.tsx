@@ -292,34 +292,13 @@ export const MatchPalaceBackdrop: React.FC = () => (
 /** Desktop Left-Rail Cream/Gold Brand Lockup matching the dark sapphire mockup. */
 export const MatchBrandHeaderSvg: React.FC = () => (
   <div className="match-brand-lockup">
-    <svg className="match-brand-lotus" viewBox="0 0 120 50" fill="none" aria-hidden="true">
-      <path d="M40 38 C26 26 10 26 4 34 C18 42 32 43 40 38 Z" fill="#1A8460" />
-      <path d="M80 38 C94 26 110 26 116 34 C102 42 88 43 80 38 Z" fill="#1A8460" />
-      <path d="M49 35 C34 24 25 14 29 6 C41 11 50 22 49 35 Z" fill="#EC5338" />
-      <path d="M71 35 C86 24 95 14 91 6 C79 11 70 22 71 35 Z" fill="#EC5338" />
-      <path d="M60 2 C48 15 48 31 60 41 C72 31 72 15 60 2 Z" fill="#E4432E" />
-      <path d="M60 35 L66 41 L60 47 L54 41 Z" fill="#F7B827" />
-    </svg>
-    <svg className="match-brand-wordmark" viewBox="0 0 430 124" fill="none" role="img" aria-label="Ludo">
-      <path
-        d="M31 45 C19 45 11 36 12 25 C14 10 34 4 62 8 C82 11 95 12 104 12 C108 12 109 20 103 22 C95 25 90 29 90 39 V92 C90 97 94 100 101 100 H114 C126 100 134 91 139 79 C141 74 148 76 147 82 L142 113 C141 116 138 117 134 117 H36 C31 117 29 114 29 110 C29 106 32 104 37 103 C45 101 49 98 49 91 V34 C49 26 43 22 35 24 C28 26 27 32 31 36 C35 40 37 45 31 45 Z"
-        fill="#FFF8EA"
-      />
-      <path
-        d="M150 48 C150 43 154 41 160 41 H182 C188 41 190 44 190 50 V88 C190 95 194 99 200 99 C206 99 211 94 213 87 V50 C213 44 216 41 222 41 H242 C248 41 251 44 251 50 V97 C251 102 254 104 258 105 C261 106 262 114 257 115 L226 117 C220 117 217 113 216 107 C208 114 197 118 184 118 C164 118 153 107 153 87 V57 C153 53 150 52 150 48 Z"
-        fill="#FFF8EA"
-      />
-      <path
-        d="M312 12 C318 10 328 7 335 7 C340 7 342 10 342 16 V97 C342 102 345 104 349 105 C352 106 353 114 348 115 L317 117 C312 117 309 113 308 107 C301 114 291 118 279 118 C259 118 246 102 246 80 C246 57 261 40 283 40 C293 40 301 43 306 47 V28 C306 21 304 19 300 18 C296 16 298 11 304 10 Z M295 95 C301 95 306 90 306 83 V69 C306 62 301 57 295 57 C287 57 282 66 282 77 C282 89 287 95 295 95 Z"
-        fillRule="evenodd"
-        fill="#FFF8EA"
-      />
-      <path
-        d="M385 40 C412 40 429 56 429 79 C429 103 411 118 385 118 C359 118 341 103 341 79 C341 56 359 40 385 40 Z M385 100 C392 100 395 92 395 79 C395 66 392 58 385 58 C378 58 375 66 375 79 C375 92 378 100 385 100 Z"
-        fillRule="evenodd"
-        fill="#FFF8EA"
-      />
-    </svg>
+    <img
+      className="match-brand-wordmark match-chakra-logo"
+      src="/chakra-logo.png"
+      alt="Chakra"
+      width={661}
+      height={568}
+    />
     <p className="match-brand-subtitle">
       <span className="match-brand-star" aria-hidden="true">✦</span>
       <span>Multiplayer Board Game</span>

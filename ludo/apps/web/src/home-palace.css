@@ -268,22 +268,18 @@ main.rv-home::after {
   text-align: center;
 }
 
-.home-lotus-crest {
-  width: clamp(84px, 8.6vw, 118px);
-  height: auto;
-  display: block;
-  margin-bottom: clamp(-6px, -0.5vw, -3px);
-}
-
 .home-wordmark-heading {
   margin: 0;
   line-height: 1;
 }
 
 .home-wordmark-svg {
-  width: clamp(195px, 21vw, 296px);
+  width: clamp(168px, 15.5vw, 224px);
   height: auto;
+  aspect-ratio: 661 / 568;
+  object-fit: contain;
   display: block;
+  filter: drop-shadow(0 6px 14px rgba(14, 39, 68, 0.16));
 }
 
 .home-subtitle {
@@ -596,12 +592,8 @@ main.rv-home::after {
     gap: 7px;
   }
 
-  .home-lotus-crest {
-    width: clamp(78px, 22vw, 98px);
-  }
-
   .home-wordmark-svg {
-    width: clamp(188px, 52vw, 242px);
+    width: clamp(148px, 40vw, 196px);
   }
 
   .home-centerpiece {

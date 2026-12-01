@@ -114,8 +114,8 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
   }, []);
 
   const playerSummary = props.players.length
-    ? `${props.players.length}-player Ludo board`
-    : 'Ludo board';
+    ? `${props.players.length}-player Chakra board`
+    : 'Chakra board';
 
   return (
     <div className="ludo-arena-container board-v2-container">

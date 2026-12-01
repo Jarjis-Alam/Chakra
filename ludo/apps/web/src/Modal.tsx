@@ -8,6 +8,8 @@ export interface ModalProps {
   eyebrow?: string;
   ariaLabel?: string;
   maxWidth?: number;
+  /** Hide default Astryx header when the caller provides a custom framed header. */
+  hideHeader?: boolean;
   /** Stable hook for the dialog element itself (per-surface audits target it). */
   cardClassName?: string;
   children: React.ReactNode;
@@ -25,6 +27,7 @@ export const Modal: React.FC<ModalProps> = ({
   eyebrow,
   ariaLabel,
   maxWidth = 480,
+  hideHeader = false,
   cardClassName,
   children,
 }) => {
@@ -42,19 +45,21 @@ export const Modal: React.FC<ModalProps> = ({
       className={cardClassName ? `modal-card ${cardClassName}` : 'modal-card'}
       aria-label={ariaLabel ?? title}
     >
-      <DialogHeader
-        title={
-          <span className="modal-title-stack">
-            {eyebrow && (
-              <span className="modal-badge-eyebrow" aria-hidden="true">
-                {eyebrow}
-              </span>
-            )}
-            <span className="modal-title">{title}</span>
-          </span>
-        }
-        onOpenChange={handleOpenChange}
-      />
+      {!hideHeader && (
+        <DialogHeader
+          title={
+            <span className="modal-title-stack">
+              {eyebrow && (
+                <span className="modal-badge-eyebrow" aria-hidden="true">
+                  {eyebrow}
+                </span>
+              )}
+              <span className="modal-title">{title}</span>
+            </span>
+          }
+          onOpenChange={handleOpenChange}
+        />
+      )}
 
       <div className="modal-body">{children}</div>
     </Dialog>

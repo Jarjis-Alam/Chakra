@@ -96,9 +96,9 @@ async function runHomepageVerification() {
 
     const subtitle = (await page.textContent('.home-subtitle'))?.replace(/\s+/g, ' ').trim() ?? '';
     assert.ok(subtitle.includes('Multiplayer Board Game'), 'Subtitle reads "Multiplayer Board Game"');
-    assert.ok(await page.locator('.home-wordmark-svg').isVisible(), 'Ludo wordmark renders');
+    assert.ok(await page.locator('.home-wordmark-svg').isVisible(), 'Chakra brand logo renders');
     assert.ok(await page.locator('.home-centerpiece-svg').isVisible(), 'Illustrated 4 pawns & die centerpiece renders');
-    console.log('  - Hero lotus, Ludo wordmark & centerpiece verified ✅');
+    console.log('  - Hero Chakra logo & centerpiece verified ✅');
 
     const ctaLabels = await page.locator('.rv-cta-row > button').allTextContents();
     assert.equal(ctaLabels.length, 2, 'Two calls to action render');

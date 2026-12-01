@@ -194,16 +194,13 @@
   margin-bottom: 2px;
 }
 
-.match-brand-lotus {
-  width: 72px;
-  height: auto;
-  margin-bottom: -4px;
-}
-
 .match-brand-wordmark {
-  width: clamp(150px, 14vw, 198px);
+  width: clamp(142px, 13.5vw, 186px);
   height: auto;
+  aspect-ratio: 661 / 568;
+  object-fit: contain;
   display: block;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.42));
 }
 
 .match-brand-subtitle {

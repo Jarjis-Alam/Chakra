@@ -1,0 +1,483 @@
+/* ==========================================================================
+   LUDO ROYAL PALACE — CREATE ROOM & JOIN ROOM ENTRY MODAL
+   Scoped strictly to `.entry-palace-modal-card` so Settings, Share & Info
+   modals stay completely untouched.
+   ========================================================================== */
+
+dialog.entry-palace-modal-card {
+  width: min(94vw, 540px) !important;
+  max-width: min(94vw, 540px) !important;
+  max-height: min(92dvh, 720px);
+  border-radius: 24px !important;
+  border: 2.2px solid #f2c45a !important;
+  background:
+    radial-gradient(ellipse 92% 72% at 50% 24%, rgba(28, 66, 118, 0.78) 0%, rgba(11, 27, 52, 0.96) 62%, #071426 100%) !important;
+  box-shadow: 0 24px 56px rgba(3, 8, 18, 0.78), 0 0 0 1px rgba(255, 224, 146, 0.28) !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 !important;
+}
+
+dialog.entry-palace-modal-card::backdrop {
+  background: rgba(5, 13, 26, 0.76);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.entry-palace-modal-card .modal-body {
+  position: relative;
+  padding: 0;
+  overflow: visible;
+}
+
+.entry-palace-shell {
+  position: relative;
+  width: 100%;
+  padding: 20px 30px 22px;
+  box-sizing: border-box;
+  isolation: isolate;
+}
+
+/* --- Ornate Background Artwork ------------------------------------------- */
+.entry-palace-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 22px;
+}
+
+.entry-palace-mandala-bg {
+  position: absolute;
+  left: 50%;
+  top: -32px;
+  width: 280px;
+  height: 280px;
+  transform: translateX(-50%);
+  opacity: 0.9;
+}
+
+.entry-palace-skyline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 112px;
+}
+
+.entry-corner-floral {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  z-index: 1;
+}
+
+.ecf-tl {
+  top: -2px;
+  left: -2px;
+}
+
+.ecf-bl {
+  bottom: -2px;
+  left: -2px;
+  transform: scaleY(-1);
+}
+
+.ecf-br {
+  bottom: -2px;
+  right: -2px;
+  transform: scale(-1);
+}
+
+/* --- Close Circle Button ------------------------------------------------- */
+.entry-palace-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 5;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.4px solid rgba(242, 196, 88, 0.8);
+  background: rgba(9, 22, 42, 0.9);
+  color: #f8efd8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.entry-palace-close-btn:hover {
+  background: rgba(20, 44, 78, 0.96);
+  border-color: #ffe28c;
+  transform: scale(1.05);
+}
+
+/* --- Header: Eyebrow & Crimson Scalloped Cartouche ----------------------- */
+.entry-palace-head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+
+.entry-palace-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-heading);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #f6e8c8;
+  text-transform: uppercase;
+}
+
+.entry-palace-eyebrow::before,
+.entry-palace-eyebrow::after {
+  content: '◆';
+  font-size: 0.54rem;
+  color: #f3c456;
+}
+
+.entry-title-cartouche-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+}
+
+.entry-title-lotus {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  z-index: 2;
+}
+
+.entry-title-lotus-left {
+  margin-right: -12px;
+}
+
+.entry-title-lotus-right {
+  margin-left: -12px;
+  transform: scaleX(-1);
+}
+
+.entry-title-cartouche {
+  position: relative;
+  min-width: 224px;
+  padding: 8px 32px 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.entry-title-cartouche-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+
+.entry-palace-title {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.42rem, 4.2vw, 1.82rem);
+  font-weight: 900;
+  line-height: 1.05;
+  color: #fff2ce;
+  text-shadow: 0 2px 6px rgba(32, 3, 8, 0.65);
+}
+
+/* --- Form Fields & Gold-Outlined Mandala Input --------------------------- */
+.entry-palace-modal-card .rv-entry {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.entry-palace-modal-card .rv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.entry-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-heading);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #f6eed9;
+}
+
+.entry-field-label svg {
+  color: #f4c654;
+  flex-shrink: 0;
+}
+
+.entry-palace-input-wrap {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.entry-palace-modal-card .rv-entry .royal-input {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 48px;
+  padding: 0 46px 0 16px;
+  border-radius: 12px;
+  border: 1.4px solid rgba(242, 196, 88, 0.76);
+  background: rgba(11, 27, 52, 0.88);
+  color: #ffffff;
+  font-family: var(--font-heading);
+  font-size: 16px;
+  font-weight: 600;
+  box-sizing: border-box;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.36);
+}
+
+.entry-palace-modal-card .rv-entry .royal-input::placeholder {
+  color: rgba(188, 204, 224, 0.62);
+}
+
+.entry-palace-modal-card .rv-entry .royal-input:focus {
+  outline: 2px solid #ffd564;
+  outline-offset: 2px;
+  border-color: #ffe28c;
+  background: rgba(14, 34, 64, 0.94);
+}
+
+.entry-input-mandala {
+  position: absolute;
+  right: -20px;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  transform: translateY(-50%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* --- Submit Row: Golden Pill CTA with Ornamental Flourishes -------------- */
+.entry-submit-ornament-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.entry-palace-modal-card .rv-entry-submit.entry-palace-submit {
+  width: auto;
+  flex: 0 1 286px;
+  min-width: 210px;
+  height: 52px;
+  margin: 0;
+  padding: 0 24px;
+  border-radius: 9999px;
+  border: 1.6px solid #ffe79a;
+  background: linear-gradient(180deg, #ffdc5e 0%, #f5b324 54%, #dc8f0d 100%);
+  color: #102038;
+  font-family: var(--font-heading);
+  font-size: 1.02rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 6px 18px rgba(244, 179, 36, 0.34), inset 0 1px 0 rgba(255, 252, 220, 0.78);
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.entry-palace-modal-card .rv-entry-submit.entry-palace-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.entry-palace-modal-card .rv-entry-submit.entry-palace-submit:disabled {
+  background: linear-gradient(180deg, #eec963 0%, #cf9027 100%);
+  border-color: rgba(255, 224, 138, 0.65);
+  color: #162742;
+  opacity: 0.78;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* --- Bottom Lotus Divider & Create/Join Switch Link ---------------------- */
+.entry-lotus-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 2px 0 -4px;
+}
+
+.entry-divider-line {
+  flex: 1 1 0;
+  max-width: 140px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(242, 196, 88, 0.58), transparent);
+}
+
+.entry-divider-diamond {
+  font-size: 0.5rem;
+  color: #f3c456;
+  opacity: 0.85;
+}
+
+.entry-switch-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.entry-switch-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--font-heading);
+  font-size: 0.84rem;
+  color: #f2ead8;
+  text-align: center;
+}
+
+.entry-switch-row svg {
+  color: #f4c654;
+  flex-shrink: 0;
+}
+
+.entry-palace-modal-card .home-entry-switch {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #f8ca52;
+  font-family: var(--font-heading);
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.entry-palace-modal-card .home-entry-switch:hover {
+  color: #ffe48a;
+}
+
+.entry-bottom-rule {
+  width: min(76%, 300px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(242, 196, 88, 0.52), transparent);
+}
+
+/* --- Mobile Entry Modal Refinements (<= 520px) --------------------------- */
+@media (max-width: 520px) {
+  dialog.entry-palace-modal-card {
+    width: min(94vw, 420px) !important;
+    max-width: min(94vw, 420px) !important;
+  }
+
+  .entry-palace-shell {
+    padding: 18px 18px 18px;
+  }
+
+  .entry-corner-floral {
+    width: 44px;
+    height: 44px;
+  }
+
+  .entry-palace-close-btn {
+    top: 11px;
+    right: 11px;
+    width: 30px;
+    height: 30px;
+  }
+
+  .entry-palace-eyebrow {
+    font-size: 0.64rem;
+    letter-spacing: 0.16em;
+  }
+
+  .entry-title-cartouche {
+    min-width: 184px;
+    padding: 7px 24px 8px;
+  }
+
+  .entry-title-lotus {
+    width: 28px;
+    height: 28px;
+  }
+
+  .entry-palace-modal-card .rv-entry-submit.entry-palace-submit {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 48px;
+    font-size: 0.95rem;
+  }
+}
+
+@media (max-width: 374px) {
+  .entry-palace-shell {
+    padding: 13px 14px 14px;
+  }
+
+  .entry-palace-head {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .entry-palace-modal-card .rv-entry {
+    gap: 8px;
+  }
+
+  .entry-palace-modal-card .rv-field {
+    gap: 4px;
+  }
+
+  .entry-palace-modal-card .rv-entry [role='alert'],
+  .entry-palace-modal-card .rv-entry [role='status'] {
+    padding: 7px 12px;
+    font-size: 0.78rem;
+  }
+
+  .entry-submit-ornament-row .lobby-cta-flourish {
+    display: none;
+  }
+
+  .entry-palace-modal-card .rv-entry-submit.entry-palace-submit {
+    width: 100%;
+    height: 48px;
+    font-size: 0.94rem;
+  }
+
+  .entry-switch-footer {
+    gap: 5px;
+  }
+
+  .entry-switch-row,
+  .entry-palace-modal-card .home-entry-switch {
+    font-size: 0.78rem;
+  }
+}

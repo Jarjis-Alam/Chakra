@@ -685,14 +685,14 @@
   }
 
   .lobby-page-root .master-brand-title {
-    font-size: 1.18rem;
+    font-size: 1.06rem;
   }
 
   .lobby-page-root .master-badge-multiplayer {
     display: inline-flex;
-    padding: 2px 8px;
-    font-size: 0.56rem;
-    letter-spacing: 0.06em;
+    padding: 2px 7px;
+    font-size: 0.54rem;
+    letter-spacing: 0.05em;
   }
 
   .lobby-page-root .header-controls {

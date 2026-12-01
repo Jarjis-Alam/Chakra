@@ -1,6 +1,6 @@
 # Engineering Status
 
-Last reviewed: 2026-11-29
+Last reviewed: 2026-12-01
 
 This document replaces the earlier internal release-candidate report. It records what the repository
 contains, what has actually been verified, and what is still open. Nothing here is a marketing claim:
@@ -73,7 +73,7 @@ The Playwright audits were moved onto the Rollverse landing page (entry sheet, `
 | Script | Scope | Result |
 | :--- | :--- | :--- |
 | `test/verify-homepage-redesign.mts` | Hero copy, board artwork, 320–430 px stacking, entry sheet, room creation | Passed |
-| `test/verify-visual-layout.mts` | 933 rendered-geometry checks across 8 viewports (home, lobby, match, victory, pawn motion) | Passed |
+| `test/verify-visual-layout.mts` | 825 rendered-geometry checks across 8 viewports (home, lobby, match, victory, pawn motion) | Passed |
 | `test/verify-modals-viewport.mts` | Settings, leave confirmation, share/QR and lobby layout across 7 viewports | Passed |
 | `test/verify-layout-alignment.mts` | 320–430 px homepage and 2/3/4-player board alignment | Passed |
 | `test/e2e-mobile-polish.mts` | Mobile share, settings toggles, gameplay polish | Passed |

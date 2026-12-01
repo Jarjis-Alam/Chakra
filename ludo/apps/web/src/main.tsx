@@ -56,6 +56,15 @@ import {
   LobbyUsersSvg,
 } from './LobbyArtwork';
 import {
+  EntryDividerLotusSvg,
+  EntryDoubleDiceSvg,
+  EntryInputMandalaSvg,
+  EntryKeyIconSvg,
+  EntryPalaceBackdropSvg,
+  EntryTitleCartouche,
+  EntryUserIconSvg,
+} from './EntryModalArtwork';
+import {
   CloseIcon,
   FeedIcon,
   GearIcon,
@@ -76,6 +85,7 @@ import './match-palace.css';
 import './lobby-palace.css';
 import './victory-palace.css';
 import './elimination-palace.css';
+import './entry-palace.css';
 
 const socket: Socket = io(import.meta.env.VITE_SERVER_URL || 'http://localhost:3001', {
   autoConnect: false,
@@ -1489,14 +1499,16 @@ function App() {
     <>
       <header className="master-app-header app-header">
         <div className="master-brand-area brand-wrapper">
-          {/* 3-Color Clover Formation Dots */}
-          <div className="ludo-clover-dots" aria-hidden="true">
-            <span className="clover-dot dot-coral" />
-            <span className="clover-dot dot-emerald" />
-            <span className="clover-dot dot-amber" />
-          </div>
+          <img
+            className="master-brand-crest"
+            src="/chakra-logo.png"
+            alt=""
+            aria-hidden="true"
+            width={661}
+            height={568}
+          />
 
-          <span className="master-brand-title brand-logo">LUDO</span>
+          <span className="master-brand-title brand-logo">CHAKRA</span>
           <span className="master-badge-multiplayer">MULTIPLAYER</span>
         </div>
 
@@ -1803,73 +1815,131 @@ function App() {
             isOpen={entryMode !== null}
             onClose={() => setEntryMode(null)}
             title={entryTitle}
-            eyebrow="LUDO MULTIPLAYER"
+            eyebrow="CHAKRA MULTIPLAYER"
             ariaLabel={entryTitle}
+            maxWidth={540}
+            hideHeader
+            cardClassName="entry-palace-modal-card"
           >
-            <div className="rv-entry">
-              <label className="rv-field">
-                <span>YOUR NAME</span>
-                <input
-                  className="royal-input"
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    if (message) setMessage('');
-                  }}
-                  maxLength={16}
-                  placeholder="Enter your name"
-                  autoFocus
-                  autoComplete="off"
-                />
-              </label>
-
-              {entryMode === 'join' && (
-                <label className="rv-field">
-                  <span>ROOM CODE</span>
-                  <input
-                    className="royal-input"
-                    value={roomInput}
-                    onChange={(e) => {
-                      setRoomInput(e.target.value.toUpperCase());
-                      if (message) setMessage('');
-                    }}
-                    maxLength={6}
-                    placeholder="ABC123"
-                    autoComplete="off"
-                  />
-                </label>
-              )}
-
-              {message && <div className="table-error-banner">{message}</div>}
-
-              <Button
-                className="rv-entry-submit"
-                variant="primary"
-                size="lg"
-                width="100%"
-                label={
-                  entryBusy
-                    ? entryMode === 'join'
-                      ? 'Entering Room…'
-                      : 'Creating Room…'
-                    : entryMode === 'join'
-                      ? 'Join Room'
-                      : 'Create Room'
-                }
-                isLoading={entryBusy}
-                isDisabled={!entryReady}
-                onClick={() => (entryMode === 'join' ? join() : create())}
-              />
-
+            <div className="entry-palace-shell">
+              <EntryPalaceBackdropSvg />
               <button
                 type="button"
-                className="home-entry-switch"
-                onClick={() => openEntry(entryMode === 'join' ? 'create' : 'join')}
+                className="entry-palace-close-btn"
+                aria-label="Close"
+                onClick={() => setEntryMode(null)}
               >
-                {entryMode === 'join'
-                  ? 'Need a new table? Create a room instead'
-                  : 'Already have a room code? Join a room'}
+                <CloseIcon size={16} />
               </button>
+
+              <header className="entry-palace-head">
+                <span className="entry-palace-eyebrow">CHAKRA MULTIPLAYER</span>
+                <EntryTitleCartouche title={entryTitle} />
+              </header>
+
+              <div className="rv-entry">
+                <label className="rv-field">
+                  <span className="entry-field-label">
+                    <EntryUserIconSvg />
+                    <span>YOUR NAME</span>
+                  </span>
+                  <div className="entry-palace-input-wrap">
+                    <input
+                      className="royal-input"
+                      value={name}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        if (message) setMessage('');
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && entryReady) {
+                          e.preventDefault();
+                          if (entryMode === 'join') join();
+                          else create();
+                        }
+                      }}
+                      maxLength={16}
+                      placeholder="Enter your name"
+                      autoFocus
+                      autoComplete="off"
+                    />
+                    <EntryInputMandalaSvg />
+                  </div>
+                </label>
+
+                {entryMode === 'join' && (
+                  <label className="rv-field">
+                    <span className="entry-field-label">
+                      <EntryKeyIconSvg />
+                      <span>ROOM CODE</span>
+                    </span>
+                    <div className="entry-palace-input-wrap">
+                      <input
+                        className="royal-input"
+                        value={roomInput}
+                        onChange={(e) => {
+                          setRoomInput(e.target.value.toUpperCase());
+                          if (message) setMessage('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && entryReady) {
+                            e.preventDefault();
+                            join();
+                          }
+                        }}
+                        maxLength={6}
+                        placeholder="ABC123"
+                        autoComplete="off"
+                      />
+                      <EntryInputMandalaSvg />
+                    </div>
+                  </label>
+                )}
+
+                {message && <div className="table-error-banner">{message}</div>}
+
+                <div className="entry-submit-ornament-row">
+                  <LobbyButtonFlourishSvg side="left" />
+                  <button
+                    type="button"
+                    className="rv-entry-submit entry-palace-submit"
+                    disabled={!entryReady}
+                    aria-disabled={!entryReady}
+                    onClick={() => (entryMode === 'join' ? join() : create())}
+                  >
+                    <EntryDoubleDiceSvg />
+                    <span>
+                      {entryBusy
+                        ? entryMode === 'join'
+                          ? 'Entering Room…'
+                          : 'Creating Room…'
+                        : entryMode === 'join'
+                          ? 'Join Room'
+                          : 'Create Room'}
+                    </span>
+                  </button>
+                  <LobbyButtonFlourishSvg side="right" />
+                </div>
+
+                <EntryDividerLotusSvg />
+
+                <div className="entry-switch-footer">
+                  <div className="entry-switch-row">
+                    <LobbyUsersSvg />
+                    <span>
+                      {entryMode === 'join' ? 'Need a new table?' : 'Already have a room code?'}
+                    </span>
+                    <button
+                      type="button"
+                      className="home-entry-switch"
+                      onClick={() => openEntry(entryMode === 'join' ? 'create' : 'join')}
+                    >
+                      {entryMode === 'join' ? 'Create a room' : 'Join a room'}
+                    </button>
+                  </div>
+                  <span className="entry-bottom-rule" aria-hidden="true" />
+                </div>
+              </div>
             </div>
           </Modal>
 
@@ -1877,7 +1947,7 @@ function App() {
             isOpen={infoSheet !== null}
             onClose={() => setInfoSheet(null)}
             title={infoTitle}
-            eyebrow="LUDO CLUB"
+            eyebrow="CHAKRA CLUB"
             ariaLabel={infoTitle}
           >
             {infoSheet === 'leaderboard' ? (

@@ -1,6 +1,8 @@
 <div align="center">
 
-# Ludo Royal Arena
+<img src="docs/chakra-logo.png" width="230" alt="Chakra Logo" />
+
+# Chakra
 
 **A real-time, server-authoritative multiplayer Ludo game for private tables**
 
@@ -18,7 +20,7 @@
 
 ## Overview
 
-Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine, an authoritative Socket.IO server and a React client. One player creates a table, shares a six-character room code or QR invite, and the match starts once at least two of the four seats are filled. Every dice roll, move, capture and finish is validated on the server; clients render only confirmed state.
+Chakra is a pnpm monorepo containing a deterministic Ludo rules engine, an authoritative Socket.IO server and a React client. One player creates a table, shares a six-character room code or QR invite, and the match starts once at least two of the four seats are filled. Every dice roll, move, capture and finish is validated on the server; clients render only confirmed state.
 
 | Capability | Implementation |
 | :--- | :--- |
@@ -27,17 +29,21 @@ Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine
 | Session recovery | Snapshot resynchronisation after a reconnect; optional persistent sessions when `DATABASE_URL` is set |
 | Match lifecycle | 2-player matches end on the first finish; 3–4 player matches end when second place finishes |
 | Persistence | In-memory by default; PostgreSQL when `DATABASE_URL` is present |
-| Presentation | Responsive landing, lobby, match and victory screens with tactile audio and haptics |
+| Presentation | Chakra palace landing, Midnight Palace modals, lobby, match and victory screens with tactile audio and haptics |
 
 ## Screenshots
 
 | Homepage (1440×900) | Matchmaking Lobby (1280×720) |
 | :---: | :---: |
-| <img src="docs/screenshots/homepage.png" width="440" alt="Palace parchment landing page with Create Room and Join Room actions" /> | <img src="docs/screenshots/lobby.png" width="440" alt="Midnight Palace Jharokha arch matchmaking lobby with four seats and turn clock" /> |
+| <img src="docs/screenshots/homepage.png" width="440" alt="Chakra palace landing page with emblem crest, Create Room and Join Room actions" /> | <img src="docs/screenshots/lobby.png" width="440" alt="Chakra Midnight Palace Jharokha arch matchmaking lobby with four seats and turn clock" /> |
+
+| Create Room Modal (1440×900) | Join Room Modal (1440×900) |
+| :---: | :---: |
+| <img src="docs/screenshots/entry-create.png" width="440" alt="Midnight Palace Create Room modal with crimson cartouche, mandala input, and lotus dividers" /> | <img src="docs/screenshots/entry-join.png" width="440" alt="Midnight Palace Join Room modal with name and room code inputs" /> |
 
 | Desktop Match (1440×900) | Victory Scene (1440×900) |
 | :---: | :---: |
-| <img src="docs/screenshots/desktop-gameplay.png" width="440" alt="Midnight Palace desktop match with scalloped corner yards, Mughal lacquer pawns, lotus die stage and seat HUD" /> | <img src="docs/screenshots/victory.png" width="440" alt="Midnight Palace Victory Scene with crowned hero pawn and podium strip" /> |
+| <img src="docs/screenshots/desktop-gameplay.png" width="440" alt="Chakra desktop match with scalloped corner yards, Mughal lacquer pawns, lotus die stage and seat HUD" /> | <img src="docs/screenshots/victory.png" width="440" alt="Chakra Victory Scene with crowned hero pawn and podium strip" /> |
 
 | Pawn Elimination — Desktop (1440×900) | Pawn Elimination — Mobile (390×844) |
 | :---: | :---: |
@@ -45,7 +51,7 @@ Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine
 
 | Mobile Home (390×844) | Mobile Lobby (390×844) | Mobile Match (390×844) | Mobile Victory (390×844) |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/mobile-homepage.png" width="190" alt="Mobile palace landing page" /> | <img src="docs/screenshots/mobile-lobby.png" width="190" alt="Mobile Midnight Palace lobby" /> | <img src="docs/screenshots/mobile-gameplay.png" width="190" alt="Mobile Midnight Palace match" /> | <img src="docs/screenshots/mobile-victory.png" width="190" alt="Mobile Midnight Palace victory scene" /> |
+| <img src="docs/screenshots/mobile-homepage.png" width="190" alt="Mobile Chakra landing page" /> | <img src="docs/screenshots/mobile-lobby.png" width="190" alt="Mobile Chakra Midnight Palace lobby" /> | <img src="docs/screenshots/mobile-gameplay.png" width="190" alt="Mobile Chakra match" /> | <img src="docs/screenshots/mobile-victory.png" width="190" alt="Mobile Chakra victory scene" /> |
 
 ## Features
 
@@ -59,8 +65,8 @@ Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine
 
 ### Interface
 
-- **Palace & Midnight Navy design system** — warm cream parchment landing artwork paired with Midnight Palace Jharokha arches for lobby and victory screens, Indian jali latticework, palace skyline silhouettes, scalloped corner yards, Mughal gold-inlaid lacquer pawns, and safe-area handling from 320 px phones to 1440 px desktops.
-- **Guided entry flow** — illustrated Ludo centerpiece on the landing page, create/join sheets, room code copy and QR invite.
+- **Palace & Midnight Navy design system** — warm cream parchment landing artwork featuring the **Chakra** royal emblem crest paired with Midnight Palace Jharokha arches for modals, lobby, match and victory screens, Indian jali latticework, palace skyline silhouettes, scalloped corner yards, Mughal gold-inlaid lacquer pawns, and safe-area handling from 320 px phones to 1440 px desktops.
+- **Guided entry flow** — illustrated **Chakra** crest and court centerpiece on the landing page, Midnight Palace create/join dialogs, room code copy and QR invite.
 - **Stable match layout** — the board keeps a fixed square footprint while turn text, timers and dice results change around it.
 - **Tactile controls and celebration FX** — elevated lotus die tray, prominent roll action, animated pawn flights, `Pawn Eliminated!` slam overlay with knockback arcs, reduced-motion mode, sound/haptic toggles and live-region turn announcements.
 
@@ -102,7 +108,7 @@ Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine
 sequenceDiagram
     autonumber
     actor Alice as Player (client)
-    participant Srv as Ludo server
+    participant Srv as Chakra server
     participant Eng as @ludo/game-engine
     actor Bob as Opponent
 

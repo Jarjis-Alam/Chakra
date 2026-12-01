@@ -315,36 +315,21 @@ body {
   z-index: 3;
 }
 
-/* 3-Color Clover Formation Dots (Coral, Emerald, Amber) */
-.ludo-clover-dots {
-  position: relative;
-  width: 20px;
-  height: 20px;
+/* Header Chakra emblem next to brand title */
+.master-brand-crest {
+  height: 32px;
+  width: auto;
+  aspect-ratio: 661 / 568;
+  display: block;
+  flex: 0 0 auto;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 }
 
-.clover-dot {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-}
-
-.dot-coral {
-  top: 0;
-  left: 5px;
-  background: var(--ds-coral);
-}
-
-.dot-emerald {
-  bottom: 1px;
-  left: 1px;
-  background: var(--ds-teal);
-}
-
-.dot-amber {
-  bottom: 1px;
-  right: 1px;
-  background: var(--ds-ochre);
+@media (max-width: 640px) {
+  .master-brand-crest {
+    height: 26px;
+  }
 }
 
 .master-brand-title {
