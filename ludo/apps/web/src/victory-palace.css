@@ -1,0 +1,810 @@
+/* ==========================================================================
+   LUDO ROYAL PALACE — VIEW 3 (VICTORY SCENE)
+   Loaded after style.css, home-palace.css, match-palace.css & lobby-palace.css
+   to transform the victory screen into the Midnight Palace Jharokha Victory Scene.
+   ========================================================================== */
+
+.victory-page-root {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 92% 72% at 50% 24%, rgba(28, 66, 118, 0.72) 0%, rgba(12, 29, 54, 0.85) 56%, rgba(6, 17, 34, 0.98) 100%),
+    #071426;
+  color: #f8f2e4;
+  overflow-x: clip;
+  isolation: isolate;
+}
+
+/* --- Midnight Header Bar & Crimson Exit Table Button --------------------- */
+.victory-page-root .master-app-header {
+  position: relative;
+  z-index: 6;
+  height: auto;
+  min-height: 58px;
+  padding: 10px 24px;
+  background: rgba(6, 17, 34, 0.86);
+  border-bottom: 1.2px solid rgba(242, 196, 88, 0.6);
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+}
+
+.victory-page-root .master-brand-title {
+  color: #fff6df;
+  font-size: 1.45rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+.victory-page-root .master-badge-multiplayer {
+  background: rgba(11, 25, 48, 0.85);
+  color: #f4cb66;
+  border: 1.2px solid rgba(242, 196, 88, 0.72);
+  border-radius: 9999px;
+  padding: 3px 12px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.victory-page-root .header-controls {
+  gap: 8px;
+}
+
+.victory-page-root .master-circle-btn {
+  width: 38px;
+  height: 38px;
+  background: rgba(9, 22, 42, 0.9);
+  border: 1.2px solid rgba(242, 196, 88, 0.72);
+  color: #f8eed3;
+}
+
+.victory-page-root .master-circle-btn:hover {
+  background: rgba(20, 44, 78, 0.95);
+  border-color: #ffd875;
+  color: #ffffff;
+}
+
+.victory-page-root .master-exit-btn {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  border: 1.2px solid rgba(245, 196, 98, 0.62);
+  background: linear-gradient(180deg, #8e1522 0%, #630c15 100%);
+  color: #fff4ec;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.victory-page-root .master-exit-btn:hover {
+  background: linear-gradient(180deg, #a71a29 0%, #760f1a 100%);
+  border-color: #ffd87a;
+}
+
+/* --- Main Stage Wrapper & Jharokha Card ---------------------------------- */
+.victory-page-root .victory-screen {
+  position: relative;
+  z-index: 2;
+  flex: 1 0 auto;
+  min-height: calc(100dvh - 60px);
+  padding: 18px var(--page-gutter) 26px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.victory-page-root .victory-confetti-layer {
+  display: block;
+  z-index: 1;
+}
+
+.victory-page-root .particle-0 {
+  background: #ffd34e;
+}
+
+.victory-page-root .particle-1 {
+  background: #f0533c;
+}
+
+.victory-page-root .particle-2 {
+  background: #3bc488;
+}
+
+.victory-page-root .particle-3 {
+  background: #4ca3ff;
+}
+
+.victory-page-root .particle-4 {
+  background: #ff9c42;
+}
+
+.victory-page-root .victory-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 716px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 28px;
+  box-shadow: none;
+  display: block;
+}
+
+.victory-jharokha-shell {
+  position: relative;
+  width: 100%;
+  border-radius: 28px;
+  box-sizing: border-box;
+}
+
+.victory-chamber-confetti {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.victory-ribbon-piece {
+  position: absolute;
+  width: 10px;
+  height: 5px;
+  border-radius: 2px;
+  opacity: 0.9;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.victory-jharokha-content {
+  position: relative;
+  z-index: 2;
+  padding: 58px 28px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+/* --- Victory Header: Crown, Crimson Plaque, Subtitle & Room Pill --------- */
+.victory-page-root .victory-head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.victory-page-root .victory-crown {
+  width: clamp(54px, 8vw, 68px);
+  height: auto;
+  margin-bottom: -6px;
+  filter: drop-shadow(0 6px 12px rgba(246, 188, 52, 0.35));
+}
+
+.victory-page-root .victory-plate-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.victory-page-root .victory-laurel {
+  width: clamp(28px, 6vw, 40px);
+  height: auto;
+  color: #f4c454;
+  flex: 0 0 auto;
+}
+
+.victory-page-root .victory-laurel-left {
+  margin-right: -2px;
+}
+
+.victory-page-root .victory-laurel-right {
+  margin-left: -2px;
+  transform: scaleX(-1);
+}
+
+.victory-page-root .victory-plate {
+  position: relative;
+  min-width: min(74vw, 310px);
+  padding: 10px 30px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  transform: none;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.victory-plate-bg-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.48));
+}
+
+.victory-page-root .victory-title {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.85rem, 4.8vw, 2.75rem);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  color: #fce29a;
+  text-shadow: 0 2px 10px rgba(25, 3, 6, 0.72);
+}
+
+.victory-page-root .victory-subtitle {
+  margin: 4px 0 0;
+  font-family: var(--font-heading);
+  font-size: clamp(0.76rem, 2.2vw, 0.94rem);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #f8f2e4;
+}
+
+.victory-page-root .victory-room {
+  margin: 2px 0 0;
+  padding: 3px 16px;
+  border-radius: 9999px;
+  border: 1.2px solid rgba(242, 196, 88, 0.65);
+  background: rgba(9, 22, 42, 0.78);
+  font-family: var(--font-heading);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #f5df9c;
+}
+
+/* --- Illuminated Hero Pawns Podium Stage --------------------------------- */
+.victory-page-root .victory-stage {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  height: clamp(162px, 24vw, 196px);
+  margin: 2px 0;
+}
+
+.victory-page-root .victory-stage-floor {
+  display: none;
+}
+
+.victory-stage-mandala-svg {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: clamp(280px, 84%, 420px);
+  height: auto;
+  transform: translateX(-50%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.victory-page-root .victory-rays {
+  bottom: 24%;
+  width: 310px;
+  height: 270px;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 224, 128, 0.45) 0deg 3deg,
+    transparent 3deg 15deg
+  );
+  -webkit-mask-image: radial-gradient(closest-side, #000 10%, transparent 74%);
+  mask-image: radial-gradient(closest-side, #000 10%, transparent 74%);
+  opacity: 0.9;
+  z-index: 1;
+}
+
+.victory-page-root .victory-stage-glow {
+  bottom: 22%;
+  width: 240px;
+  height: 110px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 218, 118, 0.68) 0%,
+    rgba(255, 196, 68, 0.24) 48%,
+    transparent 76%
+  );
+  z-index: 1;
+}
+
+.victory-page-root .victory-disc {
+  width: var(--disc-w, 86px);
+  height: auto;
+  aspect-ratio: 120 / 176;
+  border-radius: 0;
+  background: transparent;
+  transform: none;
+  box-shadow: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.victory-page-root .victory-disc::before,
+.victory-page-root .victory-disc::after {
+  display: none;
+}
+
+.victory-pawn-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.victory-page-root .victory-disc-1 {
+  --disc-w: clamp(100px, 19vw, 122px);
+  left: 50%;
+  bottom: 4px;
+  margin-left: calc(var(--disc-w) / -2);
+  transform: rotate(-4deg);
+  z-index: 5;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.65));
+}
+
+.victory-page-root .victory-disc-2 {
+  --disc-w: clamp(72px, 14vw, 88px);
+  left: 20%;
+  bottom: 22px;
+  z-index: 3;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.52));
+}
+
+.victory-page-root .victory-disc-3 {
+  --disc-w: clamp(68px, 13.2vw, 82px);
+  right: 22%;
+  bottom: 20px;
+  z-index: 4;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.52));
+}
+
+.victory-page-root .victory-disc-4 {
+  --disc-w: clamp(64px, 12.6vw, 78px);
+  right: 8%;
+  bottom: 28px;
+  z-index: 2;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5));
+}
+
+/* --- Desktop Rankings Strip (1st | 2nd | 3rd | 4th) -------------------- */
+.victory-page-root .victory-order {
+  margin: 2px 0 0;
+  width: 100%;
+  max-width: 580px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 9px 14px;
+  border-radius: 9999px;
+  border: 1.2px solid rgba(242, 196, 88, 0.68);
+  background: rgba(9, 22, 42, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 150, 0.14), 0 6px 18px rgba(0, 0, 0, 0.38);
+  color: #f8f2e4;
+  text-transform: none;
+  font-size: 0.84rem;
+}
+
+.victory-page-root .victory-rank-entry {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 0 10px;
+}
+
+.victory-page-root .victory-rank-entry + .victory-rank-entry::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 15%;
+  bottom: 15%;
+  width: 1px;
+  background: rgba(242, 196, 88, 0.34);
+}
+
+.victory-page-root .victory-rank-badge-col {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.victory-page-root .victory-rank-wreath-svg {
+  display: none;
+}
+
+.victory-page-root .victory-rank-crown-mini {
+  display: inline-flex;
+  color: #f8c644;
+  margin-right: 2px;
+}
+
+.victory-page-root .victory-rank-ordinal {
+  font-family: var(--font-heading);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #b7c8e0;
+}
+
+.victory-page-root .victory-rank-entry.is-first .victory-rank-ordinal {
+  color: #f9d97d;
+}
+
+.victory-page-root .victory-rank-player-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.victory-page-root .victory-rank-avatar-wrap {
+  display: none;
+}
+
+.victory-page-root .victory-rank-orb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.45), 0 1px 4px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+}
+
+.victory-page-root .victory-rank-orb.orb-red {
+  background: radial-gradient(circle at 35% 30%, #ff7b6b, #d8251c);
+}
+
+.victory-page-root .victory-rank-orb.orb-green {
+  background: radial-gradient(circle at 35% 30%, #44cc91, #0f764a);
+}
+
+.victory-page-root .victory-rank-orb.orb-yellow {
+  background: radial-gradient(circle at 35% 30%, #ffe377, #df9310);
+}
+
+.victory-page-root .victory-rank-orb.orb-blue {
+  background: radial-gradient(circle at 35% 30%, #6cb2ff, #125ab5);
+}
+
+.victory-page-root .victory-rank-name {
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- Optional Match Stats Card (when stats prop present) ---------------- */
+.victory-page-root .victory-statcard {
+  width: 100%;
+  max-width: 520px;
+  background: rgba(9, 22, 42, 0.82);
+  border: 1.2px solid rgba(242, 196, 88, 0.45);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 9px 10px;
+  margin-top: 2px;
+}
+
+.victory-page-root .victory-stat + .victory-stat::before {
+  background: rgba(242, 196, 88, 0.25);
+}
+
+.victory-page-root .victory-stat svg,
+.victory-page-root .victory-stat span {
+  color: #c2d2e8;
+}
+
+.victory-page-root .victory-stat strong {
+  color: #ffe391;
+}
+
+/* --- Action Buttons Row -------------------------------------------------- */
+.victory-page-root .victory-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  max-width: 540px;
+  margin-top: 6px;
+}
+
+.victory-page-root .victory-btn {
+  flex: 0 1 auto;
+  height: 48px;
+  min-width: 158px;
+  padding: 0 24px;
+  border-radius: 9999px;
+  font-family: var(--font-heading);
+  font-size: 0.92rem;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.victory-page-root .victory-btn-primary {
+  background: linear-gradient(180deg, #ffdc5e 0%, #f5b324 54%, #dc8f0d 100%);
+  border: 1.5px solid #ffe48a;
+  color: #102038;
+  box-shadow: 0 4px 14px rgba(244, 179, 36, 0.3), inset 0 1px 0 rgba(255, 250, 214, 0.72);
+}
+
+.victory-page-root .victory-btn-secondary {
+  background: rgba(11, 26, 48, 0.9);
+  border: 1.3px solid rgba(242, 196, 88, 0.78);
+  color: #f8f2e4;
+}
+
+.victory-page-root .victory-btn-secondary svg {
+  color: #f4c864;
+}
+
+.victory-page-root .victory-btn-icon {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1.3px solid rgba(242, 196, 88, 0.78);
+  background: rgba(11, 26, 48, 0.9);
+  color: #f8f2e4;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.victory-page-root .victory-btn:active:not(:disabled),
+.victory-page-root .victory-btn-icon:active {
+  transform: translateY(1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.victory-page-root .victory-notice-msg {
+  color: #f6d174;
+}
+
+/* --- Responsive Mobile Victory Scene (<= 639px) ------------------------- */
+@media (max-width: 639px) {
+  .victory-page-root .master-app-header {
+    min-height: 52px;
+    padding: 8px 12px;
+  }
+
+  .victory-page-root .master-brand-title {
+    font-size: 1.18rem;
+  }
+
+  .victory-page-root .master-badge-multiplayer {
+    display: inline-flex;
+    padding: 2px 8px;
+    font-size: 0.56rem;
+  }
+
+  .victory-page-root .header-controls {
+    gap: 5px;
+  }
+
+  .victory-page-root .master-circle-btn,
+  .victory-page-root .master-exit-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
+  .victory-page-root .victory-screen {
+    min-height: calc(100dvh - 52px);
+    padding: 10px 8px 20px;
+  }
+
+  .victory-jharokha-content {
+    padding: 54px 16px 18px;
+    gap: 9px;
+  }
+
+  .victory-page-root .victory-crown {
+    width: 52px;
+    margin-bottom: -4px;
+  }
+
+  .victory-page-root .victory-plate {
+    min-width: 210px;
+    padding: 8px 22px;
+  }
+
+  .victory-page-root .victory-title {
+    font-size: clamp(1.7rem, 8vw, 2.2rem);
+  }
+
+  .victory-page-root .victory-laurel {
+    width: 26px;
+  }
+
+  .victory-page-root .victory-stage {
+    height: 152px;
+  }
+
+  .victory-page-root .victory-disc-1 {
+    --disc-w: 94px;
+    bottom: 4px;
+  }
+
+  .victory-page-root .victory-disc-2 {
+    --disc-w: 70px;
+    left: 10%;
+    bottom: 16px;
+  }
+
+  .victory-page-root .victory-disc-3 {
+    --disc-w: 66px;
+    right: 16%;
+    bottom: 14px;
+  }
+
+  .victory-page-root .victory-disc-4 {
+    --disc-w: 64px;
+    right: 2%;
+    bottom: 20px;
+  }
+
+  /* Mobile Vertical Ranked List matching mobile mockup */
+  .victory-page-root .victory-order {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .victory-page-root .victory-rank-entry {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border-radius: 12px;
+    border: 1.2px solid rgba(114, 150, 196, 0.34);
+    background: rgba(11, 26, 48, 0.86);
+  }
+
+  .victory-page-root .victory-rank-entry + .victory-rank-entry::before {
+    display: none;
+  }
+
+  .victory-page-root .victory-rank-entry.is-first {
+    padding-top: 10px;
+    border: 1.4px solid rgba(244, 194, 80, 0.86);
+    background: linear-gradient(120deg, rgba(122, 34, 44, 0.92) 0%, rgba(56, 20, 34, 0.92) 76%, rgba(28, 17, 34, 0.94) 100%);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+
+  .victory-page-root .victory-rank-badge-col {
+    width: 64px;
+    flex: 0 0 64px;
+    min-height: 26px;
+  }
+
+  .victory-page-root .victory-rank-wreath-svg {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .victory-page-root .victory-rank-crown-mini {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%) scale(0.8);
+    margin: 0;
+  }
+
+  .victory-page-root .victory-rank-ordinal {
+    position: relative;
+    z-index: 1;
+    font-size: 0.72rem;
+    text-transform: none;
+  }
+
+  .victory-page-root .victory-rank-player-row {
+    justify-content: flex-start;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 10px;
+  }
+
+  .victory-page-root .victory-rank-avatar-wrap {
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+
+  .victory-page-root .victory-rank-orb {
+    display: none;
+  }
+
+  .victory-page-root .victory-rank-name {
+    font-size: 0.92rem;
+  }
+
+  .victory-page-root .victory-actions {
+    flex-wrap: wrap;
+    gap: 9px;
+    margin-top: 4px;
+  }
+
+  .victory-page-root .victory-btn-primary {
+    flex: 1 1 100%;
+    min-width: 0;
+    height: 48px;
+  }
+
+  .victory-page-root .victory-btn-secondary {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 0.85rem;
+  }
+
+  .victory-page-root .victory-btn-icon {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 374px) {
+  .victory-page-root .header-controls {
+    gap: 4px;
+  }
+
+  .victory-page-root .master-circle-btn,
+  .victory-page-root .master-exit-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .victory-page-root .master-badge-multiplayer {
+    display: none;
+  }
+
+  .victory-jharokha-content {
+    padding: 50px 12px 16px;
+  }
+
+  .victory-page-root .victory-plate {
+    min-width: 185px;
+    padding: 7px 18px;
+  }
+
+  .victory-page-root .victory-title {
+    font-size: 1.55rem;
+  }
+}

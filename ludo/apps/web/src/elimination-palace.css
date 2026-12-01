@@ -1,0 +1,431 @@
+/* ==========================================================================
+   LUDO ROYAL PALACE — CAPTURE / PAWN ELIMINATED OVERLAY
+   Loaded after style.css & match-palace.css to theme `.elim-overlay` cleanly
+   with Mughal gold-inlaid pawns, swoosh impact tile, Home portal & cartouche.
+   ========================================================================== */
+
+.elim-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 44%, rgba(8, 22, 42, 0.44) 0%, rgba(4, 11, 24, 0.78) 100%);
+  backdrop-filter: blur(1.8px);
+  -webkit-backdrop-filter: blur(1.8px);
+  animation: elimFadeIn 0.18s ease-out both, elimFadeOut 0.38s 1.92s ease-in forwards;
+}
+
+.elim-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 42%, transparent 28%, rgba(3, 8, 18, 0.56) 82%);
+}
+
+.elim-scene {
+  position: relative;
+  width: min(94vw, 470px);
+  aspect-ratio: 460 / 320;
+  margin-top: -18px;
+}
+
+.elim-fx-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.elim-home-beam {
+  animation: elimBeamPulse 0.45s 0.24s ease-out both;
+}
+
+.elim-swoosh-arc {
+  animation: elimSwooshIn 0.36s 0.08s ease-out both;
+}
+
+.elim-dashed-arc {
+  animation: elimDashFlow 0.55s 0.28s linear both;
+}
+
+.elim-spark-ticks {
+  animation: elimBurst 0.42s 0.24s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+/* Tilted cream ivory landing square under the attacker pawn */
+.elim-impact-tile {
+  position: absolute;
+  left: 22%;
+  top: 43%;
+  width: 28%;
+  height: 17%;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #fffaf0 0%, #f5e6c8 100%);
+  border: 2.2px solid #f7ca5a;
+  box-shadow: 0 0 24px rgba(255, 206, 78, 0.78), 0 8px 18px rgba(4, 10, 22, 0.6);
+  transform: perspective(220px) rotateX(56deg) rotateZ(-24deg);
+  z-index: 1;
+  animation: elimTileFlash 0.36s 0.16s ease-out both;
+}
+
+.elim-burst {
+  position: absolute;
+  left: 34%;
+  top: 28%;
+  width: 27%;
+  height: auto;
+  z-index: 4;
+  transform-origin: center center;
+  filter: drop-shadow(0 0 16px rgba(255, 198, 60, 0.85));
+  animation: elimBurst 0.44s 0.22s cubic-bezier(0.2, 1.35, 0.4, 1) both;
+}
+
+/* Glowing Home portal target icon at upper-right */
+.elim-home-portal {
+  position: absolute;
+  right: 4%;
+  top: 2%;
+  width: clamp(50px, 13vw, 68px);
+  height: clamp(50px, 13vw, 68px);
+  z-index: 4;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: elimPortalPop 0.4s 0.24s cubic-bezier(0.18, 1.25, 0.4, 1) both;
+}
+
+.elim-home-portal svg {
+  width: 100%;
+  height: 100%;
+}
+
+.elim-home-portal.portal-red {
+  color: #ff604f;
+  background: radial-gradient(circle, rgba(240, 70, 56, 0.32) 0%, rgba(240, 70, 56, 0.08) 60%, transparent 76%);
+  filter: drop-shadow(0 0 16px rgba(244, 72, 58, 0.82));
+}
+
+.elim-home-portal.portal-green {
+  color: #3fd896;
+  background: radial-gradient(circle, rgba(39, 198, 128, 0.3) 0%, rgba(39, 198, 128, 0.08) 60%, transparent 76%);
+  filter: drop-shadow(0 0 16px rgba(45, 206, 134, 0.78));
+}
+
+.elim-home-portal.portal-yellow {
+  color: #ffd34e;
+  background: radial-gradient(circle, rgba(255, 208, 72, 0.32) 0%, rgba(255, 208, 72, 0.08) 60%, transparent 76%);
+  filter: drop-shadow(0 0 16px rgba(255, 210, 74, 0.8));
+}
+
+.elim-home-portal.portal-blue {
+  color: #5bb0ff;
+  background: radial-gradient(circle, rgba(64, 152, 244, 0.32) 0%, rgba(64, 152, 244, 0.08) 60%, transparent 76%);
+  filter: drop-shadow(0 0 16px rgba(68, 156, 248, 0.82));
+}
+
+/* Attacker & Knocked-Back Victim Mughal Pawns */
+.elim-pawn {
+  position: absolute;
+  width: clamp(66px, 19vw, 94px);
+  aspect-ratio: 120 / 176;
+  filter: drop-shadow(0 12px 22px rgba(4, 9, 20, 0.72));
+}
+
+.elim-pawn .victory-pawn-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.elim-attacker {
+  left: 25%;
+  top: 19%;
+  z-index: 6;
+  transform-origin: center 85%;
+  animation: elimPawnSlam 0.44s cubic-bezier(0.18, 0.9, 0.25, 1.12) both;
+}
+
+.elim-victim {
+  left: 54%;
+  top: 19%;
+  z-index: 7;
+  transform-origin: center center;
+  animation: elimPawnKnock 1.35s 0.24s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+/* Lower Crowned Mughal Cartouche + Sapphire Pill Caption */
+.elim-caption {
+  position: relative;
+  top: 61%;
+  left: 0;
+  right: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.elim-banner-lotus {
+  width: clamp(58px, 15vw, 76px);
+  height: auto;
+  margin-bottom: -22px;
+  position: relative;
+  z-index: 9;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.55));
+  animation: elimBannerPop 0.42s 0.3s cubic-bezier(0.18, 1.3, 0.4, 1) both;
+}
+
+.elim-banner {
+  position: relative;
+  width: min(92vw, 412px);
+  padding: 12px 34px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  transform: none;
+  clip-path: none;
+  animation: elimBannerPop 0.44s 0.32s cubic-bezier(0.18, 1.28, 0.4, 1) both;
+}
+
+.elim-banner::after {
+  display: none;
+}
+
+.elim-banner-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.62));
+}
+
+.elim-banner-text {
+  position: relative;
+  z-index: 1;
+  transform: none;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: normal;
+  font-size: clamp(1.38rem, 5.8vw, 2.05rem);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #fff3d2;
+  text-shadow: 0 3px 0 #5b060d, 0 6px 14px rgba(0, 0, 0, 0.58);
+  white-space: nowrap;
+}
+
+.elim-sub {
+  margin: 0;
+  padding: 6px 18px;
+  border-radius: 9999px;
+  border: 1.3px solid rgba(242, 196, 88, 0.74);
+  background: rgba(7, 19, 38, 0.94);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  font-family: var(--font-heading);
+  font-style: normal;
+  font-size: clamp(0.74rem, 3vw, 0.9rem);
+  font-weight: 700;
+  color: #f4ead4;
+  white-space: nowrap;
+  animation: elimSubRise 0.36s 0.44s ease-out both;
+}
+
+.elim-victim-color {
+  font-weight: 800;
+}
+
+.elim-victim-color.victim-red {
+  color: #ff6250;
+}
+
+.elim-victim-color.victim-green {
+  color: #41d494;
+}
+
+.elim-victim-color.victim-yellow {
+  color: #ffd34e;
+}
+
+.elim-victim-color.victim-blue {
+  color: #5eb3ff;
+}
+
+/* --- Keyframes ----------------------------------------------------------- */
+@keyframes elimFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes elimFadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes elimPawnSlam {
+  0% {
+    opacity: 0;
+    transform: translate(-110px, 46px) rotate(-14deg) scale(0.84);
+  }
+  58% {
+    opacity: 1;
+    transform: translate(6px, -6px) rotate(4deg) scale(1.06, 0.94);
+  }
+  82% {
+    opacity: 1;
+    transform: translate(-2px, 2px) rotate(-2deg) scale(0.97, 1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes elimPawnKnock {
+  0% {
+    opacity: 1;
+    transform: translate(-120px, 26px) rotate(-6deg) scale(0.96);
+  }
+  26% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(22deg) scale(1.04);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(8px, -6px) rotate(24deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(78px, -62px) rotate(68deg) scale(0.52);
+  }
+}
+
+@keyframes elimTileFlash {
+  0% {
+    opacity: 0.4;
+    transform: perspective(220px) rotateX(56deg) rotateZ(-24deg) scale(0.88);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(220px) rotateX(56deg) rotateZ(-24deg) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(220px) rotateX(56deg) rotateZ(-24deg) scale(1);
+  }
+}
+
+@keyframes elimSwooshIn {
+  from {
+    opacity: 0;
+    transform: translate(-24px, 14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes elimBeamPulse {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes elimDashFlow {
+  from {
+    opacity: 0;
+    stroke-dashoffset: 34;
+  }
+  to {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes elimPortalPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes elimBannerPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.82) translateY(10px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-1px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes elimSubRise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Reduced motion: clean immediate hero frame without rapid motion */
+.elim-reduced,
+.elim-reduced * {
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+.elim-reduced .elim-victim {
+  transform: rotate(22deg);
+}
+
+.elim-reduced {
+  animation: elimFadeIn 0.01s both, elimFadeOut 0.3s 1.2s ease-in forwards !important;
+}
+
+@media (max-width: 374px) {
+  .elim-banner {
+    width: 94vw;
+    padding: 10px 26px 11px;
+  }
+
+  .elim-sub {
+    padding: 5px 12px;
+    font-size: 0.7rem;
+  }
+}

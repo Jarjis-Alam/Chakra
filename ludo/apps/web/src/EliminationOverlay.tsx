@@ -1,4 +1,5 @@
 import React from 'react';
+import { VictoryMughalPawnSvg } from './VictoryArtwork';
 
 export interface EliminationEvent {
   id: number;
@@ -12,62 +13,235 @@ interface EliminationOverlayProps {
   reducedMotion?: boolean;
 }
 
-const STAR_PATH =
-  'M50 2 58 34 84 18 70 44 98 50 70 56 84 82 58 66 50 98 42 66 16 82 30 56 2 50 30 44 16 18 42 34Z';
+type SeatKey = 'red' | 'green' | 'yellow' | 'blue';
+
+const SEAT_LABELS: Record<SeatKey, string> = {
+  red: 'Red',
+  green: 'Green',
+  yellow: 'Yellow',
+  blue: 'Blue',
+};
+
+const normalizeSeatColor = (color: string): SeatKey =>
+  color === 'green' || color === 'yellow' || color === 'blue' ? color : 'red';
+
+/** Top 5-petal Mughal lotus perched atop the Crimson "Pawn Eliminated!" cartouche. */
+const ElimBannerLotusSvg: React.FC = () => (
+  <svg className="elim-banner-lotus" viewBox="0 0 88 46" fill="none" aria-hidden="true">
+    <path d="M22 40 C10 29 4 24 7 18 C16 17 25 24 29 38 Z" fill="#F2B83B" stroke="#081629" strokeWidth="1.5" />
+    <path d="M66 40 C78 29 84 24 81 18 C72 17 63 24 59 38 Z" fill="#F2B83B" stroke="#081629" strokeWidth="1.5" />
+    <path d="M32 39 C20 25 18 13 25 8 C34 12 40 24 39 38 Z" fill="#EE5A38" stroke="#FFE599" strokeWidth="1.4" />
+    <path d="M56 39 C68 25 70 13 63 8 C54 12 48 24 49 38 Z" fill="#EE5A38" stroke="#FFE599" strokeWidth="1.4" />
+    <path d="M44 2 C34 15 34 30 44 40 C54 30 54 15 44 2 Z" fill="#E33E2B" stroke="#FFE8A6" strokeWidth="1.7" />
+    <path d="M44 10 C39 19 39 28 44 35 C49 28 49 19 44 10 Z" fill="#FAD058" opacity="0.88" />
+    <path d="M44 33 L50 39 L44 45 L38 39 Z" fill="#3CC5CC" stroke="#FFE599" strokeWidth="1.3" />
+  </svg>
+);
+
+/** Crimson & gold Mughal plaque backdrop with jade-turquoise side diamond gems. */
+const ElimBannerCartoucheSvg: React.FC = () => (
+  <svg
+    className="elim-banner-svg"
+    viewBox="0 0 420 76"
+    preserveAspectRatio="none"
+    fill="none"
+    aria-hidden="true"
+  >
+    <defs>
+      <linearGradient id="elimPlaqueGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#9D1622" />
+        <stop offset="52%" stopColor="#7A0C16" />
+        <stop offset="100%" stopColor="#56060D" />
+      </linearGradient>
+      <linearGradient id="elimPlaqueGold" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stopColor="#E4A939" />
+        <stop offset="50%" stopColor="#FFE99E" />
+        <stop offset="100%" stopColor="#E4A939" />
+      </linearGradient>
+    </defs>
+    {/* Scalloped bracketed cartouche wings */}
+    <path
+      d="M40 8 H380 C385 19 396 24 408 26 V50 C396 52 385 57 380 68 H40 C35 57 24 52 12 50 V26 C24 24 35 19 40 8 Z"
+      fill="url(#elimPlaqueGrad)"
+      stroke="url(#elimPlaqueGold)"
+      strokeWidth="3.2"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M44 14 H376 C380 22 389 27 400 29 V47 C389 49 380 54 376 62 H44 C40 54 31 49 20 47 V29 C31 27 40 22 44 14 Z"
+      stroke="#FFD977"
+      strokeOpacity="0.45"
+      strokeWidth="1.1"
+      strokeLinejoin="round"
+    />
+    {/* Left & right turquoise-jade Mughal wingtip diamonds */}
+    <path d="M22 28 L34 38 L22 48 L10 38 Z" fill="#32B2C2" stroke="#FFE28F" strokeWidth="2.2" />
+    <path d="M398 28 L410 38 L398 48 L386 38 Z" fill="#32B2C2" stroke="#FFE28F" strokeWidth="2.2" />
+    <circle cx="44" cy="38" r="2.6" fill="#FFE084" />
+    <circle cx="376" cy="38" r="2.6" fill="#FFE084" />
+  </svg>
+);
+
+/** Curved motion swooshes, golden impact burst, dashed arc trail & home projection beam. */
+const ElimTrajectoryArtworkSvg: React.FC<{ victimColor: SeatKey; id: number }> = ({
+  victimColor,
+  id,
+}) => {
+  const beamRgb =
+    victimColor === 'green'
+      ? '34, 184, 118'
+      : victimColor === 'yellow'
+        ? '247, 188, 42'
+        : victimColor === 'blue'
+          ? '54, 134, 232'
+          : '234, 72, 58';
+
+  return (
+    <svg className="elim-fx-svg" viewBox="0 0 460 320" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={`elimBeam-${id}`} x1="34%" y1="64%" x2="80%" y2="20%">
+          <stop offset="0%" stopColor={`rgba(${beamRgb}, 0)`} />
+          <stop offset="28%" stopColor={`rgba(${beamRgb}, 0.34)`} />
+          <stop offset="82%" stopColor={`rgba(${beamRgb}, 0.22)`} />
+          <stop offset="100%" stopColor={`rgba(${beamRgb}, 0)`} />
+        </linearGradient>
+        <linearGradient id={`elimSwoosh-${id}`} x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="55%" stopColor="#FFF7DE" stopOpacity="0.82" />
+          <stop offset="100%" stopColor="#FFD25A" stopOpacity="0.95" />
+        </linearGradient>
+      </defs>
+
+      {/* Diagonal translucent projection cone leading captured pawn back toward Home icon */}
+      <polygon
+        className="elim-home-beam"
+        points="160,186 382,26 420,66 198,208"
+        fill={`url(#elimBeam-${id})`}
+      />
+
+      {/* Attacker slam motion swoosh curves sweeping up from bottom-left */}
+      <path
+        className="elim-swoosh-arc"
+        d="M44 228 C88 216 128 198 164 176 C134 196 98 212 58 226 Z"
+        fill={`url(#elimSwoosh-${id})`}
+      />
+      <path
+        className="elim-swoosh-arc"
+        d="M72 220 C116 200 152 174 186 144"
+        stroke="#FFE8A8"
+        strokeOpacity="0.72"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      />
+
+      {/* Curved dashed knockback arc from attacker impact toward flying victim */}
+      <path
+        className="elim-dashed-arc"
+        d="M168 134 Q226 84 276 100"
+        stroke="#FFF8E2"
+        strokeOpacity="0.88"
+        strokeWidth="3"
+        strokeDasharray="8 7"
+        strokeLinecap="round"
+      />
+
+      {/* Radial comic impact spark ticks around attacker & victim */}
+      <g className="elim-spark-ticks" stroke="#F8B92D" strokeWidth="4" strokeLinecap="round">
+        <line x1="88" y1="158" x2="104" y2="152" />
+        <line x1="84" y1="140" x2="102" y2="142" />
+        <line x1="98" y1="126" x2="110" y2="135" />
+        <line x1="250" y1="68" x2="262" y2="52" />
+        <line x1="234" y1="80" x2="248" y2="75" />
+      </g>
+    </svg>
+  );
+};
 
 /**
- * Full-screen capture celebration: the attacking pawn slams into the victim,
- * the victim cracks and is knocked away, and an "ELIMINATED!" ribbon lands.
- * The overlay never blocks input and unmounts itself shortly after.
+ * Midnight Palace Capture Celebration: the attacking Mughal pawn slams onto a
+ * glowing board tile, launches the victim along a beam toward a glowing Home
+ * medallion, and lands the crimson "Pawn Eliminated!" cartouche.
  */
-export const EliminationOverlay: React.FC<EliminationOverlayProps> = ({ event, reducedMotion = false }) => (
-  <div
-    className={`elim-overlay ${reducedMotion ? 'elim-reduced' : ''}`}
-    role="status"
-    aria-live="assertive"
-    aria-label={
-      event.victimName ? `${event.victimName}'s pawn eliminated` : 'A pawn has been eliminated'
-    }
-  >
-    <div className="elim-vignette" aria-hidden="true" />
+export const EliminationOverlay: React.FC<EliminationOverlayProps> = ({
+  event,
+  reducedMotion = false,
+}) => {
+  const attackerKey = normalizeSeatColor(event.attackerColor);
+  const victimKey = normalizeSeatColor(event.victimColor);
+  const victimLabel = SEAT_LABELS[victimKey];
 
-    <div className="elim-scene">
-      <div className={`elim-disc elim-attacker disc-${event.attackerColor}`} aria-hidden="true" />
+  return (
+    <div
+      className={`elim-overlay ${reducedMotion ? 'elim-reduced' : ''}`}
+      role="status"
+      aria-live="assertive"
+      aria-label={
+        event.victimName
+          ? `${event.victimName}'s ${victimLabel} pawn eliminated and sent back to Home`
+          : `${victimLabel} pawn has been sent back to Home`
+      }
+    >
+      <div className="elim-vignette" aria-hidden="true" />
 
-      <div className={`elim-disc elim-victim disc-${event.victimColor}`} aria-hidden="true">
-        <svg className="elim-cracks" viewBox="0 0 100 52" preserveAspectRatio="none">
-          <path d="M50 6 43 21l9 8-7 15" />
-          <path d="M59 10 57 25l10 9" />
-          <path d="M36 12 39 30 33 38" />
-          <path d="M68 16 64 28" />
+      <div className="elim-scene">
+        {/* Diagonal beam, swooshes, dashed bounce arc & comic ticks */}
+        <ElimTrajectoryArtworkSvg victimColor={victimKey} id={Math.floor(event.id * 1000)} />
+
+        {/* Tilted glowing board square landing pad under attacker */}
+        <div className="elim-impact-tile" aria-hidden="true" />
+
+        {/* Jagged gold comic impact starburst */}
+        <svg className="elim-burst" viewBox="0 0 140 120" fill="none" aria-hidden="true">
+          <path
+            d="M42 74 L24 44 L54 58 L70 16 L84 54 L124 38 L98 70 L132 90 L92 92 L96 112 L68 94 L46 108 Z"
+            fill="#FFD44D"
+            stroke="#FFF7D8"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M54 74 L44 54 L64 64 L74 36 L82 62 L106 52 L90 74 L110 86 L84 86 L70 96 Z"
+            fill="#FFF7D4"
+          />
         </svg>
-      </div>
 
-      <div className="elim-burst" aria-hidden="true">
-        <svg viewBox="0 0 100 100">
-          <path d={STAR_PATH} fill="#ffe08a" stroke="#ff9f1c" strokeWidth="2.5" strokeLinejoin="round" />
-          <path d={STAR_PATH} fill="#fff7d6" transform="translate(50 50) scale(0.55) translate(-50 -50)" />
-        </svg>
-      </div>
-
-      <span className="elim-dash elim-dash-left" aria-hidden="true" />
-      <span className="elim-dash elim-dash-right" aria-hidden="true" />
-
-      {/* Ribbon and caption share one column so the caption always clears the ribbon,
-          whatever the ribbon's height works out to at this viewport. */}
-      <div className="elim-caption">
-        <div className="elim-banner">
-          <span className="elim-banner-text">ELIMINATED!</span>
+        {/* Glowing victim Home portal badge at upper right */}
+        <div className={`elim-home-portal portal-${victimKey}`} aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <circle cx="20" cy="20" r="17" stroke="currentColor" strokeWidth="2.2" strokeOpacity="0.88" />
+            <path
+              d="M11 19.5 L20 11.5 L29 19.5 V28 C29 28.8 28.3 29.5 27.5 29.5 H22.8 V23 H17.2 V29.5 H12.5 C11.7 29.5 11 28.8 11 28 Z"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+          </svg>
         </div>
 
-        <p className="elim-sub">
-          {event.victimName
-            ? `${event.victimName}'s pawn was sent back to base`
-            : 'A pawn has been sent back to base'}
-        </p>
+        {/* Attacking Mughal pawn slamming into the tile */}
+        <div className="elim-pawn elim-attacker" aria-hidden="true">
+          <VictoryMughalPawnSvg color={attackerKey} uid={`elim-atk-${Math.floor(event.id * 1000)}`} />
+        </div>
+
+        {/* Victim Mughal pawn knocked diagonally toward Home portal */}
+        <div className="elim-pawn elim-victim" aria-hidden="true">
+          <VictoryMughalPawnSvg color={victimKey} uid={`elim-vic-${Math.floor(event.id * 1000)}`} />
+        </div>
+
+        {/* Mughal lotus-crowned crimson cartouche + gold-rimmed Home subtitle pill */}
+        <div className="elim-caption">
+          <ElimBannerLotusSvg />
+          <div className="elim-banner">
+            <ElimBannerCartoucheSvg />
+            <span className="elim-banner-text">Pawn Eliminated!</span>
+          </div>
+          <p className="elim-sub">
+            <span className={`elim-victim-color victim-${victimKey}`}>{victimLabel}</span> pawn has been sent back to Home.
+          </p>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default EliminationOverlay;

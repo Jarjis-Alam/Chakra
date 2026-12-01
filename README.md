@@ -31,17 +31,21 @@ Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine
 
 ## Screenshots
 
-| Homepage (1440×900) | Lobby (1280×720) |
+| Homepage (1440×900) | Matchmaking Lobby (1280×720) |
 | :---: | :---: |
-| <img src="docs/screenshots/homepage.png" width="440" alt="Palace parchment landing page with Create Room and Join Room actions" /> | <img src="docs/screenshots/lobby.png" width="440" alt="Private lobby with four connected players and start control" /> |
+| <img src="docs/screenshots/homepage.png" width="440" alt="Palace parchment landing page with Create Room and Join Room actions" /> | <img src="docs/screenshots/lobby.png" width="440" alt="Midnight Palace Jharokha arch matchmaking lobby with four seats and turn clock" /> |
 
-| Desktop match (1440×900) | Victory (1440×900) |
+| Desktop Match (1440×900) | Victory Scene (1440×900) |
 | :---: | :---: |
-| <img src="docs/screenshots/desktop-gameplay.png" width="440" alt="Midnight palace desktop match with ornamented Ludo board, lotus die stage and seat HUD" /> | <img src="docs/screenshots/victory.png" width="440" alt="Victory podium at the end of a match" /> |
+| <img src="docs/screenshots/desktop-gameplay.png" width="440" alt="Midnight Palace desktop match with scalloped corner yards, Mughal lacquer pawns, lotus die stage and seat HUD" /> | <img src="docs/screenshots/victory.png" width="440" alt="Midnight Palace Victory Scene with crowned hero pawn and podium strip" /> |
 
-| Mobile homepage (390×844) | Mobile match (390×844) |
+| Pawn Elimination — Desktop (1440×900) | Pawn Elimination — Mobile (390×844) |
 | :---: | :---: |
-| <img src="docs/screenshots/mobile-homepage.png" width="280" alt="Mobile palace landing page on a 390x844 viewport" /> | <img src="docs/screenshots/mobile-gameplay.png" width="280" alt="Mobile match on a 390x844 viewport" /> |
+| <img src="docs/screenshots/elimination-desktop.png" width="440" alt="Desktop pawn elimination overlay with Mughal impact animation and Home portal" /> | <img src="docs/screenshots/elimination-mobile.png" width="240" alt="Mobile pawn elimination overlay on a 390x844 viewport" /> |
+
+| Mobile Home (390×844) | Mobile Lobby (390×844) | Mobile Match (390×844) | Mobile Victory (390×844) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/mobile-homepage.png" width="190" alt="Mobile palace landing page" /> | <img src="docs/screenshots/mobile-lobby.png" width="190" alt="Mobile Midnight Palace lobby" /> | <img src="docs/screenshots/mobile-gameplay.png" width="190" alt="Mobile Midnight Palace match" /> | <img src="docs/screenshots/mobile-victory.png" width="190" alt="Mobile Midnight Palace victory scene" /> |
 
 ## Features
 
@@ -55,10 +59,10 @@ Ludo Royal Arena is a pnpm monorepo containing a deterministic Ludo rules engine
 
 ### Interface
 
-- **Palace & Midnight Navy design system** — warm cream parchment landing stage paired with a midnight navy match arena featuring Indian jali latticework, palace skyline silhouettes, scalloped corner yards, lotus mandalas, inline SVG chrome and safe-area handling from 320 px phones to 1440 px desktops.
+- **Palace & Midnight Navy design system** — warm cream parchment landing artwork paired with Midnight Palace Jharokha arches for lobby and victory screens, Indian jali latticework, palace skyline silhouettes, scalloped corner yards, Mughal gold-inlaid lacquer pawns, and safe-area handling from 320 px phones to 1440 px desktops.
 - **Guided entry flow** — illustrated Ludo centerpiece on the landing page, create/join sheets, room code copy and QR invite.
 - **Stable match layout** — the board keeps a fixed square footprint while turn text, timers and dice results change around it.
-- **Tactile controls and accessibility** — elevated dice tray, prominent roll action, animated pawn flights, reduced-motion mode, sound/haptic toggles and live-region turn announcements.
+- **Tactile controls and celebration FX** — elevated lotus die tray, prominent roll action, animated pawn flights, `Pawn Eliminated!` slam overlay with knockback arcs, reduced-motion mode, sound/haptic toggles and live-region turn announcements.
 
 ### Engineering
 

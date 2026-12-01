@@ -1077,7 +1077,9 @@ export class BoardScene {
 
       if (flight.capture) {
         AudioEngine.playStrike();
-        this.spawnRing(end.x, end.y, 0xffc83d, 650, 2.6);
+        const attackerGlow = seatStyle(flight.seat).glow;
+        this.spawnRing(end.x, end.y, attackerGlow, 680, 2.75);
+        this.spawnCaptureBurst(end.x, end.y);
       } else if (flight.goalFx) {
         this.spawnRing(end.x, end.y, 0xffd76a, 760, 2.2);
       }
@@ -1093,9 +1095,10 @@ export class BoardScene {
         const progress = Math.min(1, ct / capture.duration);
         const eased = 1 - Math.pow(1 - progress, 2);
         const sample = samplePath(capture.points, capture.lengths, capture.total, eased);
-        capturedView.sprite.position.set(sample.x, sample.y);
+        const knockArc = Math.sin(Math.PI * progress) * 145;
+        capturedView.sprite.position.set(sample.x, sample.y - knockArc);
         capturedView.sprite.rotation = capture.spin * eased;
-        const scale = 0.86 + 0.14 * eased;
+        const scale = 0.88 + 0.24 * Math.sin(Math.PI * progress);
         capturedView.sprite.scale.set(capturedView.baseScaleX * scale, capturedView.baseScaleY * scale);
       }
     }
@@ -1224,6 +1227,28 @@ export class BoardScene {
     ring.position.set(x, y);
     this.fxLayer.addChild(ring);
     this.effects.push({ graphic: ring, elapsed: 0, duration, scaleTo });
+    this.ensureTicker();
+  }
+
+  /** Multi-point comic/palace starburst spawned directly on capture impact. */
+  private spawnCaptureBurst(x: number, y: number): void {
+    const burst = new Graphics();
+    const spikes = 10;
+    const outerR = 64;
+    const innerR = 26;
+    for (let i = 0; i < spikes * 2; i += 1) {
+      const angle = (i * Math.PI) / spikes;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const px = Math.cos(angle) * r;
+      const py = Math.sin(angle) * r;
+      if (i === 0) burst.moveTo(px, py);
+      else burst.lineTo(px, py);
+    }
+    burst.closePath();
+    burst.fill({ color: 0xffd34e, alpha: 0.92 }).stroke({ width: 4, color: 0xfff6d4, alpha: 0.9 });
+    burst.position.set(x, y);
+    this.fxLayer.addChild(burst);
+    this.effects.push({ graphic: burst, elapsed: 0, duration: 480, scaleTo: 2.15 });
     this.ensureTicker();
   }
 

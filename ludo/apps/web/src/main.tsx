@@ -42,6 +42,20 @@ import {
   MatchPalaceBackdrop,
 } from './BoardOrnamentFrame';
 import {
+  LobbyButtonFlourishSvg,
+  LobbyClipboardSvg,
+  LobbyCodeTagSvg,
+  LobbyCrownSvg,
+  LobbyHourglassSvg,
+  LobbyJharokhaFrame,
+  LobbyLeaveSvg,
+  LobbyPalaceBackdrop,
+  LobbyPlaySvg,
+  LobbyQrSvg,
+  LobbySlotMandalaSvg,
+  LobbyUsersSvg,
+} from './LobbyArtwork';
+import {
   CloseIcon,
   FeedIcon,
   GearIcon,
@@ -59,6 +73,9 @@ import './rollverse-table.css';
 import './style.css';
 import './home-palace.css';
 import './match-palace.css';
+import './lobby-palace.css';
+import './victory-palace.css';
+import './elimination-palace.css';
 
 const socket: Socket = io(import.meta.env.VITE_SERVER_URL || 'http://localhost:3001', {
   autoConnect: false,
@@ -1064,8 +1081,13 @@ function App() {
       socket.connect();
     }
     if (typeof window !== 'undefined') {
-      (window as any).__SET_MOCK_SNAPSHOT__ = (s: Snapshot) => {
+      (window as any).__SET_MOCK_SNAPSHOT__ = (s: Snapshot & { __mockElimination?: EliminationEvent | null }) => {
         setSessionId(s.players[0]?.id || 'p1');
+        if ('__mockElimination' in s) {
+          setElimination(s.__mockElimination ?? null);
+        } else {
+          setElimination(null);
+        }
         setSnapshot(s);
       };
       (window as any).__GET_SNAPSHOT__ = () => snapshotRef.current;
@@ -1948,135 +1970,188 @@ function App() {
   // VIEW 2: PRIVATE WAITING ROOM / LOBBY
   // =========================================================================
   if (snapshot.status === 'lobby') {
+    const startDisabled =
+      starting ||
+      snapshot.host !== sessionId ||
+      snapshot.players.length < 2 ||
+      snapshot.players.length > 4 ||
+      snapshot.players.some((p) => !p.connected);
+
     return (
       <GameBackground>
         <main className={`lobby-page-root ${reducedMotion ? 'reduced-motion' : ''}`}>
+          <LobbyPalaceBackdrop />
           {renderHeader()}
           <div className="lobby-container">
-            <div className="lobby-head-card master-card">
-              <div className="lobby-head-info">
-                <span className="hero-eyebrow">PRIVATE GAME LOBBY</span>
-                <div className="room-code-tag">ROOM #{snapshot.roomCode}</div>
-                <p className="hero-lede">
-                  Starts automatically with 2–4 players. Empty seats are skipped gracefully.
-                </p>
-              </div>
-              <div className="room-actions">
-                <Button variant="secondary" size="sm" label="Copy invite" onClick={copyInvite} />
-                <Button variant="secondary" size="sm" label="Copy code" onClick={copyCode} />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  label="QR code"
-                  onClick={() => setShareModalOpen(true)}
-                />
-              </div>
-            </div>
-
-            {/* 4 Player Slots in Master Design Aesthetic */}
-            <div className="slots-grid">
-              {[0, 1, 2, 3].map((seat) => {
-                const player = snapshot.players.find((p) => p.seat === seat);
-                return (
-                  <div key={seat} className={`royal-slot-card master-slot-card ${player ? 'occupied' : 'vacant'}`}>
-                    {player ? (
-                      <PlayerAvatar
-                        seat={seat}
-                        name={player.name}
-                        size={52}
-                        isHost={player.id === snapshot.host}
-                      />
-                    ) : (
-                      <div className="slot-empty-avatar">
-                        <span>+</span>
-                      </div>
-                    )}
-                    <div className="slot-info">
-                      <span className="slot-name">
-                        {player ? player.name : `Seat ${seat + 1} (Available)`}
-                        {player?.id === sessionId ? ' (You)' : ''}
-                      </span>
-                      <span className="slot-status">
-                        {player
-                          ? `${player.id === snapshot.host ? '👑 HOST · ' : ''}${
-                              player.connected ? 'ONLINE & READY' : 'RECONNECTING'
-                            }`
-                          : 'Tap Invite Link to invite friends'}
-                      </span>
-                    </div>
+            <div className="lobby-jharokha-shell">
+              <LobbyJharokhaFrame />
+              <div className="lobby-jharokha-content">
+                <div className="lobby-head-card">
+                  <div className="lobby-head-info">
+                    <span className="hero-eyebrow">PRIVATE GAME LOBBY</span>
+                    <div className="room-code-tag">ROOM #{snapshot.roomCode}</div>
+                    <p className="hero-lede">
+                      Starts automatically with 2–4 players. Empty seats are skipped gracefully.
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-
-            {message && <p className="lobby-message text-amber-400 text-xs text-center">{message}</p>}
-
-            {/* Turn clock — the host picks it here so a table can play relaxed. */}
-            <div className="lobby-turn-clock master-card">
-              <span className="lobby-turn-clock-label">TURN CLOCK</span>
-              <div className="lobby-turn-clock-options" role="group" aria-label="Turn time limit">
-                {TURN_DURATION_OPTIONS.map((seconds) => {
-                  const isActive = turnSeconds === seconds;
-                  return (
-                    <button
-                      key={seconds}
-                      type="button"
-                      className={`lobby-turn-option ${isActive ? 'is-active' : ''}`}
-                      aria-pressed={isActive}
-                      disabled={snapshot.host !== sessionId}
-                      onClick={() => {
-                        socket.emit(
-                          'set_turn_duration',
-                          { roomCode: snapshot.roomCode, seconds },
-                          (result: any) => {
-                            if (result?.state) setSnapshot(result.state);
-                            if (!result?.ok) {
-                              setMessage(result?.error || 'Could not change the turn clock');
-                            }
-                          }
-                        );
-                      }}
-                    >
-                      {seconds}s
+                  <div className="room-actions">
+                    <button type="button" className="lobby-pill-action-btn" onClick={copyInvite}>
+                      <LobbyClipboardSvg />
+                      <span>Copy Invite</span>
                     </button>
-                  );
-                })}
-              </div>
-              <span className="lobby-turn-clock-hint">
-                {snapshot.host === sessionId
-                  ? 'Seconds per turn before it auto-passes'
-                  : 'The host sets the turn clock'}
-              </span>
-            </div>
+                    <button type="button" className="lobby-pill-action-btn" onClick={copyCode}>
+                      <LobbyCodeTagSvg />
+                      <span>Copy Code</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="lobby-pill-action-btn"
+                      onClick={() => setShareModalOpen(true)}
+                    >
+                      <LobbyQrSvg />
+                      <span>QR Code</span>
+                    </button>
+                  </div>
+                </div>
 
-            <div className="lobby-footer-bar">
-              <span className="lobby-seats-count font-mono text-sm text-amber-200">
-                {snapshot.players.length}/4 Players · {snapshot.players.filter((p) => p.connected).length} Connected
-              </span>
-              <div className="lobby-footer-actions">
-                <button
-                  type="button"
-                  className="primary-game-btn lobby-start-btn"
-                  onClick={start}
-                  disabled={
-                    starting ||
-                    snapshot.host !== sessionId ||
-                    snapshot.players.length < 2 ||
-                    snapshot.players.length > 4 ||
-                    snapshot.players.some((p) => !p.connected)
-                  }
-                >
-                  {starting
-                    ? 'Starting match…'
-                    : snapshot.host === sessionId
-                    ? snapshot.players.length >= 2
-                      ? `Start game (${snapshot.players.length} Players)`
-                      : 'Start game (min 2 players)'
-                    : 'Waiting for Host to start…'}
-                </button>
-                <button type="button" className="secondary-violet-btn" onClick={leave}>
-                  Leave Lobby
-                </button>
+                {/* 4 Player Slots in Midnight Palace Jharokha Layout */}
+                <div className="slots-grid">
+                  {[0, 1, 2, 3].map((seat) => {
+                    const player = snapshot.players.find((p) => p.seat === seat);
+                    const isHostSeat = !!player && player.id === snapshot.host;
+                    return (
+                      <div
+                        key={seat}
+                        data-seat-color={SEAT_COLOR_ORDER[seat] || 'blue'}
+                        className={`royal-slot-card master-slot-card ${
+                          player ? 'occupied' : 'vacant is-invite-clickable'
+                        }`}
+                        onClick={!player ? () => setShareModalOpen(true) : undefined}
+                      >
+                        <LobbySlotMandalaSvg />
+                        {player ? (
+                          <PlayerAvatar
+                            seat={seat}
+                            name={player.name}
+                            size={50}
+                            isHost={false}
+                          />
+                        ) : (
+                          <div className="slot-empty-avatar" aria-hidden="true">
+                            <span>+</span>
+                          </div>
+                        )}
+                        <div className="slot-info">
+                          <span className="slot-name">
+                            <span className="slot-name-text">
+                              {player ? player.name : `Seat ${seat + 1} (Available)`}
+                              {player?.id === sessionId ? ' (You)' : ''}
+                            </span>
+                            {isHostSeat && <LobbyCrownSvg />}
+                          </span>
+                          <span className="slot-status">
+                            {player ? (
+                              <>
+                                <span
+                                  className={`lobby-status-dot ${
+                                    player.connected ? 'is-online' : 'is-reconnecting'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {isHostSeat ? 'HOST · ' : ''}
+                                  {player.connected ? 'ONLINE & READY' : 'RECONNECTING'}
+                                </span>
+                              </>
+                            ) : (
+                              'Tap Invite Link to invite friends'
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {message && <p className="lobby-message text-amber-400 text-xs text-center">{message}</p>}
+
+                {/* Turn clock — the host picks it here so a table can play relaxed. */}
+                <div className="lobby-turn-clock">
+                  <span className="lobby-turn-clock-head">
+                    <LobbyHourglassSvg />
+                    <span className="lobby-turn-clock-label">TURN CLOCK</span>
+                  </span>
+                  <div className="lobby-turn-clock-options" role="group" aria-label="Turn time limit">
+                    {TURN_DURATION_OPTIONS.map((seconds) => {
+                      const isActive = turnSeconds === seconds;
+                      return (
+                        <button
+                          key={seconds}
+                          type="button"
+                          className={`lobby-turn-option ${isActive ? 'is-active' : ''}`}
+                          aria-pressed={isActive}
+                          disabled={snapshot.host !== sessionId}
+                          onClick={() => {
+                            socket.emit(
+                              'set_turn_duration',
+                              { roomCode: snapshot.roomCode, seconds },
+                              (result: any) => {
+                                if (result?.state) setSnapshot(result.state);
+                                if (!result?.ok) {
+                                  setMessage(result?.error || 'Could not change the turn clock');
+                                }
+                              }
+                            );
+                          }}
+                        >
+                          {seconds}s
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="lobby-turn-clock-hint">
+                    {snapshot.host === sessionId
+                      ? 'Seconds per turn before it auto-passes'
+                      : 'The host sets the turn clock'}
+                  </span>
+                </div>
+
+                <div className="lobby-footer-bar">
+                  <span className="lobby-seats-count">
+                    <LobbyUsersSvg />
+                    <span>
+                      {snapshot.players.length}/4 Players ·{' '}
+                      {snapshot.players.filter((p) => p.connected).length} Connected
+                    </span>
+                  </span>
+                  <div className="lobby-footer-actions">
+                    <div className="lobby-start-ornament-group">
+                      <LobbyButtonFlourishSvg side="left" />
+                      <button
+                        type="button"
+                        className="lobby-start-btn"
+                        onClick={start}
+                        disabled={startDisabled}
+                      >
+                        <LobbyPlaySvg />
+                        <span>
+                          {starting
+                            ? 'Starting match…'
+                            : snapshot.host === sessionId
+                            ? snapshot.players.length >= 2
+                              ? `Start game (${snapshot.players.length} Players)`
+                              : 'Start game (min 2 players)'
+                            : 'Waiting for Host to start…'}
+                        </span>
+                      </button>
+                      <LobbyButtonFlourishSvg side="right" />
+                    </div>
+                    <button type="button" className="lobby-leave-btn" onClick={leave}>
+                      <LobbyLeaveSvg />
+                      <span>Leave Lobby</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -2099,7 +2174,7 @@ function App() {
     }));
 
     return (
-      <main className={reducedMotion ? 'reduced-motion' : ''}>
+      <main className={`victory-page-root ${reducedMotion ? 'reduced-motion' : ''}`}>
         {renderHeader()}
         <VictoryPodium
           roomCode={snapshot.roomCode}

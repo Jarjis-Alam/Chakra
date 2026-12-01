@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo } from 'react';
 import { AudioEngine } from './AudioEngine';
+import { LobbyCrownSvg, LobbyJharokhaFrame, LobbyPalaceBackdrop } from './LobbyArtwork';
+import { PlayerAvatar } from './PlayerAvatar';
+import {
+  VictoryCartoucheBgSvg,
+  VictoryCrownSvg,
+  VictoryMughalPawnSvg,
+  VictoryRankWreathSvg,
+  VictoryStageFloorSvg,
+} from './VictoryArtwork';
 
 export interface VictoryPlayer {
   id: string;
@@ -32,19 +41,6 @@ export interface VictoryPodiumProps {
   onShare: () => void;
 }
 
-const CrownIcon: React.FC = () => (
-  <svg viewBox="0 0 72 54" className="victory-crown" aria-hidden="true">
-    <path
-      d="M6 44 3 15l17 12L36 5l16 22 17-12-3 29Z"
-      fill="#ffd23f"
-      stroke="#2b1030"
-      strokeWidth="4"
-      strokeLinejoin="round"
-    />
-    <path d="M9 45h54" stroke="#2b1030" strokeWidth="4" strokeLinecap="round" />
-  </svg>
-);
-
 const Laurel: React.FC<{ className?: string }> = ({ className = '' }) => (
   <svg viewBox="0 0 60 132" className={`victory-laurel ${className}`} aria-hidden="true">
     <path
@@ -55,7 +51,6 @@ const Laurel: React.FC<{ className?: string }> = ({ className = '' }) => (
       strokeLinecap="round"
     />
     <g fill="currentColor">
-      {/* Leaves fan out from both sides of the stem like a laurel sprig */}
       <ellipse cx="31" cy="20" rx="13" ry="5.4" transform="rotate(-54 31 20)" />
       <ellipse cx="41" cy="30" rx="11" ry="4.8" transform="rotate(-30 41 30)" />
       <ellipse cx="22" cy="38" rx="13" ry="5.4" transform="rotate(-66 22 38)" />
@@ -144,9 +139,12 @@ const formatDuration = (stats: VictoryMatchStats) => {
   return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
 };
 
+const ordinalLabel = (place: number): string =>
+  place === 1 ? '1st' : place === 2 ? '2nd' : place === 3 ? '3rd' : `${place}th`;
+
 /**
- * Victory screen: cream banner with laurels and a crown, a podium of tilted pawn
- * discs and the match's real counters (turns, captures, safe moves, duration).
+ * Victory scene: Midnight Palace Jharokha arch with crowned Mughal hero pawn,
+ * crimson VICTORY! cartouche, ranked strip / cards, and rematch actions.
  */
 export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
   roomCode,
@@ -197,19 +195,12 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
     [firstPlayer, secondPlayer, thirdPlayer, fourthPlayer]
   );
 
-  const runnersUp = podium.filter((entry) => entry.place > 1).sort((a, b) => a.place - b.place);
+  const orderedRanks = useMemo(() => [...podium].sort((a, b) => a.place - b.place), [podium]);
   const duration = stats ? formatDuration(stats) : null;
 
   return (
     <div className="victory-screen">
-      <div className="victory-backdrop" aria-hidden="true">
-        <span className="victory-arm victory-arm-red" />
-        <span className="victory-arm victory-arm-green" />
-        <span className="victory-arm victory-arm-yellow" />
-        <span className="victory-arm victory-arm-blue" />
-        <span className="victory-band victory-band-top" />
-        <span className="victory-band victory-band-bottom" />
-      </div>
+      <LobbyPalaceBackdrop />
 
       <div className="victory-confetti-layer" aria-hidden="true">
         {[...Array(18)].map((_, i) => (
@@ -226,103 +217,153 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
       </div>
 
       <div className="victory-content">
-        <header className="victory-head">
-          <CrownIcon />
-          <div className="victory-plate-row">
-            <Laurel className="victory-laurel-left" />
-            <div className="victory-plate">
-              <h1 className="victory-title">VICTORY!</h1>
-            </div>
-            <Laurel className="victory-laurel-right" />
-          </div>
-          <p className="victory-subtitle">
-            {firstPlayer
-              ? isWinner
-                ? 'YOU WON THE MATCH'
-                : `${firstPlayer.name.toUpperCase()} WON THE MATCH`
-              : 'MATCH COMPLETE'}
-          </p>
-          <p className="victory-room">Room #{roomCode}</p>
-        </header>
-
-        <div className="victory-stage">
-          <div className="victory-stage-floor" aria-hidden="true" />
-          <div className="victory-rays" aria-hidden="true" />
-          <div className="victory-stage-glow" aria-hidden="true" />
-          {podium.map((entry) => (
-            <div
-              key={entry.player.id}
-              className={`victory-disc victory-disc-${entry.place} disc-${entry.player.color}`}
-              title={`${entry.player.name} — ${entry.place}${entry.place === 1 ? 'st' : entry.place === 2 ? 'nd' : entry.place === 3 ? 'rd' : 'th'} place`}
-              aria-label={`${entry.player.name}, place ${entry.place}`}
-            />
-          ))}
-        </div>
-
-        {stats && (
-          <div className="victory-statcard">
-            <div className="victory-stat">
-              <DiceIcon />
-              <span>Turns</span>
-              <strong>{stats.rolls}</strong>
-            </div>
-            <div className="victory-stat">
-              <SwordsIcon />
-              <span>Captures</span>
-              <strong>{stats.captures}</strong>
-            </div>
-            <div className="victory-stat">
-              <ShieldIcon />
-              <span>Safe Moves</span>
-              <strong>{stats.safeMoves}</strong>
-            </div>
-            <div className="victory-stat">
-              <StopwatchIcon />
-              <span>Duration</span>
-              <strong>{duration}</strong>
-            </div>
-          </div>
-        )}
-
-        {runnersUp.length > 0 && (
-          <p className="victory-order">
-            {runnersUp.map((entry, index) => (
-              <span key={entry.player.id}>
-                {index > 0 && <span className="victory-order-dot">·</span>}
-                <i className={`victory-order-chip disc-${entry.player.color}`} />
-                {entry.place}
-                {entry.place === 2 ? 'nd' : entry.place === 3 ? 'rd' : 'th'} {entry.player.name}
-              </span>
+        <div className="victory-jharokha-shell">
+          <LobbyJharokhaFrame apexVariant="diamond" idPrefix="victory" />
+          <div className="victory-chamber-confetti" aria-hidden="true">
+            {[...Array(10)].map((_, i) => (
+              <span
+                key={i}
+                className={`victory-ribbon-piece particle-${i % 5}`}
+                style={{
+                  left: i % 2 === 0 ? `${6 + (i * 2.4) % 14}%` : `${80 + (i * 2.1) % 14}%`,
+                  top: `${26 + ((i * 9) % 44)}%`,
+                  transform: `rotate(${(i * 37) % 180}deg)`,
+                }}
+              />
             ))}
-          </p>
-        )}
+          </div>
+          <div className="victory-jharokha-content">
+            <header className="victory-head">
+              <VictoryCrownSvg />
+              <div className="victory-plate-row">
+                <Laurel className="victory-laurel-left" />
+                <div className="victory-plate">
+                  <VictoryCartoucheBgSvg />
+                  <h1 className="victory-title">VICTORY!</h1>
+                </div>
+                <Laurel className="victory-laurel-right" />
+              </div>
+              <p className="victory-subtitle">
+                {firstPlayer
+                  ? isWinner
+                    ? 'YOU WON THE MATCH'
+                    : `${firstPlayer.name.toUpperCase()} WON THE MATCH`
+                  : 'MATCH COMPLETE'}
+              </p>
+              <p className="victory-room">Room #{roomCode}</p>
+            </header>
 
-        <div className="victory-actions">
-          <button
-            type="button"
-            className="victory-btn victory-btn-primary"
-            onClick={onRematch}
-            disabled={rematching}
-          >
-            <PlayIcon />
-            {rematching ? 'Starting…' : isHost ? 'Play Again' : 'Request Rematch'}
-          </button>
-          <button type="button" className="victory-btn victory-btn-secondary" onClick={onLeave}>
-            <HomeIcon />
-            Back to Lobby
-          </button>
-          <button
-            type="button"
-            className="victory-btn-icon"
-            onClick={onShare}
-            aria-label="Share room code"
-            title="Share room"
-          >
-            <ShareIcon />
-          </button>
+            <div className="victory-stage">
+              <VictoryStageFloorSvg />
+              <div className="victory-rays" aria-hidden="true" />
+              <div className="victory-stage-glow" aria-hidden="true" />
+              {podium.map((entry) => (
+                <div
+                  key={entry.player.id}
+                  className={`victory-disc victory-disc-${entry.place} disc-${entry.player.color}`}
+                  title={`${entry.player.name} — ${ordinalLabel(entry.place)} place`}
+                  aria-label={`${entry.player.name}, place ${entry.place}`}
+                >
+                  <VictoryMughalPawnSvg
+                    color={entry.player.color}
+                    crowned={entry.place === 1}
+                    uid={`${entry.place}-${entry.player.seat}`}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {stats && (
+              <div className="victory-statcard">
+                <div className="victory-stat">
+                  <DiceIcon />
+                  <span>Turns</span>
+                  <strong>{stats.rolls}</strong>
+                </div>
+                <div className="victory-stat">
+                  <SwordsIcon />
+                  <span>Captures</span>
+                  <strong>{stats.captures}</strong>
+                </div>
+                <div className="victory-stat">
+                  <ShieldIcon />
+                  <span>Safe Moves</span>
+                  <strong>{stats.safeMoves}</strong>
+                </div>
+                <div className="victory-stat">
+                  <StopwatchIcon />
+                  <span>Duration</span>
+                  <strong>{duration}</strong>
+                </div>
+              </div>
+            )}
+
+            {orderedRanks.length > 0 && (
+              <div className="victory-order" aria-label="Final standings">
+                {orderedRanks.map((entry) => {
+                  const displayName = entry.player.id === sessionId ? 'You' : entry.player.name;
+                  const wreathVariant =
+                    entry.place === 1 ? 'gold' : entry.place === 2 ? 'silver' : 'bronze';
+                  return (
+                    <div
+                      key={entry.player.id}
+                      className={`victory-rank-entry ${entry.place === 1 ? 'is-first' : ''}`}
+                    >
+                      <div className="victory-rank-badge-col">
+                        <VictoryRankWreathSvg variant={wreathVariant} />
+                        {entry.place === 1 && (
+                          <span className="victory-rank-crown-mini" aria-hidden="true">
+                            <LobbyCrownSvg />
+                          </span>
+                        )}
+                        <span className="victory-rank-ordinal">{ordinalLabel(entry.place)}</span>
+                      </div>
+                      <div className="victory-rank-player-row">
+                        <span className="victory-rank-avatar-wrap">
+                          <PlayerAvatar
+                            seat={entry.player.seat}
+                            name={entry.player.name}
+                            size={30}
+                            isHost={false}
+                          />
+                        </span>
+                        <i className={`victory-rank-orb orb-${entry.player.color}`} aria-hidden="true" />
+                        <span className="victory-rank-name">{displayName}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="victory-actions">
+              <button
+                type="button"
+                className="victory-btn victory-btn-primary"
+                onClick={onRematch}
+                disabled={rematching}
+              >
+                <PlayIcon />
+                {rematching ? 'Starting…' : isHost ? 'Play Again' : 'Request Rematch'}
+              </button>
+              <button type="button" className="victory-btn victory-btn-secondary" onClick={onLeave}>
+                <HomeIcon />
+                Back to Lobby
+              </button>
+              <button
+                type="button"
+                className="victory-btn-icon"
+                onClick={onShare}
+                aria-label="Share room code"
+                title="Share room"
+              >
+                <ShareIcon />
+              </button>
+            </div>
+
+            {message && <p className="victory-notice-msg">{message}</p>}
+          </div>
         </div>
-
-        {message && <p className="victory-notice-msg">{message}</p>}
       </div>
     </div>
   );

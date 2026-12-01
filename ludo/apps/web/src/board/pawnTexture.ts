@@ -1,128 +1,460 @@
-import { Container, Graphics, Renderer, Texture } from 'pixi.js';
+import { Texture } from 'pixi.js';
+import type { Renderer } from 'pixi.js';
 import type { SeatStyle } from './palette';
 
 /**
- * Pawn art, drawn in the same 40x54 space as the original SVG so proportions,
- * plinth and gloss stay identical. Each seat is rendered once into a GPU
- * texture; every pawn on the board is a Sprite sharing that texture, which
- * keeps a move to a couple of draw calls and avoids re-tessellating vector art
- * on every frame (the cause of the jank in the SVG implementation).
+ * Mughal gold-inlaid lacquerware pawn artwork drawn in a 40x54 logical space
+ * (matching PAWN_TEXTURE_ASPECT) onto a high-DPI 2D canvas texture per seat.
+ * Keeping identical aspect and silhouette bounds preserves BoardScene scaling,
+ * compact socket clearance, and click hitAreas across all viewports.
  */
 const PAWN_W = 40;
 const PAWN_H = 54;
-const S = 2.5;
+const CANVAS_SCALE = 8; // 320 x 432 px canvas for crisp gold filigree downscaling
 
 type PawnPalette = {
-  head: string;
-  headDark: string;
-  body: string;
-  bodyLight: string;
-  base: string;
-  baseLight: string;
-  stroke: string;
-  rim: string;
+  /** Lacquer gradient stops (lit highlight -> rich mid -> deep shadow edge). */
+  lacquerHi: string;
+  lacquerMid: string;
+  lacquerDeep: string;
+  /** Enamel recess color for band dots, frieze arches & embossed motif shadow. */
+  enamelDark: string;
+  /** Crisp outer ink outline. */
+  ink: string;
+  /** Metallic gold inlay gradient stops. */
+  goldHi: string;
+  goldMid: string;
+  goldDeep: string;
+  /** Subtle edge stroke on gold inlay so it stays sharp on Amber/Gold pawns. */
+  goldEdge: string;
 };
 
 export const PAWN_PALETTES: readonly PawnPalette[] = [
+  // Seat 0: Ruby Crimson Lacquer
   {
-    head: '#ef4431',
-    headDark: '#a6160e',
-    body: '#e53322',
-    bodyLight: '#ff7b6b',
-    base: '#bd2115',
-    baseLight: '#f45e4d',
-    stroke: '#0e2440',
-    rim: '#ffe1dc',
+    lacquerHi: '#f44736',
+    lacquerMid: '#c61b14',
+    lacquerDeep: '#6c0806',
+    enamelDark: '#5d0907',
+    ink: '#240705',
+    goldHi: '#fff09c',
+    goldMid: '#f3be34',
+    goldDeep: '#a66806',
+    goldEdge: '#7a190c',
   },
+  // Seat 1: Emerald Lacquer
   {
-    head: '#188e61',
-    headDark: '#0b5136',
-    body: '#158258',
-    bodyLight: '#49c392',
-    base: '#0f6544',
-    baseLight: '#2da677',
-    stroke: '#0e2440',
-    rim: '#d9f7ea',
+    lacquerHi: '#24a36d',
+    lacquerMid: '#0d6d43',
+    lacquerDeep: '#04351e',
+    enamelDark: '#04361f',
+    ink: '#061d12',
+    goldHi: '#fff09c',
+    goldMid: '#f3be34',
+    goldDeep: '#a66806',
+    goldEdge: '#074026',
   },
+  // Seat 2: Saffron Amber Lacquer (rich burnt-gold body so pale gold filigree pops)
   {
-    head: '#ffc226',
-    headDark: '#bf7c05',
-    body: '#f7b618',
-    bodyLight: '#ffe885',
-    base: '#d8910a',
-    baseLight: '#ffd257',
-    stroke: '#0e2440',
-    rim: '#fff8d4',
+    lacquerHi: '#ffbe2c',
+    lacquerMid: '#de830d',
+    lacquerDeep: '#8c4403',
+    enamelDark: '#692f02',
+    ink: '#301402',
+    goldHi: '#fffad0',
+    goldMid: '#ffe26d',
+    goldDeep: '#d49a18',
+    goldEdge: '#753803',
   },
+  // Seat 3: Royal Sapphire Lacquer
   {
-    head: '#1d6fd1',
-    headDark: '#093b78',
-    body: '#1660b8',
-    bodyLight: '#68afff',
-    base: '#0f4991',
-    baseLight: '#3c8ce8',
-    stroke: '#0e2440',
-    rim: '#d9ecff',
+    lacquerHi: '#2c7fe2',
+    lacquerMid: '#0e52a3',
+    lacquerDeep: '#05255a',
+    enamelDark: '#06285f',
+    ink: '#061530',
+    goldHi: '#fff09c',
+    goldMid: '#f3be34',
+    goldDeep: '#a66806',
+    goldEdge: '#08336e',
   },
 ];
 
 export const PAWN_TEXTURE_ASPECT = PAWN_W / PAWN_H;
 
-function drawPawn(pal: PawnPalette): Graphics {
-  const g = new Graphics();
-  const p = (v: number) => v * S;
-
-  // Contact shadow on the tile.
-  g.ellipse(p(20), p(49.4), p(13.6), p(3.1)).fill({ color: '#06030f', alpha: 0.24 });
-
-  // Rounded plinth.
-  g.ellipse(p(20), p(44.6), p(15.6), p(5.7)).fill(pal.base).stroke({ width: p(1.5), color: pal.stroke });
-  g.ellipse(p(20), p(42.9), p(13.4), p(4.2)).fill({ color: pal.baseLight, alpha: 0.55 });
-  g.ellipse(p(20), p(43.4), p(12.2), p(2.6)).fill({ color: '#ffffff', alpha: 0.16 });
-
-  // Flared body (same path as the SVG).
-  g.moveTo(p(20), p(22.6));
-  g.bezierCurveTo(p(16.4), p(22.6), p(13.3), p(27.6), p(11.6), p(35));
-  g.bezierCurveTo(p(10.7), p(38.9), p(10.2), p(42), p(10.5), p(43.5));
-  g.bezierCurveTo(p(16.3), p(45.9), p(23.7), p(45.9), p(29.5), p(43.5));
-  g.bezierCurveTo(p(29.8), p(42), p(29.3), p(38.9), p(28.4), p(35));
-  g.bezierCurveTo(p(26.7), p(27.6), p(23.6), p(22.6), p(20), p(22.6));
-  g.closePath();
-  g.fill(pal.body).stroke({ width: p(1.7), color: pal.stroke });
-
-  // Vertical gloss down the body.
-  g.moveTo(p(15.4), p(27.4));
-  g.bezierCurveTo(p(13.7), p(31.4), p(12.6), p(35.1), p(12), p(37.8));
-  g.stroke({ width: p(2.8), color: '#ffffff', alpha: 0.45, cap: 'round' });
-
-  // Cream band around the skirt.
-  g.moveTo(p(11.4), p(37.2));
-  g.bezierCurveTo(p(16.5), p(39.4), p(23.5), p(39.4), p(28.6), p(37.2));
-  g.lineTo(p(29.1), p(41.4));
-  g.bezierCurveTo(p(23.2), p(44), p(16.8), p(44), p(10.9), p(41.4));
-  g.closePath();
-  g.fill('#f4e6c6').stroke({ width: p(1), color: pal.stroke });
-  g.moveTo(p(11.8), p(38.3));
-  g.bezierCurveTo(p(16.7), p(40.3), p(23.3), p(40.3), p(28.2), p(38.3));
-  g.stroke({ width: p(0.9), color: '#ffffff', alpha: 0.85, cap: 'round' });
-
-  // Lacquered head.
-  g.circle(p(20), p(14), p(11.2)).fill(pal.head).stroke({ width: p(1.6), color: pal.stroke });
-  g.circle(p(20), p(16.6), p(9.4)).fill({ color: pal.headDark, alpha: 0.35 });
-  g.circle(p(20), p(13.2), p(9.4)).fill({ color: pal.head, alpha: 0.9 });
-  g.ellipse(p(15.6), p(9.2), p(4.4), p(2.8)).fill({ color: '#ffffff', alpha: 0.8 });
-  g.circle(p(13.9), p(15), p(1.3)).fill({ color: '#ffffff', alpha: 0.42 });
-  g.circle(p(20), p(14), p(11.2)).stroke({ width: p(1.6), color: pal.stroke });
-
-  return g;
+/** Metallic horizontal/diagonal gold fill covering the given local rectangle. */
+function makeGoldGradient(
+  ctx: CanvasRenderingContext2D,
+  pal: PawnPalette,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number
+): CanvasGradient {
+  const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+  grad.addColorStop(0, pal.goldDeep);
+  grad.addColorStop(0.28, pal.goldMid);
+  grad.addColorStop(0.46, pal.goldHi);
+  grad.addColorStop(0.68, pal.goldMid);
+  grad.addColorStop(1, pal.goldDeep);
+  return grad;
 }
 
-/** One texture per seat, generated at 2x for crisp pawns on retina screens. */
-export function createPawnTextures(renderer: Renderer): Texture[] {
+/**
+ * Draw a symmetric 5-petal Mughal lotus plus lower diamond jewel centered at (cx, cy).
+ * Scale `sx`/`sy` allows slight vertical compression when projected onto curved surfaces.
+ */
+function traceLotusMotif(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  sx: number,
+  sy: number
+): void {
+  // Center vertical crown petal
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 5.2 * sy);
+  ctx.bezierCurveTo(cx + 1.55 * sx, cy - 3.3 * sy, cx + 1.45 * sx, cy - 1.1 * sy, cx, cy);
+  ctx.bezierCurveTo(cx - 1.45 * sx, cy - 1.1 * sy, cx - 1.55 * sx, cy - 3.3 * sy, cx, cy - 5.2 * sy);
+  ctx.closePath();
+
+  // Inner left & right petals
+  for (const dir of [-1, 1] as const) {
+    ctx.moveTo(cx + dir * 0.45 * sx, cy - 0.1 * sy);
+    ctx.bezierCurveTo(
+      cx + dir * 2.55 * sx,
+      cy - 1.2 * sy,
+      cx + dir * 3.55 * sx,
+      cy - 3.0 * sy,
+      cx + dir * 3.25 * sx,
+      cy - 4.35 * sy
+    );
+    ctx.bezierCurveTo(
+      cx + dir * 1.9 * sx,
+      cy - 3.55 * sy,
+      cx + dir * 1.15 * sx,
+      cy - 2.0 * sy,
+      cx + dir * 0.45 * sx,
+      cy - 0.1 * sy
+    );
+    ctx.closePath();
+
+    // Outer sweeping scroll petals
+    ctx.moveTo(cx + dir * 0.9 * sx, cy + 0.15 * sy);
+    ctx.bezierCurveTo(
+      cx + dir * 3.55 * sx,
+      cy - 0.15 * sy,
+      cx + dir * 5.2 * sx,
+      cy - 1.15 * sy,
+      cx + dir * 5.6 * sx,
+      cy - 2.65 * sy
+    );
+    ctx.bezierCurveTo(
+      cx + dir * 4.15 * sx,
+      cy - 2.35 * sy,
+      cx + dir * 2.45 * sx,
+      cy - 1.35 * sy,
+      cx + dir * 0.9 * sx,
+      cy + 0.15 * sy
+    );
+    ctx.closePath();
+  }
+
+  // Lower jewel diamond beneath lotus base
+  ctx.moveTo(cx, cy + 0.4 * sy);
+  ctx.lineTo(cx + 0.92 * sx, cy + 1.3 * sy);
+  ctx.lineTo(cx, cy + 2.2 * sy);
+  ctx.lineTo(cx - 0.92 * sx, cy + 1.3 * sy);
+  ctx.closePath();
+}
+
+function drawLotusInlay(
+  ctx: CanvasRenderingContext2D,
+  pal: PawnPalette,
+  cx: number,
+  cy: number,
+  sx: number,
+  sy: number
+): void {
+  // Subtle recessed dark drop for carved inlay depth
+  ctx.save();
+  traceLotusMotif(ctx, cx, cy + 0.28 * sy, sx, sy);
+  ctx.fillStyle = pal.enamelDark;
+  ctx.globalAlpha = 0.72;
+  ctx.fill();
+  ctx.restore();
+
+  traceLotusMotif(ctx, cx, cy, sx, sy);
+  ctx.fillStyle = makeGoldGradient(ctx, pal, cx - 5.5 * sx, cy - 4 * sy, cx + 5.5 * sx, cy + 2 * sy);
+  ctx.fill();
+  ctx.lineWidth = 0.34;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = pal.goldEdge;
+  ctx.stroke();
+}
+
+/** Trace the continuous flared bell skirt of the pawn (in 40x54 logical space). */
+function traceBodyPath(ctx: CanvasRenderingContext2D): void {
+  ctx.beginPath();
+  ctx.moveTo(14.0, 22.8);
+  ctx.bezierCurveTo(12.2, 27.6, 8.2, 34.4, 5.2, 41.6);
+  ctx.bezierCurveTo(3.9, 44.7, 3.6, 46.8, 4.9, 48.2);
+  ctx.bezierCurveTo(9.2, 51.3, 30.8, 51.3, 35.1, 48.2);
+  ctx.bezierCurveTo(36.4, 46.8, 36.1, 44.7, 34.8, 41.6);
+  ctx.bezierCurveTo(31.8, 34.4, 27.8, 27.6, 26.0, 22.8);
+  ctx.closePath();
+}
+
+/** Curved horizontal ribbon band spanning x=[xL, xR] dipping through (20, yMid). */
+function fillCurvedBand(
+  ctx: CanvasRenderingContext2D,
+  pal: PawnPalette,
+  xL: number,
+  xR: number,
+  yMid: number,
+  lift: number,
+  thickness: number
+): void {
+  const halfT = thickness / 2;
+  const cx = (xL + xR) / 2;
+  const yEdgeTop = yMid - halfT - lift;
+  const yEdgeBot = yMid + halfT - lift;
+
+  ctx.beginPath();
+  ctx.moveTo(xL, yEdgeTop);
+  ctx.quadraticCurveTo(cx, yMid - halfT + lift, xR, yEdgeTop);
+  ctx.lineTo(xR, yEdgeBot);
+  ctx.quadraticCurveTo(cx, yMid + halfT + lift, xL, yEdgeBot);
+  ctx.closePath();
+
+  ctx.fillStyle = makeGoldGradient(ctx, pal, xL, yMid, xR, yMid);
+  ctx.fill();
+  ctx.lineWidth = 0.38;
+  ctx.strokeStyle = pal.goldEdge;
+  ctx.stroke();
+}
+
+function drawPawnCanvas(pal: PawnPalette): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = PAWN_W * CANVAS_SCALE;
+  canvas.height = PAWN_H * CANVAS_SCALE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.scale(CANVAS_SCALE, CANVAS_SCALE);
+
+  // 1. Soft warm ground shadow under the base
+  const shadowGrad = ctx.createRadialGradient(20, 50.2, 4, 20, 50.2, 17);
+  shadowGrad.addColorStop(0, 'rgba(20, 11, 5, 0.34)');
+  shadowGrad.addColorStop(0.68, 'rgba(20, 11, 5, 0.16)');
+  shadowGrad.addColorStop(1, 'rgba(20, 11, 5, 0)');
+  ctx.fillStyle = shadowGrad;
+  ctx.beginPath();
+  ctx.ellipse(20, 50.4, 17.2, 3.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Flared Bell Skirt + Interior Shading & Inlay
+  ctx.save();
+  traceBodyPath(ctx);
+  ctx.clip();
+
+  // Base 3D lacquer cylinder shading
+  const bodyGrad = ctx.createRadialGradient(15.2, 31.5, 2.0, 19.6, 37.5, 22.0);
+  bodyGrad.addColorStop(0, pal.lacquerHi);
+  bodyGrad.addColorStop(0.45, pal.lacquerMid);
+  bodyGrad.addColorStop(1, pal.lacquerDeep);
+  ctx.fillStyle = bodyGrad;
+  ctx.fillRect(0, 21, PAWN_W, 32);
+
+  // Subtle right-edge rim shading for stronger conical separation
+  const edgeShade = ctx.createLinearGradient(3, 36, 37, 36);
+  edgeShade.addColorStop(0, 'rgba(0, 0, 0, 0.24)');
+  edgeShade.addColorStop(0.18, 'rgba(0, 0, 0, 0)');
+  edgeShade.addColorStop(0.75, 'rgba(0, 0, 0, 0)');
+  edgeShade.addColorStop(1, 'rgba(0, 0, 0, 0.36)');
+  ctx.fillStyle = edgeShade;
+  ctx.fillRect(0, 21, PAWN_W, 32);
+
+  // Chest lotus motif on the flared skirt
+  drawLotusInlay(ctx, pal, 20, 35.6, 1.32, 1.32);
+
+  // Lower Mughal gold scalloped frieze between two curved gold bands
+  // Darkened recessed backdrop for crisp separation around each scroll arch
+  ctx.beginPath();
+  ctx.moveTo(2, 39.3);
+  ctx.quadraticCurveTo(20, 44.3, 38, 39.3);
+  ctx.lineTo(38, 45.2);
+  ctx.quadraticCurveTo(20, 50.2, 2, 45.2);
+  ctx.closePath();
+  ctx.fillStyle = pal.enamelDark;
+  ctx.globalAlpha = 0.74;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Repeating curved scroll arches & jewel dots around the front skirt
+  const thetaPositions = [-0.98, -0.5, 0, 0.5, 0.98];
+  const friezeGold = makeGoldGradient(ctx, pal, 5, 44, 35, 44);
+  for (const theta of thetaPositions) {
+    const t = Math.sin(theta) / Math.sin(1.22); // normalized -0.9..0.9 across skirt width
+    const cosF = Math.max(0.44, Math.cos(theta));
+    const ax = 20 + t * 14.4;
+    const ay = 44.6 - t * t * 2.55;
+    const archW = 2.25 * cosF;
+    const archH = 2.3;
+
+    // Gold scalloped arch curl
+    ctx.beginPath();
+    ctx.moveTo(ax - archW, ay + 1.1);
+    ctx.bezierCurveTo(
+      ax - archW * 0.95,
+      ay - archH * 0.75,
+      ax + archW * 0.95,
+      ay - archH * 0.75,
+      ax + archW,
+      ay + 1.1
+    );
+    ctx.lineWidth = 0.88 * (0.74 + 0.26 * cosF);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = friezeGold;
+    ctx.stroke();
+
+    // Jewel dot nestled inside each arch
+    ctx.beginPath();
+    ctx.ellipse(ax, ay + 0.35, 0.72 * cosF, 0.7, 0, 0, Math.PI * 2);
+    ctx.fillStyle = friezeGold;
+    ctx.fill();
+
+    // Small diamond dot between neighboring arches
+    if (theta < 0.8) {
+      const nextT = Math.sin(theta + 0.25) / Math.sin(1.22);
+      const midX = 20 + nextT * 14.4;
+      const midY = 44.8 - nextT * nextT * 2.55;
+      ctx.beginPath();
+      ctx.arc(midX, midY, 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = pal.goldMid;
+      ctx.fill();
+    }
+  }
+
+  // Upper & lower golden trim bands bracketing the frieze
+  fillCurvedBand(ctx, pal, 2, 38, 41.8, 2.5, 1.45);
+  fillCurvedBand(ctx, pal, 2, 38, 47.4, 2.5, 1.55);
+
+  // Subtle vertical lacquer gloss down left side of skirt
+  const skirtGloss = ctx.createLinearGradient(9.2, 26, 15.2, 38);
+  skirtGloss.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+  skirtGloss.addColorStop(0.65, 'rgba(255, 255, 255, 0.12)');
+  skirtGloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = skirtGloss;
+  ctx.beginPath();
+  ctx.moveTo(14.5, 24.4);
+  ctx.bezierCurveTo(12.3, 29.8, 8.8, 36.8, 6.9, 44.0);
+  ctx.lineTo(10.8, 45.1);
+  ctx.bezierCurveTo(12.2, 38.0, 14.7, 30.8, 16.4, 24.8);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+
+  // Outer skirt ink contour
+  traceBodyPath(ctx);
+  ctx.lineWidth = 1.45;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = pal.ink;
+  ctx.stroke();
+
+  // 3. Golden Neck Ring bridging the head & flared skirt
+  ctx.beginPath();
+  ctx.moveTo(13.7, 21.8);
+  ctx.quadraticCurveTo(20, 24.1, 26.3, 21.8);
+  ctx.lineTo(26.6, 23.7);
+  ctx.quadraticCurveTo(20, 26.2, 13.4, 23.7);
+  ctx.closePath();
+  ctx.fillStyle = makeGoldGradient(ctx, pal, 13.4, 23, 26.6, 23);
+  ctx.fill();
+  ctx.lineWidth = 0.95;
+  ctx.strokeStyle = pal.ink;
+  ctx.stroke();
+
+  // 4. Spherical Head + Crown Lotus + Beaded Gold Collar
+  const headX = 20;
+  const headY = 13.3;
+  const headR = 10.6;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+  ctx.clip();
+
+  // 3D sphere radial lacquer shading
+  const headGrad = ctx.createRadialGradient(16.0, 8.2, 1.2, 20, 14.2, 14.0);
+  headGrad.addColorStop(0, pal.lacquerHi);
+  headGrad.addColorStop(0.48, pal.lacquerMid);
+  headGrad.addColorStop(1, pal.lacquerDeep);
+  ctx.fillStyle = headGrad;
+  ctx.fillRect(headX - headR - 1, headY - headR - 1, headR * 2 + 2, headR * 2 + 2);
+
+  // Curved beaded gold collar band near bottom equator of head
+  fillCurvedBand(ctx, pal, 8, 32, 20.6, 1.55, 2.75);
+
+  // Colored enamel dots along the gold collar band (foreshortened cleanly near sphere rim)
+  const collarThetas = [-0.94, -0.47, 0, 0.47, 0.94];
+  for (const theta of collarThetas) {
+    const t = Math.sin(theta) / Math.sin(1.15);
+    const cosF = Math.max(0.48, Math.cos(theta));
+    const dx = 20 + t * 9.1;
+    const dy = 20.6 - t * t * 1.48;
+    ctx.beginPath();
+    ctx.ellipse(dx, dy, 0.85 * cosF, 0.82, 0, 0, Math.PI * 2);
+    ctx.fillStyle = pal.enamelDark;
+    ctx.fill();
+    // Tiny upper catchlight dot
+    ctx.beginPath();
+    ctx.ellipse(dx - 0.15 * cosF, dy - 0.25, 0.3 * cosF, 0.24, 0, 0, Math.PI * 2);
+    ctx.fillStyle = pal.goldHi;
+    ctx.globalAlpha = 0.5;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // Crown Mughal lotus on the dome of the head
+  drawLotusInlay(ctx, pal, 20, 14.8, 1.15, 1.12);
+
+  // Glossy specular highlights on upper-left of sphere
+  ctx.save();
+  ctx.translate(15.2, 6.7);
+  ctx.rotate(-0.46);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 3.0, 1.35, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+  ctx.fill();
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.arc(12.2, 9.7, 0.92, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+  ctx.fill();
+
+  ctx.restore();
+
+  // Outer sphere ink contour
+  ctx.beginPath();
+  ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+  ctx.lineWidth = 1.45;
+  ctx.strokeStyle = pal.ink;
+  ctx.stroke();
+
+  return canvas;
+}
+
+/** One high-DPI Mughal lacquer pawn texture per seat, cached on the renderer. */
+export function createPawnTextures(_renderer: Renderer): Texture[] {
   return PAWN_PALETTES.map((pal) => {
-    const art = drawPawn(pal);
-    const texture = renderer.generateTexture({ target: art, resolution: 2, antialias: true });
-    art.destroy();
+    const canvas = drawPawnCanvas(pal);
+    const texture = Texture.from(canvas);
+    texture.source.scaleMode = 'linear';
+    texture.source.autoGenerateMipmaps = true;
+    texture.source.updateMipmaps();
     return texture;
   });
 }
