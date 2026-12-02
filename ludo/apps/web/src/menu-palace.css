@@ -754,3 +754,348 @@ dialog.palace-menu-modal-card::backdrop {
     padding: 10px 6px;
   }
 }
+
+/* --- Account, Auth Linking, Achievements & Match History Sections --------- */
+.profile-account-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(14, 34, 65, 0.92);
+  border: 1.4px solid rgba(242, 196, 90, 0.52);
+}
+
+.profile-account-banner.is-google {
+  border-color: rgba(65, 203, 134, 0.65);
+  background: rgba(12, 42, 56, 0.9);
+}
+
+.profile-account-id {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.profile-account-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-account-meta strong {
+  font-size: 0.95rem;
+  color: #f8eed9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-account-status-chip {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #b7c8e2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-account-banner.is-google .profile-account-status-chip {
+  color: #8ce9b5;
+}
+
+.profile-auth-action-btn {
+  flex: 0 0 auto;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1.4px solid #f2c45a;
+  background: rgba(242, 196, 90, 0.14);
+  color: #fbecc6;
+  font-family: 'Sora', system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.profile-auth-action-btn.is-primary-google {
+  background: #fbf3e3;
+  color: #162338;
+  border-color: #ecd7ad;
+}
+
+.profile-auth-action-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.profile-auth-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.profile-xp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: rgba(9, 24, 48, 0.84);
+  border: 1.2px solid rgba(242, 196, 90, 0.34);
+}
+
+.profile-xp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #f4c459;
+}
+
+.profile-xp-track {
+  height: 9px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.profile-xp-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f0b336 0%, #ffe28c 100%);
+  transition: width 0.25s ease;
+}
+
+.profile-meta-dates {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.73rem;
+  color: #9bb1cf;
+}
+
+.profile-section-heading {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f2c45a;
+}
+
+.profile-achievements-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.profile-achievement-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1.2px solid rgba(164, 184, 214, 0.22);
+  background: rgba(11, 27, 52, 0.65);
+  opacity: 0.66;
+}
+
+.profile-achievement-card.is-unlocked {
+  opacity: 1;
+  border-color: rgba(242, 196, 90, 0.65);
+  background: rgba(27, 56, 94, 0.78);
+}
+
+.profile-achievement-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f8eed9;
+}
+
+.profile-achievement-desc {
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: #b4c6df;
+}
+
+.profile-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profile-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(10, 24, 46, 0.78);
+  border: 1px solid rgba(242, 196, 90, 0.24);
+  font-size: 0.78rem;
+}
+
+.profile-history-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-history-left strong {
+  color: #f7eed9;
+}
+
+.profile-history-left span {
+  font-size: 0.71rem;
+  color: #9cb0cc;
+}
+
+.profile-history-xp {
+  font-weight: 700;
+  color: #f2c45a;
+  white-space: nowrap;
+}
+
+/* --- Account Conflict Resolution Modal ------------------------------------ */
+.account-link-body {
+  gap: 14px;
+}
+
+.account-link-intro {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #d6e1f2;
+}
+
+.account-link-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.account-link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(10, 25, 48, 0.88);
+  border: 1.4px solid rgba(242, 196, 90, 0.38);
+}
+
+.account-link-card.is-google {
+  border-color: rgba(88, 210, 145, 0.56);
+}
+
+.account-link-badge {
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(242, 196, 90, 0.16);
+  color: #f4c459;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.account-link-card.is-google .account-link-badge {
+  background: rgba(54, 179, 114, 0.2);
+  color: #8eeab8;
+}
+
+.account-link-profile-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.account-link-profile-row > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.account-link-profile-row strong {
+  font-size: 0.88rem;
+  color: #f8eed9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-link-profile-row span {
+  font-size: 0.72rem;
+  color: #a9bcd7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-link-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #e6eefb;
+}
+
+.account-link-metrics span {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.account-link-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.account-link-secondary-btn,
+.account-link-cancel-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-family: 'Sora', system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.account-link-secondary-btn {
+  background: rgba(20, 46, 84, 0.9);
+  border: 1.4px solid rgba(242, 196, 90, 0.56);
+  color: #f6eed9;
+}
+
+.account-link-cancel-btn {
+  background: transparent;
+  border: 1px solid rgba(180, 198, 224, 0.28);
+  color: #b7c8e2;
+  font-weight: 600;
+}
+
+@media (max-width: 520px) {
+  .profile-achievements-grid,
+  .account-link-compare-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-account-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

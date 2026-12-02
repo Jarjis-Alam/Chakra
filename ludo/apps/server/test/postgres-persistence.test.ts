@@ -39,7 +39,15 @@ describe('PostgreSQL schema initialization', () => {
         [schema]
       );
       const names = tables.rows.map((row) => row.table_name as string).sort();
-      expect(names).toEqual(['game_rooms', 'player_sessions', 'player_stats']);
+      expect(names).toEqual([
+        'game_rooms',
+        'match_participants',
+        'match_results',
+        'player_achievements',
+        'player_profiles',
+        'player_sessions',
+        'player_stats',
+      ]);
     } finally {
       await Promise.all(pools.map((pool) => pool.end()));
       await admin.query(`DROP SCHEMA "${schema}" CASCADE`);

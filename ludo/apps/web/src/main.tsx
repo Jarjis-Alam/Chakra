@@ -71,6 +71,22 @@ import {
   SpeakerIcon,
 } from './AppIcons';
 import { Modal } from './Modal';
+import { WelcomeScreen } from './WelcomeScreen';
+import { AccountLinkModal } from './AccountLinkModal';
+import {
+  consumeOAuthUrlFeedback,
+  isSupabaseConfigured,
+  signInWithGoogleOAuth,
+  signOutSupabase,
+  supabase,
+  type AccountType,
+  type AchievementItem,
+  type ActiveMatchInfo,
+  type LinkConflictData,
+  type MatchHistoryItem,
+  type PlayerProfileAccount,
+  type SupabaseAuthSession,
+} from './supabaseClient';
 import type { TurnPhase } from './TurnIndicatorBar';
 import { Button } from '@astryxdesign/core/Button';
 import { Theme } from '@astryxdesign/core/theme';
@@ -184,6 +200,24 @@ const colorHex: Record<string, string> = {
   green: '#08A66A',
   yellow: '#FFAA13',
   blue: '#3978F6',
+};
+
+const ACHIEVEMENT_MILESTONES: ReadonlyArray<{ key: string; title: string; description: string }> = [
+  { key: 'first_match', title: 'Palace Debut', description: 'Complete your first Chakra match' },
+  { key: 'first_win', title: 'Royal Victor', description: 'Win your first Chakra match' },
+  { key: 'capture_ace', title: 'Tactical Striker', description: 'Capture 5 opponent pawns' },
+  { key: 'veteran_5', title: 'Court Regular', description: 'Play 5 Chakra matches' },
+  { key: 'crown_collector', title: "Maharaja's Favor", description: 'Reach 5 victories' },
+  { key: 'level_5', title: 'High Noble', description: 'Reach Player Level 5' },
+];
+
+const formatShortDate = (ms?: number): string => {
+  if (!ms) return '—';
+  try {
+    return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  } catch {
+    return '—';
+  }
 };
 
 const triggerHaptic = (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' = 'light') => {
@@ -641,6 +675,25 @@ function App() {
   const isDesktop = useIsDesktop();
   const [name, setName] = useState(localStorage.getItem('ludo_player_name') || '');
   const [avatarId, setAvatarId] = useState<string>(() => resolveAvatarId(localStorage.getItem('ludo_avatar_id') || 'raja'));
+  const [authSession, setAuthSession] = useState<SupabaseAuthSession | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authCancelled, setAuthCancelled] = useState(false);
+  const [accountType, setAccountType] = useState<AccountType>('guest');
+  const [accountProfile, setAccountProfile] = useState<PlayerProfileAccount | null>(null);
+  const [achievements, setAchievements] = useState<AchievementItem[]>([]);
+  const [matchHistory, setMatchHistory] = useState<MatchHistoryItem[]>([]);
+  const [activeMatch, setActiveMatch] = useState<ActiveMatchInfo | null>(null);
+  const [linkConflict, setLinkConflict] = useState<LinkConflictData | null>(null);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [hasEnteredApp, setHasEnteredApp] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('room')) return true;
+    const saved = localStorage.getItem('chakra_entry_mode');
+    return saved === 'guest' || saved === 'google';
+  });
   const [myStats, setMyStats] = useState<PlayerStatsRecord | null>(null);
   const [leaderboard, setLeaderboard] = useState<PlayerStatsRecord[]>([]);
   const [seatReactions, setSeatReactions] = useState<Record<number, TableReaction | undefined>>({});
@@ -741,7 +794,14 @@ function App() {
   const refreshProfileAndLeaderboard = useCallback(() => {
     if (socket.connected) {
       socket.emit('get_profile_stats', {}, (res: any) => {
-        if (res?.ok && res.stats) setMyStats(res.stats);
+        if (res?.ok) {
+          if (res.stats) setMyStats(res.stats);
+          if (res.profile) setAccountProfile(res.profile);
+          if (res.profile?.accountType) setAccountType(res.profile.accountType);
+          if (Array.isArray(res.achievements)) setAchievements(res.achievements);
+          if (Array.isArray(res.matchHistory)) setMatchHistory(res.matchHistory);
+          if ('activeMatch' in res) setActiveMatch(res.activeMatch || null);
+        }
       });
       socket.emit('get_leaderboard', { limit: 20 }, (res: any) => {
         if (res?.ok && Array.isArray(res.entries)) setLeaderboard(res.entries);
@@ -758,7 +818,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (infoSheet === 'leaderboard' || infoSheet === 'stats' || snapshot?.status === 'finished') {
+    if (infoSheet === 'leaderboard' || infoSheet === 'stats' || infoSheet === 'profile' || snapshot?.status === 'finished') {
       refreshProfileAndLeaderboard();
     }
   }, [infoSheet, snapshot?.status, refreshProfileAndLeaderboard]);
@@ -1166,6 +1226,146 @@ function App() {
         message: 'A player reconnected to the match.',
       });
     };
+    const applyAccountBundle = (data: any) => {
+      if (!data || typeof data !== 'object') return;
+      if (data.stats) setMyStats(data.stats);
+      if (data.profile) {
+        setAccountProfile(data.profile);
+        if (data.profile.accountType) {
+          setAccountType(data.profile.accountType);
+          if (data.profile.accountType === 'google') {
+            localStorage.setItem('chakra_entry_mode', 'google');
+            setHasEnteredApp(true);
+            setAuthLoading(false);
+          }
+        }
+        if (data.profile.username && data.profile.username !== 'Guest') {
+          setName(data.profile.username);
+        }
+        if (data.profile.avatarId) {
+          setAvatarId(resolveAvatarId(data.profile.avatarId));
+        }
+      } else if (data.accountType) {
+        setAccountType(data.accountType);
+      }
+      if (Array.isArray(data.achievements)) {
+        setAchievements(data.achievements);
+      }
+      if (Array.isArray(data.matchHistory)) {
+        setMatchHistory(data.matchHistory);
+      }
+      if ('activeMatch' in data) {
+        const recovered: ActiveMatchInfo | null = data.activeMatch || null;
+        setActiveMatch(recovered);
+        if (
+          recovered &&
+          recovered.status === 'playing' &&
+          !snapshotRef.current &&
+          !localStorage.getItem('ludo-room') &&
+          socket.connected
+        ) {
+          localStorage.setItem('ludo-room', recovered.roomCode);
+          socket.emit('request_game_state', recovered.roomCode, (res: any) => {
+            setRestoringSession(false);
+            if (res?.ok && res.state) {
+              setSnapshot(res.state);
+            }
+          });
+        }
+      }
+      if (data.linkConflict && (data.linkConflict.status === 'conflict' || data.linkConflict.requiresDecision)) {
+        setLinkConflict(data.linkConflict);
+        setAuthLoading(false);
+      }
+    };
+
+    const syncWithAccessToken = async (
+      accessToken: string,
+      decision: 'auto' | 'merge_guest' | 'use_account' = 'auto'
+    ) => {
+      setAuthLoading(true);
+      setAuthError(null);
+      if (socket.connected) {
+        socket.emit('auth_sync', { accessToken, decision }, (res: any) => {
+          setAuthLoading(false);
+          if (!res?.ok) {
+            setAuthError(res?.error || 'Could not verify account session.');
+            if (res?.code === 'SESSION_EXPIRED' || res?.code === 'INVALID_TOKEN') {
+              (socket.auth as Record<string, unknown>).accessToken = '';
+              void signOutSupabase();
+              setAuthSession(null);
+            }
+            return;
+          }
+          if (res.status === 'conflict' || res.requiresDecision) {
+            setLinkConflict({
+              status: 'conflict',
+              requiresDecision: true,
+              profile: res.profile,
+              guestProfile: res.guestProfile,
+            });
+            return;
+          }
+          setLinkConflict(null);
+          applyAccountBundle(res);
+        });
+        return;
+      }
+
+      try {
+        const serverUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
+        const resp = await fetch(`${serverUrl}/api/auth/session`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            sessionToken: localStorage.getItem('ludo-session') || undefined,
+            decision,
+          }),
+        });
+        const res = await resp.json();
+        setAuthLoading(false);
+        if (!resp.ok || !res?.ok) {
+          setAuthError(res?.error || 'Could not verify account session.');
+          return;
+        }
+        if (res.status === 'conflict' || res.requiresDecision) {
+          setLinkConflict({
+            status: 'conflict',
+            requiresDecision: true,
+            profile: res.profile,
+            guestProfile: res.guestProfile,
+          });
+          return;
+        }
+        setLinkConflict(null);
+        applyAccountBundle(res);
+      } catch {
+        setAuthLoading(false);
+        setAuthError('Unable to reach game server for account sync.');
+      }
+    };
+
+    const handleSession = (data: any) => {
+      onSession(data);
+      if (data?.sessionToken) {
+        (socket.auth as Record<string, unknown>).sessionToken = data.sessionToken;
+      }
+      applyAccountBundle(data);
+    };
+
+    const onAuthError = (err: { code?: string; message?: string }) => {
+      setAuthLoading(false);
+      setAuthError(err?.message || 'Your session has expired. Please sign in again or continue as Guest.');
+      if (err?.code === 'SESSION_EXPIRED' || err?.code === 'INVALID_TOKEN') {
+        (socket.auth as Record<string, unknown>).accessToken = '';
+        void signOutSupabase();
+        setAuthSession(null);
+      }
+    };
+
     const onConnect = () => {
       setConnected(true);
       setMessage('');
@@ -1197,7 +1397,8 @@ function App() {
       setMessage('Connecting to game server…');
     };
 
-    socket.on('session', onSession);
+    socket.on('session', handleSession);
+    socket.on('auth_error', onAuthError);
     socket.on('lobby_updated', onState);
     socket.on('room_state', onState);
     socket.on('game_started', onState);
@@ -1213,10 +1414,75 @@ function App() {
     socket.on('disconnect', onDisconnect);
     socket.on('connect_error', onConnectError);
 
-    // Auto-connect on mount so page refreshes recover session and active match
-    if (!socket.connected) {
-      socket.connect();
+    let lastSyncedAccessToken = '';
+    const oauthFeedback = consumeOAuthUrlFeedback();
+    if (oauthFeedback) {
+      setAuthCancelled(Boolean(oauthFeedback.cancelled));
+      setAuthError(oauthFeedback.error || null);
+      setAuthLoading(false);
     }
+
+    (socket.auth as Record<string, unknown>).sessionToken = localStorage.getItem('ludo-session') || '';
+
+    let authSubscription: { unsubscribe: () => void } | null = null;
+    if (!supabase) {
+      if (!socket.connected) {
+        socket.connect();
+      }
+    } else {
+      const hasOAuthHash =
+        typeof window !== 'undefined' &&
+        (window.location.hash.includes('access_token=') || window.location.search.includes('code='));
+      if (hasOAuthHash) {
+        setAuthLoading(true);
+      }
+
+      supabase.auth
+        .getSession()
+        .then(({ data, error }) => {
+          if (error) {
+            setAuthLoading(false);
+            setAuthError(error.message || 'Session restoration failed.');
+          } else if (data?.session?.access_token) {
+            lastSyncedAccessToken = data.session.access_token;
+            setAuthSession(data.session);
+            (socket.auth as Record<string, unknown>).accessToken = data.session.access_token;
+            setHasEnteredApp(true);
+            setAuthLoading(false);
+            if (socket.connected) {
+              void syncWithAccessToken(data.session.access_token, 'auto');
+            }
+          } else {
+            setAuthLoading(false);
+          }
+          if (!socket.connected) {
+            socket.connect();
+          }
+        })
+        .catch(() => {
+          setAuthLoading(false);
+          if (!socket.connected) socket.connect();
+        });
+
+      const sub = supabase.auth.onAuthStateChange((event, nextSession) => {
+        if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && nextSession?.access_token) {
+          setAuthSession(nextSession);
+          (socket.auth as Record<string, unknown>).accessToken = nextSession.access_token;
+          setAuthCancelled(false);
+          setAuthError(null);
+          if (nextSession.access_token !== lastSyncedAccessToken) {
+            lastSyncedAccessToken = nextSession.access_token;
+            void syncWithAccessToken(nextSession.access_token, 'auto');
+          }
+        } else if (event === 'SIGNED_OUT') {
+          lastSyncedAccessToken = '';
+          (socket.auth as Record<string, unknown>).accessToken = '';
+          setAuthSession(null);
+        }
+      });
+      authSubscription = sub.data.subscription;
+    }
+
     if (typeof window !== 'undefined') {
       (window as any).__SET_MOCK_SNAPSHOT__ = (s: Snapshot & { __mockElimination?: EliminationEvent | null }) => {
         setSessionId(s.players[0]?.id || 'p1');
@@ -1231,7 +1497,9 @@ function App() {
       (window as any).__SOCKET__ = socket;
     }
     return () => {
-      socket.off('session', onSession);
+      authSubscription?.unsubscribe();
+      socket.off('session', handleSession);
+      socket.off('auth_error', onAuthError);
       socket.off('lobby_updated', onState);
       socket.off('room_state', onState);
       socket.off('game_started', onState);
@@ -1355,9 +1623,164 @@ function App() {
   const saveProfile = (nextName = name.trim(), nextAvatar = avatarId) => {
     if (socket.connected) {
       socket.emit('update_profile', { name: nextName || 'Jarvis', avatarId: nextAvatar }, (res: any) => {
-        if (res?.ok && res.profile?.stats) setMyStats(res.profile.stats);
+        if (res?.ok) {
+          if (res.profile?.stats) setMyStats(res.profile.stats);
+          if (res.profile?.account) setAccountProfile(res.profile.account);
+        }
       });
+    } else if (authSession?.access_token) {
+      const serverUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
+      fetch(`${serverUrl}/api/profile`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authSession.access_token}`,
+        },
+        body: JSON.stringify({ username: nextName || 'Jarvis', avatarId: nextAvatar }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.ok) {
+            if (data.stats) setMyStats(data.stats);
+            if (data.profile) setAccountProfile(data.profile);
+          }
+        })
+        .catch(() => {});
     }
+  };
+
+  const handleGoogleSignIn = async () => {
+    triggerHaptic('light');
+    setAuthError(null);
+    setAuthCancelled(false);
+    setAuthLoading(true);
+    const res = await signInWithGoogleOAuth();
+    if (!res.ok) {
+      setAuthLoading(false);
+      setAuthCancelled(Boolean(res.cancelled));
+      setAuthError(res.error || 'Could not start Google sign-in.');
+    }
+  };
+
+  const handleContinueGuest = () => {
+    triggerHaptic('light');
+    setAuthError(null);
+    setAuthCancelled(false);
+    localStorage.setItem('chakra_entry_mode', 'guest');
+    setHasEnteredApp(true);
+  };
+
+  const handleResolveAccountLink = (decision: 'merge_guest' | 'use_account') => {
+    const token = authSession?.access_token || ((socket.auth as Record<string, unknown>).accessToken as string) || '';
+    if (!token) {
+      setLinkError('Missing authenticated session token. Please sign in again.');
+      return;
+    }
+    setLinkBusy(true);
+    setLinkError(null);
+
+    const finalize = (data: any) => {
+      setLinkBusy(false);
+      if (!data?.ok) {
+        setLinkError(data?.error || 'Could not complete account linking.');
+        return;
+      }
+      setLinkConflict(null);
+      if (data.stats) setMyStats(data.stats);
+      if (data.profile) {
+        setAccountProfile(data.profile);
+        setAccountType('google');
+        if (data.profile.username && data.profile.username !== 'Guest') setName(data.profile.username);
+        if (data.profile.avatarId) setAvatarId(resolveAvatarId(data.profile.avatarId));
+      }
+      if (Array.isArray(data.achievements)) setAchievements(data.achievements);
+      if (Array.isArray(data.matchHistory)) setMatchHistory(data.matchHistory);
+      if ('activeMatch' in data) setActiveMatch(data.activeMatch || null);
+      localStorage.setItem('chakra_entry_mode', 'google');
+      setHasEnteredApp(true);
+    };
+
+    if (socket.connected) {
+      socket.emit('resolve_account_link', { accessToken: token, decision }, finalize);
+      return;
+    }
+    const serverUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
+    fetch(`${serverUrl}/api/auth/link-resolve`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        sessionToken: localStorage.getItem('ludo-session') || undefined,
+        decision,
+      }),
+    })
+      .then((r) => r.json())
+      .then(finalize)
+      .catch(() => {
+        setLinkBusy(false);
+        setLinkError('Server unreachable while resolving account link.');
+      });
+  };
+
+  const handleCancelAccountLink = async () => {
+    setLinkConflict(null);
+    setLinkError(null);
+    setAuthLoading(false);
+    (socket.auth as Record<string, unknown>).accessToken = '';
+    setAuthSession(null);
+    await signOutSupabase();
+  };
+
+  const handleLogout = async () => {
+    triggerHaptic('light');
+    setInfoSheet(null);
+    if (snapshot) {
+      socket.emit('leave_room', snapshot.roomCode);
+      setSnapshot(null);
+    }
+    await signOutSupabase();
+    (socket.auth as Record<string, unknown>).accessToken = '';
+    setAuthSession(null);
+    setAccountType('guest');
+    setAccountProfile(null);
+    setAchievements([]);
+    setMatchHistory([]);
+    setActiveMatch(null);
+    setMyStats(null);
+    localStorage.removeItem('ludo-room');
+    localStorage.removeItem('chakra_entry_mode');
+    if (socket.connected) {
+      socket.emit('auth_logout', {}, (res: any) => {
+        if (res?.sessionToken) {
+          localStorage.setItem('ludo-session', res.sessionToken);
+          (socket.auth as Record<string, unknown>).sessionToken = res.sessionToken;
+        }
+        if (res?.playerId) setSessionId(res.playerId);
+      });
+    } else {
+      localStorage.removeItem('ludo-session');
+      (socket.auth as Record<string, unknown>).sessionToken = '';
+    }
+    setHasEnteredApp(false);
+  };
+
+  const resumeRecoveredMatch = (roomCode: string) => {
+    if (!roomCode) return;
+    localStorage.setItem('ludo-room', roomCode);
+    setRestoringSession(true);
+    connect();
+    socket.emit('request_game_state', roomCode, (res: any) => {
+      setRestoringSession(false);
+      if (res?.ok && res.state) {
+        setSnapshot(res.state);
+      } else {
+        localStorage.removeItem('ludo-room');
+        setActiveMatch(null);
+        setMessage(res?.error || 'That match has already ended.');
+      }
+    });
   };
 
   const join = () => {
@@ -1398,6 +1821,7 @@ function App() {
     if (snapshot)
       socket.emit('leave_room', snapshot.roomCode, () => {
         localStorage.removeItem('ludo-room');
+        setActiveMatch(null);
         setEntryMode(null);
         setInfoSheet(null);
         setShareModalOpen(false);
@@ -1874,6 +2298,35 @@ function App() {
   }
 
   // =========================================================================
+  // VIEW 0: WELCOME / CHAKRA SIGN-IN ENTRANCE
+  // =========================================================================
+  if (!snapshot && !hasEnteredApp && !restoringSession) {
+    return (
+      <>
+        <WelcomeScreen
+          loading={authLoading}
+          error={authError}
+          cancelled={authCancelled}
+          isConfigured={isSupabaseConfigured}
+          onGoogleLogin={handleGoogleSignIn}
+          onContinueGuest={handleContinueGuest}
+          onDismissNotice={() => {
+            setAuthError(null);
+            setAuthCancelled(false);
+          }}
+        />
+        <AccountLinkModal
+          conflict={linkConflict}
+          busy={linkBusy}
+          error={linkError}
+          onChooseDecision={handleResolveAccountLink}
+          onCancel={handleCancelAccountLink}
+        />
+      </>
+    );
+  }
+
+  // =========================================================================
   // VIEW 1: HOME (Palace royal landing)
   // =========================================================================
   if (!snapshot) {
@@ -1881,8 +2334,8 @@ function App() {
     const entryBusy = entryMode === 'join' ? isJoining : isCreating;
     const entryReady = entryMode === 'join' ? canJoin && roomInput.trim().length === 6 : canJoin;
     const profileDisplayName = name.trim() || 'Jarvis';
-    const profileXp = myStats?.xp ?? 0;
-    const profileLevel = 1 + Math.floor(profileXp / 150);
+    const profileXp = accountProfile?.xp ?? myStats?.xp ?? 0;
+    const profileLevel = accountProfile?.level ?? 1 + Math.floor(profileXp / 150);
     const profileXpPct = Math.round(((profileXp % 150) / 150) * 100);
     const infoTitleMap: Record<'rules' | 'leaderboard' | 'stats' | 'profile', string> = {
       leaderboard: 'Leaderboard',
@@ -1967,6 +2420,87 @@ function App() {
               </button>
             </div>
           </header>
+
+          <div className="home-account-bar">
+            <button
+              type="button"
+              className={`home-auth-pill ${accountType === 'google' ? 'is-synced' : ''}`}
+              onClick={() => (accountType === 'google' ? setInfoSheet('profile') : void handleGoogleSignIn())}
+              title={accountType === 'google' ? `Signed in (${accountProfile?.email || profileDisplayName})` : 'Sign in with Google'}
+              aria-label={accountType === 'google' ? 'Google account connected' : 'Sign in with Google'}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                {accountType === 'google' ? (
+                  <path
+                    fill="currentColor"
+                    d="M12 2 4 5.5v5.6c0 5.1 3.4 9.8 8 10.9 4.6-1.1 8-5.8 8-10.9V5.5L12 2Zm-1.1 13.3-3.2-3.2 1.4-1.4 1.8 1.8 4-4 1.4 1.4-5.4 5.4Z"
+                  />
+                ) : (
+                  <>
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.02c-1.08.72-2.45 1.15-4.05 1.15-3.12 0-5.77-2.11-6.72-4.96H1.27v3.12A11.99 11.99 0 0 0 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.26A7.19 7.19 0 0 1 4.9 12c0-.79.14-1.56.38-2.26V6.62H1.27A11.99 11.99 0 0 0 0 12c0 1.93.46 3.76 1.27 5.38l4.01-3.12Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.27 6.62l4.01 3.12C6.23 6.88 8.88 4.77 12 4.77Z"
+                    />
+                  </>
+                )}
+              </svg>
+              <span className="home-auth-pill-label">
+                {accountType === 'google'
+                  ? 'Google Synced · Account'
+                  : authLoading
+                    ? 'Connecting with Google…'
+                    : 'Guest Mode · Sign in with Google'}
+              </span>
+            </button>
+          </div>
+
+          {authError && (
+            <div className="home-recovery-strip is-warning" role="alert">
+              <div className="home-recovery-text">
+                <strong>Account Notice</strong>
+                <span>{authError}</span>
+              </div>
+              <button
+                type="button"
+                className="home-recovery-btn"
+                onClick={() => setAuthError(null)}
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {activeMatch && (
+            <div className="home-recovery-strip" role="status">
+              <div className="home-recovery-text">
+                <strong>Active Match Ready · Room #{activeMatch.roomCode}</strong>
+                <span>
+                  {activeMatch.status === 'playing'
+                    ? `Match in progress (v${activeMatch.version}) — resume right where you left off.`
+                    : `Waiting room open with ${activeMatch.playerCount} player(s).`}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="home-recovery-btn"
+                onClick={() => resumeRecoveredMatch(activeMatch.roomCode)}
+              >
+                Resume Match
+              </button>
+            </div>
+          )}
 
           {/* Centered Stage: Lotus Crest + Ludo Wordmark + Pawns/Die Court + CTAs + 4 Feature Cards */}
           <section className="home-stage">
@@ -2273,6 +2807,70 @@ function App() {
               </div>
             ) : infoSheet === 'profile' ? (
               <div className="rv-entry">
+                <div className={`profile-account-banner ${accountType === 'google' ? 'is-google' : ''}`}>
+                  <div className="profile-account-id">
+                    <PlayerAvatar
+                      seat={0}
+                      avatarId={avatarId}
+                      name={profileDisplayName}
+                      size={44}
+                      showCrown={false}
+                      showSeatBadge={false}
+                    />
+                    <div className="profile-account-meta">
+                      <strong>{profileDisplayName}</strong>
+                      <span className="profile-account-status-chip">
+                        {accountType === 'google'
+                          ? `Google Linked${accountProfile?.email ? ` · ${accountProfile.email}` : ''}`
+                          : 'Guest Profile (saved locally)'}
+                      </span>
+                    </div>
+                  </div>
+                  {accountType === 'google' ? (
+                    <button
+                      type="button"
+                      className="profile-auth-action-btn"
+                      onClick={() => void handleLogout()}
+                    >
+                      Sign Out
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="profile-auth-action-btn is-primary-google"
+                      disabled={authLoading}
+                      onClick={() => void handleGoogleSignIn()}
+                    >
+                      {authLoading ? 'Connecting…' : 'Link Google'}
+                    </button>
+                  )}
+                </div>
+
+                <div className="profile-xp-panel">
+                  <div className="profile-xp-top">
+                    <span>Level {accountProfile?.level ?? profileLevel}</span>
+                    <span>{accountProfile?.xp ?? profileXp} XP · {profileXpPct}% to next</span>
+                  </div>
+                  <div className="profile-xp-track" aria-hidden="true">
+                    <div className="profile-xp-fill" style={{ width: `${profileXpPct}%` }} />
+                  </div>
+                  <div className="profile-meta-dates">
+                    <span>
+                      {accountProfile?.totalGames ?? myStats?.matchesPlayed ?? 0} Games ·{' '}
+                      {accountProfile?.wins ?? myStats?.wins ?? 0}W /{' '}
+                      {accountProfile?.losses ?? Math.max(0, (myStats?.matchesPlayed ?? 0) - (myStats?.wins ?? 0))}L (
+                      {accountProfile?.winRate ??
+                        ((myStats?.matchesPlayed ?? 0) > 0
+                          ? Math.round(((myStats?.wins ?? 0) / (myStats?.matchesPlayed ?? 1)) * 100)
+                          : 0)}
+                      % WR)
+                    </span>
+                    <span>
+                      Joined {formatShortDate(accountProfile?.createdAt)}
+                    </span>
+                  </div>
+                </div>
+
                 <label className="rv-field">
                   <span className="entry-field-label">
                     <EntryUserIconSvg />
@@ -2325,9 +2923,43 @@ function App() {
                     })}
                   </div>
                 </div>
-                <p className="home-modal-hint">
-                  Your name and chosen portrait appear on Homepage, Lobby seats, Match cards, and Victory podiums.
-                </p>
+
+                <p className="profile-section-heading">Achievements ({achievements.length}/{ACHIEVEMENT_MILESTONES.length})</p>
+                <div className="profile-achievements-grid">
+                  {ACHIEVEMENT_MILESTONES.map((m) => {
+                    const unlocked = achievements.find((a) => a.key === m.key);
+                    return (
+                      <div key={m.key} className={`profile-achievement-card ${unlocked ? 'is-unlocked' : ''}`}>
+                        <span className="profile-achievement-title">
+                          {unlocked ? '★ ' : ''}{m.title}
+                        </span>
+                        <span className="profile-achievement-desc">{m.description}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {matchHistory.length > 0 && (
+                  <>
+                    <p className="profile-section-heading">Recent Matches</p>
+                    <ul className="profile-history-list">
+                      {matchHistory.slice(0, 5).map((item) => (
+                        <li key={item.matchId} className="profile-history-row">
+                          <div className="profile-history-left">
+                            <strong>
+                              Room #{item.roomCode} · {item.isWinner ? 'Victory' : item.rank ? `Rank #${item.rank}` : 'Finished'}
+                            </strong>
+                            <span>
+                              {item.captures} captures · {formatShortDate(item.finishedAt)}
+                            </span>
+                          </div>
+                          <span className="profile-history-xp">+{item.xpAwarded} XP</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+
                 <Button
                   className="rv-entry-submit"
                   variant="primary"
@@ -2350,6 +2982,14 @@ function App() {
               </ol>
             )}
           </Modal>
+
+          <AccountLinkModal
+            conflict={linkConflict}
+            busy={linkBusy}
+            error={linkError}
+            onChooseDecision={handleResolveAccountLink}
+            onCancel={handleCancelAccountLink}
+          />
 
           {renderModals()}
         </main>

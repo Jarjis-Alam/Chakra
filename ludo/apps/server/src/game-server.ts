@@ -20,7 +20,25 @@ import {
   DEFAULT_TURN_DURATION_MS,
   TURN_DURATION_OPTIONS,
 } from '@ludo/game-engine';
-import type { Persistence, PersistedRoom, PlayerStatsRecord } from './persistence.js';
+import type {
+  AccountType,
+  AchievementRecord,
+  LinkAccountResponse,
+  MatchHistoryRecord,
+  MatchParticipantResult,
+  Persistence,
+  PersistedRoom,
+  PlayerProfile,
+  PlayerStatsRecord,
+} from './persistence.js';
+import { computeLevel, computeWinRate } from './persistence.js';
+import {
+  AuthVerificationError,
+  createSupabaseTokenVerifier,
+  isSupabaseAuthConfigured,
+  type AccessTokenVerifier,
+  type VerifiedAuthUser,
+} from './auth.js';
 
 const COLORS = ['red', 'green', 'yellow', 'blue'] as const;
 const MIN_PLAYERS = 2;
@@ -123,7 +141,16 @@ export type RoomSnapshot = GameState & {
   matchStats: MatchStats;
   rematchReadyIds?: string[];
 };
-type Session = { id: string; name: string; avatarId: string; tokenHash: string; roomCode?: string };
+type Session = {
+  id: string;
+  sessionRowId: string;
+  authUserId?: string;
+  accountType: AccountType;
+  name: string;
+  avatarId: string;
+  tokenHash: string;
+  roomCode?: string;
+};
 export type ActionResult = {
   ok: boolean;
   error?: string;
@@ -141,9 +168,11 @@ export type LudoServiceOptions = {
   invitationOrigin?: string;
   sessionGraceMs?: number;
   botDelayMs?: number;
+  verifyAccessToken?: AccessTokenVerifier;
 };
 type Room = {
   code: string;
+  matchId: string;
   host: string;
   players: Map<string, RoomPlayer>;
   state: GameState;
@@ -176,6 +205,50 @@ export type ActionEnvelope = {
   turnSeconds?: number;
 };
 
+export type ActiveMatchSummary = {
+  roomCode: string;
+  matchId: string;
+  status: GameState['status'];
+  version: number;
+  seat: PlayerIndex;
+  currentPlayer: PlayerIndex;
+  turnExpiresAt?: number;
+  turnDurationMs?: number;
+  playerCount: number;
+  lastPersistedAt: number;
+};
+
+export type ProfileBundle = {
+  profile: PlayerProfile;
+  stats: PlayerStatsRecord;
+  achievements: AchievementRecord[];
+  matchHistory: MatchHistoryRecord[];
+  activeMatch: ActiveMatchSummary | null;
+};
+
+export type AccountSyncResult = {
+  status: LinkAccountResponse['status'];
+  profile: PlayerProfile;
+  guestProfile?: PlayerProfile;
+  linkedFromGuestId?: string;
+  requiresDecision?: boolean;
+  stats: PlayerStatsRecord;
+  achievements: AchievementRecord[];
+  matchHistory: MatchHistoryRecord[];
+  activeMatch: ActiveMatchSummary | null;
+};
+
+export class HttpRequestError extends Error {
+  constructor(
+    public readonly statusCode: number,
+    public readonly code: string,
+    message: string
+  ) {
+    super(message);
+    this.name = 'HttpRequestError';
+  }
+}
+
 const cleanName = (value: unknown) => String(value ?? '').trim().replace(/[^a-zA-Z0-9 _-]/g, '').slice(0, 16);
 const makeCode = () => randomBytes(3).toString('hex').toUpperCase();
 const hashToken = (token: string) => createHmac('sha256', SESSION_SECRET).update(token).digest('hex');
@@ -207,16 +280,20 @@ export class LudoService {
   private readonly invitationOrigin: string;
   private readonly sessionGraceMs: number;
   private readonly botDelayMs: number;
+  private readonly verifyAccessToken: AccessTokenVerifier;
+  private closed = false;
 
   constructor(private readonly persistence: Persistence, originOrOptions: string | LudoServiceOptions = 'http://localhost:5173') {
     if (typeof originOrOptions === 'string') {
       this.invitationOrigin = originOrOptions;
       this.sessionGraceMs = SESSION_GRACE_MS;
       this.botDelayMs = process.env.NODE_ENV === 'test' ? 40 : 750;
+      this.verifyAccessToken = createSupabaseTokenVerifier();
     } else {
       this.invitationOrigin = originOrOptions.invitationOrigin ?? 'http://localhost:5173';
       this.sessionGraceMs = originOrOptions.sessionGraceMs ?? SESSION_GRACE_MS;
       this.botDelayMs = originOrOptions.botDelayMs ?? (process.env.NODE_ENV === 'test' ? 40 : 750);
+      this.verifyAccessToken = originOrOptions.verifyAccessToken ?? createSupabaseTokenVerifier();
     }
   }
 
@@ -234,6 +311,7 @@ export class LudoService {
   }
 
   public close(): void {
+    this.closed = true;
     for (const room of this.rooms.values()) {
       if (room.turnTimer) {
         clearTimeout(room.turnTimer);
@@ -255,7 +333,16 @@ export class LudoService {
     if (this.persistence.loadSessions) {
       const savedSessions = await this.persistence.loadSessions();
       for (const s of savedSessions) {
-        this.sessions.set(s.tokenHash, { ...s, avatarId: cleanAvatarId(s.avatarId) });
+        const canonicalId = s.playerId || s.id;
+        this.sessions.set(s.tokenHash, {
+          id: canonicalId,
+          sessionRowId: s.id,
+          ...(s.authUserId ? { authUserId: s.authUserId } : {}),
+          accountType: s.authUserId ? 'google' : 'guest',
+          name: s.name,
+          avatarId: cleanAvatarId(s.avatarId),
+          tokenHash: s.tokenHash,
+        });
       }
     }
     for (const saved of await this.persistence.loadRooms()) {
@@ -267,6 +354,7 @@ export class LudoService {
       );
       const room: Room = {
         code: saved.code,
+        matchId: saved.matchId || randomBytes(8).toString('hex'),
         host: saved.host,
         players,
         state: saved.state,
@@ -338,6 +426,381 @@ export class LudoService {
     return this.persistence.getLeaderboard(limit).catch(() => []);
   }
 
+  public findActiveRoomForPlayer(playerId: string): Room | null {
+    let lobbyMatch: Room | null = null;
+    for (const room of this.rooms.values()) {
+      if (!room.players.has(playerId)) continue;
+      if (room.state.status === 'playing') return room;
+      if (room.state.status === 'lobby' && !lobbyMatch) {
+        lobbyMatch = room;
+      }
+    }
+    return lobbyMatch;
+  }
+
+  public getActiveMatchSummary(playerId: string): ActiveMatchSummary | null {
+    const room = this.findActiveRoomForPlayer(playerId);
+    if (!room) return null;
+    const player = room.players.get(playerId);
+    return {
+      roomCode: room.code,
+      matchId: room.matchId,
+      status: room.state.status,
+      version: room.state.version,
+      seat: player?.seat ?? 0,
+      currentPlayer: room.state.currentPlayer,
+      turnExpiresAt: room.state.turnExpiresAt ?? undefined,
+      turnDurationMs: room.state.turnDurationMs,
+      playerCount: room.players.size,
+      lastPersistedAt: Date.now(),
+    };
+  }
+
+  private buildFallbackProfile(
+    playerId: string,
+    fallbackName = 'Guest',
+    fallbackAvatarId = 'raja',
+    stats?: PlayerStatsRecord,
+    accountType: AccountType = 'guest'
+  ): PlayerProfile {
+    const totalGames = stats?.matchesPlayed ?? 0;
+    const wins = stats?.wins ?? 0;
+    const xp = stats?.xp ?? 0;
+    const now = Date.now();
+    return {
+      id: playerId,
+      accountType,
+      username: stats?.name || fallbackName,
+      avatarId: cleanAvatarId(stats?.avatarId, fallbackAvatarId),
+      xp,
+      level: computeLevel(xp),
+      totalGames,
+      wins,
+      losses: Math.max(0, totalGames - wins),
+      podiums: stats?.podiums ?? 0,
+      captures: stats?.captures ?? 0,
+      winRate: computeWinRate(wins, totalGames),
+      mergedFromGuestIds: [],
+      createdAt: stats?.updatedAt ?? now,
+      lastActiveAt: stats?.updatedAt ?? now,
+    };
+  }
+
+  public async getProfileBundle(
+    playerId: string,
+    fallbackName = 'Guest',
+    fallbackAvatarId = 'raja',
+    accountType: AccountType = 'guest'
+  ): Promise<ProfileBundle> {
+    const [profileRecord, stats, achievements, matchHistory] = await Promise.all([
+      this.persistence.getProfile ? this.persistence.getProfile(playerId).catch(() => null) : Promise.resolve(null),
+      this.getPlayerStatsRecord(playerId, fallbackName, fallbackAvatarId),
+      this.persistence.getAchievements ? this.persistence.getAchievements(playerId).catch(() => []) : Promise.resolve([]),
+      this.persistence.getMatchHistory ? this.persistence.getMatchHistory(playerId, 20).catch(() => []) : Promise.resolve([]),
+    ]);
+    const profile =
+      profileRecord || this.buildFallbackProfile(playerId, fallbackName, fallbackAvatarId, stats, accountType);
+    return {
+      profile,
+      stats,
+      achievements,
+      matchHistory,
+      activeMatch: this.getActiveMatchSummary(profile.id),
+    };
+  }
+
+  private async rekeyActiveRoomPlayer(
+    oldPlayerId: string,
+    nextPlayerId: string,
+    nextName: string,
+    nextAvatarId: string
+  ): Promise<void> {
+    if (!oldPlayerId || !nextPlayerId || oldPlayerId === nextPlayerId) return;
+    for (const room of this.rooms.values()) {
+      const existing = room.players.get(oldPlayerId);
+      if (!existing || room.players.has(nextPlayerId)) continue;
+
+      room.players.delete(oldPlayerId);
+      const updatedPlayer: RoomPlayer = {
+        ...existing,
+        id: nextPlayerId,
+        name: nextName,
+        avatarId: cleanAvatarId(nextAvatarId, existing.avatarId),
+      };
+      room.players.set(nextPlayerId, updatedPlayer);
+      if (room.host === oldPlayerId) {
+        room.host = nextPlayerId;
+      }
+      room.state = {
+        ...room.state,
+        players: room.state.players.map((p) =>
+          p.id === oldPlayerId
+            ? { ...p, id: nextPlayerId, name: nextName, avatarId: updatedPlayer.avatarId }
+            : p
+        ),
+      };
+      if (room.rematchReadyIds.delete(oldPlayerId)) {
+        room.rematchReadyIds.add(nextPlayerId);
+      }
+      const timer = room.expiryTimers.get(oldPlayerId);
+      if (timer) {
+        room.expiryTimers.delete(oldPlayerId);
+        room.expiryTimers.set(nextPlayerId, timer);
+      }
+      await this.save(room);
+      this.emitRoom(this.io, room, room.state.status === 'lobby' ? 'lobby_updated' : 'room_state');
+    }
+  }
+
+  private async applyVerifiedGoogleToSession(
+    session: Session,
+    verified: VerifiedAuthUser,
+    decision: 'auto' | 'merge_guest' | 'use_account' = 'auto'
+  ): Promise<LinkAccountResponse> {
+    if (this.persistence.ensureProfile) {
+      await this.persistence.ensureProfile({
+        id: session.id,
+        username: session.name,
+        avatarId: session.avatarId,
+        accountType: session.accountType,
+        authUserId: session.authUserId,
+      });
+    }
+
+    if (session.accountType === 'google' && session.authUserId === verified.authUserId && this.persistence.getProfile) {
+      const current = await this.persistence.getProfile(session.id);
+      if (current) {
+        session.name = current.username;
+        session.avatarId = cleanAvatarId(current.avatarId, session.avatarId);
+        return { status: 'signed_in', profile: current };
+      }
+    }
+
+    if (!this.persistence.linkGuestToGoogleAccount) {
+      const stats = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
+      const fallback = this.buildFallbackProfile(
+        verified.authUserId,
+        cleanName(verified.displayName) || session.name,
+        session.avatarId,
+        stats,
+        'google'
+      );
+      return { status: 'signed_in', profile: fallback };
+    }
+
+    const linkResult = await this.persistence.linkGuestToGoogleAccount({
+      guestPlayerId: session.accountType === 'guest' ? session.id : undefined,
+      authUserId: verified.authUserId,
+      googleSub: verified.googleSub,
+      email: verified.email,
+      suggestedName: cleanName(verified.displayName) || cleanName(session.name),
+      avatarId: session.avatarId,
+      decision,
+    });
+
+    if (linkResult.status === 'conflict') {
+      return linkResult;
+    }
+
+    const oldPlayerId = session.id;
+    session.id = linkResult.profile.id;
+    session.authUserId = verified.authUserId;
+    session.accountType = 'google';
+    session.name = linkResult.profile.username;
+    session.avatarId = cleanAvatarId(linkResult.profile.avatarId, session.avatarId);
+
+    if (this.persistence.bindSessionToAccount) {
+      await this.trackPersistence(
+        this.persistence.bindSessionToAccount(session.sessionRowId, linkResult.profile.id, verified.authUserId)
+      ).catch(() => {});
+    }
+
+    if (oldPlayerId !== linkResult.profile.id) {
+      for (const candidate of this.sessions.values()) {
+        if (candidate !== session && candidate.tokenHash === session.tokenHash) {
+          candidate.id = linkResult.profile.id;
+          candidate.authUserId = verified.authUserId;
+          candidate.accountType = 'google';
+          candidate.name = session.name;
+          candidate.avatarId = session.avatarId;
+        }
+      }
+      if (linkResult.status === 'linked_new' || linkResult.status === 'merged') {
+        await this.rekeyActiveRoomPlayer(oldPlayerId, linkResult.profile.id, session.name, session.avatarId);
+      }
+    }
+
+    const activeRoom = this.findActiveRoomForPlayer(session.id);
+    if (activeRoom) {
+      session.roomCode = activeRoom.code;
+    }
+
+    return linkResult;
+  }
+
+  private async emitSessionPayload(
+    socket: Socket,
+    sessionToken: string,
+    session: Session,
+    linkConflict?: LinkAccountResponse
+  ) {
+    const bundle = await this.getProfileBundle(session.id, session.name, session.avatarId, session.accountType);
+    socket.emit('session', {
+      sessionToken,
+      playerId: session.id,
+      authUserId: session.authUserId,
+      accountType: session.accountType,
+      name: session.name,
+      avatarId: session.avatarId,
+      profile: bundle.profile,
+      stats: bundle.stats,
+      achievements: bundle.achievements,
+      matchHistory: bundle.matchHistory,
+      activeMatch: bundle.activeMatch,
+      ...(linkConflict ? { linkConflict } : {}),
+    });
+  }
+
+  public async authenticateHttpToken(accessToken: string): Promise<VerifiedAuthUser> {
+    return this.verifyAccessToken(accessToken, { checkRevocation: true });
+  }
+
+  public async syncHttpAuthSession(input: {
+    accessToken: string;
+    sessionToken?: string;
+    decision?: 'auto' | 'merge_guest' | 'use_account';
+  }): Promise<AccountSyncResult> {
+    const verified = await this.verifyAccessToken(input.accessToken, { checkRevocation: true });
+    let guestSession: Session | undefined;
+    const rawSessionToken = String(input.sessionToken || '').trim();
+    if (rawSessionToken) {
+      const tokenHash = hashToken(rawSessionToken);
+      guestSession = this.sessions.get(tokenHash);
+      if (!guestSession && this.persistence.loadSession) {
+        const persisted = await this.persistence.loadSession(tokenHash);
+        if (persisted) {
+          const canonicalId = persisted.playerId || persisted.id;
+          guestSession = {
+            id: canonicalId,
+            sessionRowId: persisted.id,
+            ...(persisted.authUserId ? { authUserId: persisted.authUserId } : {}),
+            accountType: persisted.authUserId ? 'google' : 'guest',
+            name: persisted.name,
+            avatarId: cleanAvatarId(persisted.avatarId),
+            tokenHash: persisted.tokenHash,
+          };
+          this.sessions.set(guestSession.tokenHash, guestSession);
+        }
+      }
+    }
+
+    let linkResult: LinkAccountResponse;
+    if (guestSession) {
+      linkResult = await this.applyVerifiedGoogleToSession(guestSession, verified, input.decision || 'auto');
+    } else if (this.persistence.linkGuestToGoogleAccount) {
+      linkResult = await this.persistence.linkGuestToGoogleAccount({
+        authUserId: verified.authUserId,
+        googleSub: verified.googleSub,
+        email: verified.email,
+        suggestedName: cleanName(verified.displayName) || 'Player',
+        decision: input.decision || 'auto',
+      });
+    } else {
+      throw new HttpRequestError(500, 'PERSISTENCE_UNAVAILABLE', 'Account persistence is not available');
+    }
+
+    const bundle = await this.getProfileBundle(
+      linkResult.profile.id,
+      linkResult.profile.username,
+      linkResult.profile.avatarId,
+      linkResult.profile.accountType
+    );
+
+    return {
+      status: linkResult.status,
+      profile: bundle.profile,
+      ...(linkResult.guestProfile ? { guestProfile: linkResult.guestProfile } : {}),
+      ...(linkResult.linkedFromGuestId ? { linkedFromGuestId: linkResult.linkedFromGuestId } : {}),
+      ...(linkResult.requiresDecision ? { requiresDecision: linkResult.requiresDecision } : {}),
+      stats: bundle.stats,
+      achievements: bundle.achievements,
+      matchHistory: bundle.matchHistory,
+      activeMatch: bundle.activeMatch,
+    };
+  }
+
+  public async getHttpProfileBundle(verified: VerifiedAuthUser): Promise<ProfileBundle> {
+    let profile = this.persistence.getProfileByAuthUserId
+      ? await this.persistence.getProfileByAuthUserId(verified.authUserId)
+      : null;
+    if (!profile && this.persistence.ensureProfile) {
+      profile = await this.persistence.ensureProfile({
+        id: verified.authUserId,
+        username: cleanName(verified.displayName) || 'Player',
+        avatarId: 'raja',
+        accountType: 'google',
+        authUserId: verified.authUserId,
+        googleSub: verified.googleSub,
+        email: verified.email,
+      });
+    }
+    const targetId = profile?.id || verified.authUserId;
+    return this.getProfileBundle(targetId, profile?.username || 'Player', profile?.avatarId || 'raja', 'google');
+  }
+
+  public async updateVerifiedHttpProfile(
+    verified: VerifiedAuthUser,
+    body: Record<string, unknown>
+  ): Promise<ProfileBundle> {
+    const forbiddenFields = ['xp', 'level', 'wins', 'losses', 'totalGames', 'matchesPlayed', 'podiums', 'captures', 'id', 'playerId', 'authUserId'];
+    for (const key of forbiddenFields) {
+      if (key in body) {
+        throw new HttpRequestError(403, 'FORBIDDEN_FIELD', `Field "${key}" is server-authoritative and cannot be modified by clients`);
+      }
+    }
+
+    const bundle = await this.getHttpProfileBundle(verified);
+    const nextName = body.username !== undefined ? cleanName(body.username) : body.name !== undefined ? cleanName(body.name) : undefined;
+    const nextAvatar = body.avatarId !== undefined ? cleanAvatarId(body.avatarId, bundle.profile.avatarId) : undefined;
+
+    if (body.username !== undefined && !nextName) {
+      throw new HttpRequestError(400, 'INVALID_USERNAME', 'Username must contain 1-16 valid characters');
+    }
+
+    if (this.persistence.updateProfileDetails && (nextName || nextAvatar)) {
+      await this.persistence.updateProfileDetails(bundle.profile.id, {
+        ...(nextName ? { username: nextName } : {}),
+        ...(nextAvatar ? { avatarId: nextAvatar } : {}),
+      });
+    }
+
+    for (const s of this.sessions.values()) {
+      if (s.id === bundle.profile.id) {
+        if (nextName) s.name = nextName;
+        if (nextAvatar) s.avatarId = nextAvatar;
+      }
+    }
+
+    const activeRoom = this.findActiveRoomForPlayer(bundle.profile.id);
+    if (activeRoom && activeRoom.state.status === 'lobby') {
+      const player = activeRoom.players.get(bundle.profile.id);
+      if (player) {
+        if (nextName) player.name = nextName;
+        if (nextAvatar) player.avatarId = nextAvatar;
+        activeRoom.state = initialState(
+          [...activeRoom.players.values()],
+          activeRoom.state.version,
+          activeRoom.state.turnDurationMs,
+          activeRoom.state.rules
+        );
+        await this.save(activeRoom);
+        this.emitRoom(this.io, activeRoom, 'lobby_updated');
+      }
+    }
+
+    return this.getHttpProfileBundle(verified);
+  }
+
   private snapshot(room: Room): RoomSnapshot {
     const readyIds = new Set(room.rematchReadyIds);
     for (const p of room.players.values()) {
@@ -369,9 +832,11 @@ export class LudoService {
     await this.trackPersistence(
       this.persistence.saveRoom({
         code: room.code,
+        matchId: room.matchId,
         host: room.host,
         players: [...room.players.values()].map(({ connected, socketId, lastSeenAt, ...player }) => player),
         state: room.state,
+        lastPersistedAt: Date.now(),
       })
     );
   }
@@ -431,15 +896,22 @@ export class LudoService {
 
   private async session(socket: Socket): Promise<Session> {
     const rawToken = String(socket.handshake.auth?.sessionToken || '').trim();
+    const rawAccessToken = String(socket.handshake.auth?.accessToken || '').trim();
     let session: Session | null = null;
+    let activeToken = rawToken;
+
     if (rawToken) {
       const tokenHash = hashToken(rawToken);
       session = this.sessions.get(tokenHash) || null;
       if (!session && this.persistence.loadSession) {
         const persisted = await this.persistence.loadSession(tokenHash);
         if (persisted) {
+          const canonicalId = persisted.playerId || persisted.id;
           session = {
-            id: persisted.id,
+            id: canonicalId,
+            sessionRowId: persisted.id,
+            ...(persisted.authUserId ? { authUserId: persisted.authUserId } : {}),
+            accountType: persisted.authUserId ? 'google' : 'guest',
             name: persisted.name,
             avatarId: cleanAvatarId(persisted.avatarId),
             tokenHash: persisted.tokenHash,
@@ -448,19 +920,56 @@ export class LudoService {
         }
       }
     }
+
     if (!session) {
       const newToken = randomBytes(24).toString('hex');
       const tokenHash = hashToken(newToken);
-      session = { id: randomBytes(8).toString('hex'), name: 'Guest', avatarId: 'raja', tokenHash };
+      const guestId = randomBytes(8).toString('hex');
+      session = {
+        id: guestId,
+        sessionRowId: guestId,
+        accountType: 'guest',
+        name: 'Guest',
+        avatarId: 'raja',
+        tokenHash,
+      };
       this.sessions.set(session.tokenHash, session);
-      await this.trackPersistence(this.persistence.saveSession(session)).catch(() => {});
-      const stats = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
-      socket.emit('session', { sessionToken: newToken, playerId: session.id, name: session.name, avatarId: session.avatarId, stats });
-    } else {
-      const stats = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
-      socket.emit('session', { sessionToken: rawToken, playerId: session.id, name: session.name, avatarId: session.avatarId, stats });
+      await this.trackPersistence(
+        this.persistence.saveSession({
+          id: session.sessionRowId,
+          playerId: session.id,
+          name: session.name,
+          avatarId: session.avatarId,
+          tokenHash: session.tokenHash,
+        })
+      ).catch(() => {});
+      activeToken = newToken;
     }
+
+    let linkConflict: LinkAccountResponse | undefined;
+    if (rawAccessToken) {
+      try {
+        const verified = await this.verifyAccessToken(rawAccessToken, { checkRevocation: true });
+        const linkResult = await this.applyVerifiedGoogleToSession(session, verified, 'auto');
+        if (linkResult.status === 'conflict') {
+          linkConflict = linkResult;
+        }
+      } catch (err) {
+        const authErr =
+          err instanceof AuthVerificationError
+            ? err
+            : new AuthVerificationError('INVALID_TOKEN', 'Authentication token rejected');
+        socket.emit('auth_error', { code: authErr.code, message: authErr.message });
+      }
+    }
+
+    const activeRoom = this.findActiveRoomForPlayer(session.id);
+    if (activeRoom) {
+      session.roomCode = activeRoom.code;
+    }
+
     this.socketSessions.set(socket.id, session);
+    await this.emitSessionPayload(socket, activeToken, session, linkConflict);
     return session;
   }
 
@@ -626,30 +1135,71 @@ export class LudoService {
   }
 
   private async recordFinishedMatchStats(room: Room) {
-    if (room.state.status !== 'finished' || room.statsRecorded || !this.persistence.upsertPlayerStats) {
+    if (room.state.status !== 'finished' || room.statsRecorded) {
       return;
     }
     room.statsRecorded = true;
     const rankings = room.state.rankings || [];
+    const startedAt = room.matchStats?.startedAt || Date.now();
+    const finishedAt = room.matchStats?.finishedAt || Date.now();
+    const durationSeconds = Math.max(0, Math.round((finishedAt - startedAt) / 1000));
+    const totalCaptures = room.seatCaptures.reduce((acc, n) => acc + n, 0);
+    const winnerPlayer = [...room.players.values()].find((p) => p.seat === room.state.winner);
 
-    for (const player of room.players.values()) {
-      if (player.isBot) continue;
-      const existing = await this.getPlayerStatsRecord(player.id, player.name, player.avatarId || 'raja');
+    const participants: MatchParticipantResult[] = [...room.players.values()].map((player) => {
       const isWinner = room.state.winner === player.seat;
-      const isPodium = isWinner || rankings.includes(player.seat);
+      const rankIdx = rankings.indexOf(player.seat);
+      const rank = rankIdx >= 0 ? rankIdx + 1 : isWinner ? 1 : null;
+      const isPodium = isWinner || rankIdx >= 0;
       const matchCaptures = room.seatCaptures[player.seat] || 0;
-      const xpGain = (isWinner ? 150 : isPodium ? 90 : 45) + matchCaptures * 20;
+      const xpEarned = player.isBot ? 0 : (isWinner ? 150 : isPodium ? 90 : 45) + matchCaptures * 20;
+      return {
+        playerId: player.id,
+        seat: player.seat,
+        username: player.name,
+        color: player.color,
+        isBot: Boolean(player.isBot),
+        isWinner,
+        rank,
+        captures: matchCaptures,
+        xpEarned,
+      };
+    });
 
+    if (this.persistence.recordMatchOutcome) {
+      await this.trackPersistence(
+        this.persistence.recordMatchOutcome({
+          matchId: room.matchId,
+          roomCode: room.code,
+          winnerPlayerId: winnerPlayer && !winnerPlayer.isBot ? winnerPlayer.id : undefined,
+          winnerSeat: room.state.winner,
+          rankings,
+          totalTurns: room.matchStats?.rolls || 0,
+          totalCaptures,
+          durationSeconds,
+          participants,
+        })
+      ).catch(() => {});
+      return;
+    }
+
+    if (!this.persistence.upsertPlayerStats) {
+      return;
+    }
+    for (const participant of participants) {
+      if (participant.isBot) continue;
+      const existing = await this.getPlayerStatsRecord(participant.playerId, participant.username, 'raja');
+      const isPodium = participant.isWinner || rankings.includes(participant.seat as PlayerIndex);
       await this.trackPersistence(
         this.persistence.upsertPlayerStats({
-          id: player.id,
-          name: player.name,
-          avatarId: cleanAvatarId(player.avatarId, existing.avatarId),
+          id: participant.playerId,
+          name: participant.username,
+          avatarId: existing.avatarId,
           matchesPlayed: existing.matchesPlayed + 1,
-          wins: existing.wins + (isWinner ? 1 : 0),
+          wins: existing.wins + (participant.isWinner ? 1 : 0),
           podiums: existing.podiums + (isPodium ? 1 : 0),
-          captures: existing.captures + matchCaptures,
-          xp: existing.xp + xpGain,
+          captures: existing.captures + participant.captures,
+          xp: existing.xp + participant.xpEarned,
           updatedAt: Date.now(),
         })
       ).catch(() => {});
@@ -939,21 +1489,157 @@ export class LudoService {
 
     io.on('connection', (socket) => {
       const sessionPromise = this.session(socket);
+      const getSession = async (): Promise<Session> => {
+        const live = this.socketSessions.get(socket.id);
+        if (live) return live;
+        return sessionPromise;
+      };
+
+      socket.on(
+        'auth_sync',
+        async (
+          payload: { accessToken?: string; decision?: 'auto' | 'merge_guest' | 'use_account' } | undefined,
+          ack?: (value: unknown) => void
+        ) => {
+          if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+          const session = await getSession();
+          const accessToken = String(payload?.accessToken || '').trim();
+          const decision = payload?.decision === 'merge_guest' || payload?.decision === 'use_account' ? payload.decision : 'auto';
+          try {
+            const verified = await this.verifyAccessToken(accessToken, { checkRevocation: true });
+            const linkResult = await this.applyVerifiedGoogleToSession(session, verified, decision);
+            this.socketSessions.set(socket.id, session);
+            const bundle = await this.getProfileBundle(
+              linkResult.profile.id,
+              linkResult.profile.username,
+              linkResult.profile.avatarId,
+              linkResult.profile.accountType
+            );
+            if (linkResult.status !== 'conflict') {
+              const rawToken = String(socket.handshake.auth?.sessionToken || '').trim();
+              await this.emitSessionPayload(socket, rawToken, session);
+            }
+            ack?.({
+              ok: true,
+              status: linkResult.status,
+              requiresDecision: Boolean(linkResult.requiresDecision),
+              profile: bundle.profile,
+              ...(linkResult.guestProfile ? { guestProfile: linkResult.guestProfile } : {}),
+              ...(linkResult.linkedFromGuestId ? { linkedFromGuestId: linkResult.linkedFromGuestId } : {}),
+              stats: bundle.stats,
+              achievements: bundle.achievements,
+              matchHistory: bundle.matchHistory,
+              activeMatch: bundle.activeMatch,
+            });
+          } catch (err) {
+            const authErr =
+              err instanceof AuthVerificationError
+                ? err
+                : new AuthVerificationError('INVALID_TOKEN', 'Authentication failed');
+            ack?.({ ok: false, code: authErr.code, error: authErr.message });
+          }
+        }
+      );
+
+      socket.on(
+        'resolve_account_link',
+        async (
+          payload: { accessToken?: string; decision?: 'merge_guest' | 'use_account' } | undefined,
+          ack?: (value: unknown) => void
+        ) => {
+          if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+          const session = await getSession();
+          const decision = payload?.decision;
+          if (decision !== 'merge_guest' && decision !== 'use_account') {
+            return ack?.({ ok: false, code: 'INVALID_DECISION', error: 'Choose merge_guest or use_account' });
+          }
+          const accessToken = String(payload?.accessToken || '').trim();
+          try {
+            const verified = await this.verifyAccessToken(accessToken, { checkRevocation: true });
+            const linkResult = await this.applyVerifiedGoogleToSession(session, verified, decision);
+            this.socketSessions.set(socket.id, session);
+            const rawToken = String(socket.handshake.auth?.sessionToken || '').trim();
+            await this.emitSessionPayload(socket, rawToken, session);
+            const bundle = await this.getProfileBundle(session.id, session.name, session.avatarId, session.accountType);
+            ack?.({
+              ok: true,
+              status: linkResult.status,
+              profile: bundle.profile,
+              ...(linkResult.linkedFromGuestId ? { linkedFromGuestId: linkResult.linkedFromGuestId } : {}),
+              stats: bundle.stats,
+              achievements: bundle.achievements,
+              matchHistory: bundle.matchHistory,
+              activeMatch: bundle.activeMatch,
+            });
+          } catch (err) {
+            const authErr =
+              err instanceof AuthVerificationError
+                ? err
+                : new AuthVerificationError('INVALID_TOKEN', 'Authentication failed');
+            ack?.({ ok: false, code: authErr.code, error: authErr.message });
+          }
+        }
+      );
+
+      socket.on('auth_logout', async (payloadOrAck?: unknown, maybeAck?: (value: unknown) => void) => {
+        const ack = typeof payloadOrAck === 'function' ? (payloadOrAck as (value: unknown) => void) : maybeAck;
+        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+        await getSession();
+        const newToken = randomBytes(24).toString('hex');
+        const tokenHash = hashToken(newToken);
+        const guestId = randomBytes(8).toString('hex');
+        const guestSession: Session = {
+          id: guestId,
+          sessionRowId: guestId,
+          accountType: 'guest',
+          name: 'Guest',
+          avatarId: 'raja',
+          tokenHash,
+        };
+        this.sessions.set(tokenHash, guestSession);
+        this.socketSessions.set(socket.id, guestSession);
+        await this.trackPersistence(
+          this.persistence.saveSession({
+            id: guestSession.sessionRowId,
+            playerId: guestSession.id,
+            name: guestSession.name,
+            avatarId: guestSession.avatarId,
+            tokenHash: guestSession.tokenHash,
+          })
+        ).catch(() => {});
+        await this.emitSessionPayload(socket, newToken, guestSession);
+        const bundle = await this.getProfileBundle(guestSession.id, guestSession.name, guestSession.avatarId, 'guest');
+        ack?.({ ok: true, sessionToken: newToken, playerId: guestSession.id, profile: bundle.profile, stats: bundle.stats });
+      });
+
+      socket.on('get_active_match', async (payloadOrAck?: unknown, maybeAck?: (value: unknown) => void) => {
+        const ack = typeof payloadOrAck === 'function' ? (payloadOrAck as (value: unknown) => void) : maybeAck;
+        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+        const session = await getSession();
+        ack?.({ ok: true, activeMatch: this.getActiveMatchSummary(session.id) });
+      });
 
       socket.on(
         'update_profile',
         async (payload: { name?: string; avatarId?: string }, ack?: (value: unknown) => void) => {
           if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-          const session = await sessionPromise;
+          const session = await getSession();
           const nextName = payload?.name !== undefined ? cleanName(payload.name) : undefined;
           const nextAvatar = payload?.avatarId !== undefined ? cleanAvatarId(payload.avatarId, session.avatarId) : undefined;
           if (nextName) session.name = nextName;
           if (nextAvatar) session.avatarId = nextAvatar;
           await this.trackPersistence(
-            this.persistence.touchSession(session.id, nextName || undefined, nextAvatar || undefined)
+            this.persistence.touchSession(session.sessionRowId, nextName || undefined, nextAvatar || undefined)
           ).catch(() => {});
 
-          if (this.persistence.getPlayerStats && this.persistence.upsertPlayerStats) {
+          if (this.persistence.updateProfileDetails && (nextName || nextAvatar)) {
+            await this.trackPersistence(
+              this.persistence.updateProfileDetails(session.id, {
+                ...(nextName ? { username: nextName } : {}),
+                ...(nextAvatar ? { avatarId: nextAvatar } : {}),
+              })
+            ).catch(() => {});
+          } else if (this.persistence.getPlayerStats && this.persistence.upsertPlayerStats) {
             const cur = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
             await this.trackPersistence(
               this.persistence.upsertPlayerStats({
@@ -980,18 +1666,39 @@ export class LudoService {
               this.emitRoom(io, room, 'lobby_updated');
             }
           }
-          const stats = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
-          ack?.({ ok: true, profile: { playerId: session.id, name: session.name, avatarId: session.avatarId, stats } });
+          const bundle = await this.getProfileBundle(session.id, session.name, session.avatarId, session.accountType);
+          ack?.({
+            ok: true,
+            profile: {
+              playerId: session.id,
+              name: session.name,
+              avatarId: session.avatarId,
+              accountType: session.accountType,
+              account: bundle.profile,
+              stats: bundle.stats,
+              achievements: bundle.achievements,
+              matchHistory: bundle.matchHistory,
+            },
+          });
         }
       );
 
-      socket.on('get_profile_stats', async (_payload: unknown, ack?: (value: unknown) => void) => {
+      socket.on('get_profile_stats', async (payloadOrAck?: unknown, maybeAck?: (value: unknown) => void) => {
+        const ack = typeof payloadOrAck === 'function' ? (payloadOrAck as (value: unknown) => void) : maybeAck;
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
-        const stats = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
+        const session = await getSession();
+        const bundle = await this.getProfileBundle(session.id, session.name, session.avatarId, session.accountType);
         const leaderboard = await this.getLeaderboard(50);
         const idx = leaderboard.findIndex((entry) => entry.id === session.id);
-        ack?.({ ok: true, stats, rank: idx >= 0 ? idx + 1 : null });
+        ack?.({
+          ok: true,
+          profile: bundle.profile,
+          stats: bundle.stats,
+          achievements: bundle.achievements,
+          matchHistory: bundle.matchHistory,
+          activeMatch: bundle.activeMatch,
+          rank: idx >= 0 ? idx + 1 : null,
+        });
       });
 
       socket.on('get_leaderboard', async (payload: { limit?: number } | undefined, ack?: (value: unknown) => void) => {
@@ -1008,13 +1715,13 @@ export class LudoService {
           ack?: (value: unknown) => void
         ) => {
           if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-          const session = await sessionPromise;
+          const session = await getSession();
           const name = cleanName(typeof payload === 'string' ? payload : payload?.name) || 'Guest';
           const avatarId = cleanAvatarId(typeof payload === 'object' ? payload?.avatarId : undefined, session.avatarId);
           const rules = typeof payload === 'object' && payload?.rules ? normalizeRules(payload.rules) : undefined;
           session.name = name;
           session.avatarId = avatarId;
-          this.trackPersistence(this.persistence.touchSession(session.id, name, avatarId)).catch(() => {});
+          await this.trackPersistence(this.persistence.touchSession(session.sessionRowId, name, avatarId)).catch(() => {});
 
           let code = makeCode();
           while (this.rooms.has(code)) code = makeCode();
@@ -1031,6 +1738,7 @@ export class LudoService {
           };
           const room: Room = {
             code,
+            matchId: randomBytes(8).toString('hex'),
             host: session.id,
             players: new Map([[session.id, player]]),
             state: initialState([player], 0, DEFAULT_TURN_DURATION_MS, rules),
@@ -1062,7 +1770,7 @@ export class LudoService {
           ack?: (value: unknown) => void
         ) => {
           if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-          const session = await sessionPromise;
+          const session = await getSession();
           const name = cleanName(payload?.name) || 'Guest';
           const avatarId = cleanAvatarId(payload?.avatarId, session.avatarId);
           const botCount = Math.min(3, Math.max(1, Number(payload?.botCount ?? 3)));
@@ -1072,7 +1780,7 @@ export class LudoService {
             : DEFAULT_TURN_DURATION_MS / 1000;
           session.name = name;
           session.avatarId = avatarId;
-          this.trackPersistence(this.persistence.touchSession(session.id, name, avatarId)).catch(() => {});
+          await this.trackPersistence(this.persistence.touchSession(session.sessionRowId, name, avatarId)).catch(() => {});
 
           let code = makeCode();
           while (this.rooms.has(code)) code = makeCode();
@@ -1096,6 +1804,7 @@ export class LudoService {
 
           const room: Room = {
             code,
+            matchId: randomBytes(8).toString('hex'),
             host: session.id,
             players: playersMap,
             state: startGame(
@@ -1130,7 +1839,7 @@ export class LudoService {
           const abuseCheck = this.checkRoomAbuse(socket.id);
           if (!abuseCheck.allowed) return this.sendError(ack, abuseCheck.message!);
 
-          const session = await sessionPromise;
+          const session = await getSession();
           const code = String(payload?.roomCode || '').trim().toUpperCase();
           if (!isValidCode(code)) {
             this.recordFailedJoin(socket.id);
@@ -1147,7 +1856,7 @@ export class LudoService {
           const avatarId = cleanAvatarId(payload?.avatarId, session.avatarId);
           session.name = name;
           session.avatarId = avatarId;
-          this.trackPersistence(this.persistence.touchSession(session.id, name, avatarId)).catch(() => {});
+          await this.trackPersistence(this.persistence.touchSession(session.sessionRowId, name, avatarId)).catch(() => {});
 
           if (room.players.has(session.id)) {
             const existing = room.players.get(session.id)!;
@@ -1198,7 +1907,7 @@ export class LudoService {
 
       socket.on('leave_room', async (roomCode: string, ack?: (value: unknown) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = String(roomCode || '').trim().toUpperCase();
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
@@ -1254,7 +1963,7 @@ export class LudoService {
 
       socket.on('add_bot', async (payload: { roomCode?: string } | string, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
@@ -1292,7 +2001,7 @@ export class LudoService {
 
       socket.on('fill_bots', async (payload: { roomCode?: string } | string, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
@@ -1324,7 +2033,7 @@ export class LudoService {
 
       socket.on('remove_bot', async (payload: { roomCode?: string; botId?: string }, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
@@ -1352,7 +2061,7 @@ export class LudoService {
 
       socket.on('update_rules', async (payload: { roomCode?: string; rules?: GameRules }, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
@@ -1376,7 +2085,7 @@ export class LudoService {
 
       socket.on('rematch_ready', async (payload: { roomCode?: string; ready?: boolean }, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room || !room.players.has(session.id)) return this.sendError(ack, 'Not in room');
@@ -1394,7 +2103,7 @@ export class LudoService {
 
       socket.on('send_reaction', async (payload: { roomCode?: string; reactionId?: string }, ack?: (value: unknown) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         const player = room?.players.get(session.id);
@@ -1424,7 +2133,7 @@ export class LudoService {
         'set_turn_duration',
         async (payload: { roomCode?: string; seconds?: number }, ack?: (value: ActionResult) => void) => {
           if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-          const session = await sessionPromise;
+          const session = await getSession();
           const code = String(payload?.roomCode || '').trim().toUpperCase();
           const room = this.rooms.get(code);
           if (!room) return this.sendError(ack, 'Room not found');
@@ -1449,7 +2158,7 @@ export class LudoService {
 
       socket.on('start_game', async (payload: string | ActionEnvelope, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
@@ -1477,6 +2186,7 @@ export class LudoService {
             players: [...room.players.values()],
             version: currentVer,
           });
+          room.matchId = randomBytes(8).toString('hex');
           room.matchStats = makeMatchStats();
           room.rematchReadyIds.clear();
           room.seatCaptures = [0, 0, 0, 0];
@@ -1496,7 +2206,7 @@ export class LudoService {
 
       socket.on('request_rematch', async (payload: string | ActionEnvelope, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
@@ -1521,6 +2231,7 @@ export class LudoService {
             players: [...room.players.values()],
             version: currentVer,
           });
+          room.matchId = randomBytes(8).toString('hex');
           room.matchStats = makeMatchStats();
           room.rematchReadyIds.clear();
           room.seatCaptures = [0, 0, 0, 0];
@@ -1541,7 +2252,7 @@ export class LudoService {
 
       socket.on('roll_dice', async (payload: string | ActionEnvelope, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         const player = room?.players.get(session.id);
@@ -1623,7 +2334,7 @@ export class LudoService {
 
       socket.on('move_token', async (payload: ActionEnvelope, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         const player = room?.players.get(session.id);
@@ -1660,7 +2371,7 @@ export class LudoService {
 
       socket.on('request_game_state', async (payload: string | { roomCode: string; sinceVersion?: number }, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
+        const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (room && this.attach(socket, session, room)) {
@@ -1693,8 +2404,9 @@ export class LudoService {
       socket.on('disconnect', async () => {
         this.socketRateLimits.delete(socket.id);
         this.failedJoins.delete(socket.id);
+        if (this.closed) return;
 
-        const current = (await sessionPromise) || this.socketSessions.get(socket.id);
+        const current = await getSession();
         if (!current?.roomCode) return;
         const room = this.rooms.get(current.roomCode);
         const player = room?.players.get(current.id);

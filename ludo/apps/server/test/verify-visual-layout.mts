@@ -20,6 +20,7 @@ import { fileURLToPath } from 'url';
 import assert from 'node:assert/strict';
 import { createLudoServer } from '../src/index.js';
 import { waitForBoardIdle } from './helpers/pixi-board.js';
+import { enterAsGuestIfNeeded } from './helpers/ui-entry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -191,7 +192,7 @@ const screenshotAll = new Set(VIEWPORTS.map((vp) => vp.name));
 
 async function openApp(page: Page) {
   await page.goto(`http://localhost:${WEB_PORT}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('main.rv-home', { timeout: 15000 });
+  await enterAsGuestIfNeeded(page);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(250);
 }

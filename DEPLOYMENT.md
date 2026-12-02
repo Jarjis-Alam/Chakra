@@ -200,9 +200,11 @@ Under **Environment Variables**:
 | Key | Value | Description |
 | :--- | :--- | :--- |
 | `VITE_SERVER_URL` | `https://ludo-backend.onrender.com` | **Your live Render backend URL** (no trailing slash) |
+| `VITE_SUPABASE_URL` | `https://[project-ref].supabase.co` | Public Supabase project URL for Google OAuth (never put service-role keys in `VITE_*`) |
+| `VITE_SUPABASE_ANON_KEY` | `[supabase-anon-or-publishable-key]` | Public browser-safe Supabase anon key |
 
 > [!TIP]
-> Vite embeds `import.meta.env.VITE_SERVER_URL` into the JavaScript bundle at build time. Whenever you change this variable, trigger a redeployment in Vercel.
+> Vite embeds `VITE_*` variables into the JavaScript bundle at build time. Whenever you change them, trigger a redeployment in Vercel.
 
 ### Step 4: Deploy & Sync CORS
 1. Click **Deploy**.
@@ -223,6 +225,46 @@ Under **Environment Variables**:
 | `ludo/apps/web/vercel.json` | Only when the Vercel project root is `ludo/apps/web`. The engine package is still installed from the workspace above it, so the root layout above remains the safer choice. |
 | `render.yaml` (repository root) | **Canonical** Render blueprint for the API. |
 | `package.json` / `pnpm-workspace.yaml` / `pnpm-lock.yaml` at the root | The single workspace manifest and lockfile — both hosting providers install from here (`pnpm install --frozen-lockfile`). |
+| `ludo/apps/server/migrations/002_accounts_and_progression.sql` | Supabase PostgreSQL migration adding `player_profiles`, `player_achievements`, `match_results`, `match_participants`, RLS policies, and `leaderboard_public`. |
+
+## Google OAuth & Account System Setup (Manual Dashboard Steps)
+
+Follow these steps to enable **"Continue with Google"** and Supabase RLS across local development, Vercel previews, and production:
+
+1. **Apply the Account & Progression SQL Migration in Supabase**
+   - Open Supabase -> **SQL Editor**, paste and run `ludo/apps/server/migrations/002_accounts_and_progression.sql` (idempotent on top of `001`).
+
+2. **Configure Google Cloud OAuth 2.0 Credentials**
+   - Open [Google Cloud Console -> APIs & Services -> Credentials](https://console.cloud.google.com/apis/credentials).
+   - Ensure the **OAuth consent screen** is configured (External or Internal) with app name `CHAKRA` and authorized domain `supabase.co` (plus your production Vercel domain).
+   - Create an **OAuth client ID** of type **Web application**.
+   - Under **Authorized JavaScript origins**, add:
+     - `http://localhost:5173`
+     - `https://[your-vercel-production-domain].vercel.app`
+   - Under **Authorized redirect URIs**, add Supabase's callback URL:
+     - `https://[your-supabase-project-ref].supabase.co/auth/v1/callback`
+   - Copy the generated **Client ID** and **Client Secret**.
+
+3. **Enable Google Provider & Redirect URLs in Supabase**
+   - In Supabase Dashboard -> **Authentication -> Providers -> Google**, toggle **Enable Sign in with Google** and paste your Google **Client ID** and **Client Secret**.
+   - In Supabase Dashboard -> **Authentication -> URL Configuration**:
+     - Set **Site URL** to your production Vercel URL (`https://[your-vercel-production-domain].vercel.app`).
+     - Add all **Redirect URLs**:
+       - `http://localhost:5173`
+       - `http://localhost:5173/**`
+       - `https://[your-vercel-production-domain].vercel.app/**`
+       - `https://*-your-vercel-scope.vercel.app/**` (Vercel preview deployments wildcard)
+
+4. **Set Render Backend Environment Variables** (strictly server-side):
+   - `SUPABASE_URL=https://[your-supabase-project-ref].supabase.co`
+   - `SUPABASE_JWT_SECRET=[Project Settings -> Data API / JWT Keys -> JWT Secret]`
+   - `SUPABASE_SERVICE_ROLE_KEY=[Project Settings -> API -> service_role secret]` (optional revocation check; never expose to frontend)
+   - Verify `CLIENT_ORIGIN` includes your Vercel domain(s).
+
+5. **Set Vercel Frontend Environment Variables** (public only):
+   - `VITE_SUPABASE_URL=https://[your-supabase-project-ref].supabase.co`
+   - `VITE_SUPABASE_ANON_KEY=[Project Settings -> API -> anon/public key]`
+   - Redeploy Vercel after updating build-time env vars.
 
 ## Phase 4 — Post-Deployment Verification Test Plan
 

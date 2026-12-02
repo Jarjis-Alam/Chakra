@@ -9,6 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import assert from 'node:assert/strict';
 import { createLudoServer } from '../src/index.js';
+import { enterAsGuestIfNeeded } from './helpers/ui-entry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -185,7 +186,7 @@ async function runScrollVerification() {
 
       // 1. HOME SCREEN
       await page.goto(`http://localhost:${WEB_PORT}`);
-      await page.waitForSelector('.rv-home');
+      await enterAsGuestIfNeeded(page);
       await assertCleanScrollArchitecture('HOME');
       await verifyRealScrollReach('HOME', '.home-tiles-grid');
       console.log('  ✓ Homepage scroll & bottom reach verified');

@@ -7,8 +7,22 @@
  */
 import type { Page } from 'playwright';
 
+export async function enterAsGuestIfNeeded(page: Page): Promise<void> {
+  const guestBtn = page.locator('.welcome-guest-btn');
+  const homeRoot = page.locator('main.rv-home');
+  await Promise.race([
+    guestBtn.waitFor({ state: 'visible', timeout: 15000 }).catch(() => undefined),
+    homeRoot.waitFor({ state: 'visible', timeout: 15000 }).catch(() => undefined),
+  ]);
+  if (await guestBtn.isVisible().catch(() => false)) {
+    await guestBtn.click();
+  }
+  await homeRoot.waitFor({ state: 'visible', timeout: 15000 });
+}
+
 export async function openEntrySheet(page: Page, mode: 'create' | 'join'): Promise<void> {
   if (await page.locator('.rv-entry').isVisible().catch(() => false)) return;
+  await enterAsGuestIfNeeded(page);
   const label = mode === 'join' ? 'Join Room' : 'Create Room';
   await page.getByRole('button', { name: label }).first().click();
   await page.locator('.rv-entry').waitFor({ state: 'visible', timeout: 15000 });

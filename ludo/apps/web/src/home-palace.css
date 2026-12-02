@@ -691,3 +691,94 @@ main.rv-home::after {
     transition: none;
   }
 }
+
+/* ---------- Header Account Pill & Match Recovery Strip ---------- */
+.home-account-bar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: -4px auto 0;
+}
+
+.home-auth-pill {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.4px solid rgba(14, 39, 68, 0.85);
+  background: rgba(14, 39, 68, 0.92);
+  color: #fbf0d9;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: 'Sora', system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(14, 39, 68, 0.24);
+  white-space: nowrap;
+}
+
+.home-auth-pill.is-synced {
+  background: #145a41;
+  border-color: #0e2744;
+  color: #fff8ea;
+}
+
+.home-auth-pill:hover {
+  filter: brightness(1.06);
+}
+
+.home-recovery-strip {
+  position: relative;
+  z-index: 2;
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #0e2744;
+  border: 1.6px solid #f4c14f;
+  color: #faf0da;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 4px 12px rgba(14, 39, 68, 0.22);
+}
+
+.home-recovery-strip.is-warning {
+  background: #5b1d1b;
+  border-color: #f4c14f;
+}
+
+.home-recovery-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.82rem;
+}
+
+.home-recovery-text strong {
+  color: #f4c14f;
+}
+
+.home-recovery-btn {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 0;
+  background: #f4c14f;
+  color: #0e2744;
+  font-family: 'Sora', system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .home-recovery-strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

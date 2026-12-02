@@ -9,7 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import assert from 'node:assert/strict';
 import { createLudoServer } from '../src/index.js';
-import { createTable, joinTable } from './helpers/ui-entry.js';
+import { createTable, enterAsGuestIfNeeded, joinTable } from './helpers/ui-entry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -81,7 +81,7 @@ async function runLayoutVerification() {
         hasTouch: true,
       });
       await page.goto(`http://localhost:${WEB_PORT}`);
-      await page.waitForSelector('main.rv-home', { timeout: 15000 });
+      await enterAsGuestIfNeeded(page);
 
       const hasHorizScroll = await page.evaluate(() => {
         return document.documentElement.scrollWidth > document.documentElement.clientWidth;

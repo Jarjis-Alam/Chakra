@@ -9,7 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import assert from 'node:assert/strict';
 import { createLudoServer } from '../src/index.js';
-import { createTable } from './helpers/ui-entry.js';
+import { createTable, enterAsGuestIfNeeded } from './helpers/ui-entry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,6 +36,8 @@ const webServer = http.createServer((req, res) => {
       '.js': 'application/javascript',
       '.css': 'text/css',
       '.svg': 'image/svg+xml',
+      '.png': 'image/png',
+      '.mp3': 'audio/mpeg',
     };
     res.writeHead(200, { 'Content-Type': mime[ext] || 'application/octet-stream' });
     fs.createReadStream(filePath).pipe(res);
@@ -78,10 +80,38 @@ async function runHomepageVerification() {
   try {
     const page = await browser.newPage();
 
-    // 1. Desktop landing (1440x900)
+    // 0. Audit Welcome / Sign-In entrance on desktop & mobile first
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`http://localhost:${WEB_PORT}`);
-    await page.waitForSelector('main.rv-home', { timeout: 15000 });
+    await page.waitForSelector('main.welcome-palace-root', { timeout: 15000 });
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(300);
+
+    const welcomeHeadline = (await page.textContent('.welcome-brand-wordmark'))?.replace(/\s+/g, ' ').trim();
+    assert.ok(welcomeHeadline?.includes('CHAKRA'), 'Welcome screen shows CHAKRA brand wordmark');
+    assert.ok(await page.locator('.welcome-google-btn').isVisible(), 'Welcome screen renders Continue with Google');
+    assert.ok(await page.locator('.welcome-guest-btn').isVisible(), 'Welcome screen renders Continue as Guest');
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+      true,
+      'Desktop Welcome screen has zero horizontal overflow'
+    );
+    await page.screenshot({ path: path.join(artifactDir, 'welcome_desktop_1440.png'), fullPage: false });
+    console.log('  - Captured welcome_desktop_1440.png ✅');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await sleep(250);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+      true,
+      'Mobile Welcome screen has zero horizontal overflow'
+    );
+    await page.screenshot({ path: path.join(artifactDir, 'welcome_mobile_390.png'), fullPage: false });
+    console.log('  - Captured welcome_mobile_390.png ✅');
+
+    // 1. Enter as Guest and audit Desktop landing (1440x900)
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await enterAsGuestIfNeeded(page);
     await page.evaluate(() => document.fonts.ready);
     await sleep(400);
 
@@ -165,6 +195,18 @@ async function runHomepageVerification() {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: path.join(artifactDir, 'homepage_iphone_390_fullpage.png'), fullPage: true });
+
+    // Also audit Profile modal account card + achievements on desktop
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.click('.home-profile-chip');
+    await page.locator('.profile-account-banner').waitFor({ state: 'visible', timeout: 5000 });
+    await sleep(320);
+    assert.ok(await page.locator('.profile-xp-panel').isVisible(), 'Profile modal shows XP progress bar');
+    assert.equal(await page.locator('.profile-achievement-card').count(), 6, 'Profile modal shows all 6 achievement cards');
+    await page.screenshot({ path: path.join(artifactDir, 'profile_account_desktop.png'), fullPage: false });
+    await page.click('.info-modal-card button[aria-label="Close"]');
+    await sleep(200);
+    console.log('  - Profile account & achievements modal verified ✅');
 
     // 3. Entry sheet: create a table from the landing page
     await page.setViewportSize({ width: 390, height: 844 });
