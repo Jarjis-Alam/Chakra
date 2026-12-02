@@ -79,6 +79,7 @@ import {
   signInWithGoogleOAuth,
   signOutSupabase,
   supabase,
+  supabaseConfigIssues,
   type AccountType,
   type AchievementItem,
   type ActiveMatchInfo,
@@ -2308,6 +2309,7 @@ function App() {
           error={authError}
           cancelled={authCancelled}
           isConfigured={isSupabaseConfigured}
+          configIssue={supabaseConfigIssues[0] ?? null}
           onGoogleLogin={handleGoogleSignIn}
           onContinueGuest={handleContinueGuest}
           onDismissNotice={() => {

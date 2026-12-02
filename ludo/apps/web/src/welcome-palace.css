@@ -1,9 +1,20 @@
 /* ==========================================================================
-   CHAKRA — MIDNIGHT PALACE WELCOME / SIGN-IN EXPERIENCE
-   Deep midnight navy · Warm antique gold · Indian geometric ornamentation
+   CHAKRA — SIGN-IN ENTRANCE
+   Contemporary Indian editorial: a flat navy field, one parchment panel that
+   carries the sign-in, typographic brand hierarchy and a single flat board
+   study. No corner frames, no mandalas, no gold outlines, no gradients, no
+   glowing edges — colour is used for hierarchy, not decoration.
    ========================================================================== */
 
 main.welcome-palace-root {
+  --welcome-navy: #0b1728;
+  --welcome-navy-deep: #050b14;
+  --welcome-cream: #f5ebd8;
+  --welcome-cream-soft: #f1e4cb;
+  --welcome-ink: #12243b;
+  --welcome-ochre: #e0b24a;
+  --welcome-coral: #c4553f;
+
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
@@ -12,265 +23,350 @@ main.welcome-palace-root {
   align-items: center;
   justify-content: center;
   padding:
-    max(clamp(14px, 2.5vh, 32px), env(safe-area-inset-top, 0px))
-    clamp(16px, 3vw, 44px)
-    max(clamp(16px, 2.5vh, 32px), env(safe-area-inset-bottom, 0px));
-  background:
-    radial-gradient(ellipse 80% 70% at 28% 58%, rgba(30, 68, 122, 0.42) 0%, rgba(10, 26, 54, 0.25) 50%, transparent 78%),
-    radial-gradient(ellipse 75% 65% at 75% 35%, rgba(25, 62, 114, 0.32) 0%, transparent 72%),
-    linear-gradient(155deg, #071429 0%, #091b38 48%, #040d1d 100%);
-  color: #f6eed9;
+    max(clamp(22px, 4.5vh, 52px), env(safe-area-inset-top, 0px))
+    clamp(18px, 5vw, 76px)
+    max(clamp(22px, 4.5vh, 52px), env(safe-area-inset-bottom, 0px));
+  background: var(--welcome-navy);
+  color: var(--welcome-cream);
   overflow-x: clip;
 }
 
-.welcome-bg-decor {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-}
-
-.welcome-bg-decor::after {
-  content: '';
-  position: absolute;
-  inset: 12px;
-  border: 1.5px solid rgba(242, 196, 90, 0.28);
-  border-radius: 18px;
-  pointer-events: none;
-}
-
-.welcome-mandala-watermark {
-  position: absolute;
-  left: 50%;
-  width: min(320px, 42vw);
-  height: auto;
-  transform: translateX(-50%);
-}
-
-.welcome-mandala-watermark.wm-top {
-  top: -120px;
-}
-
-.welcome-mandala-watermark.wm-bottom {
-  bottom: -135px;
-}
-
-.welcome-corner-ornament {
-  position: absolute;
-  width: clamp(86px, 11vw, 152px);
-  height: auto;
-  opacity: 0.94;
-}
-
-.welcome-corner-tl {
-  top: 0;
-  left: 0;
-}
-
-.welcome-corner-tr {
-  top: 0;
-  right: 0;
-  transform: scaleX(-1);
-}
-
-.welcome-corner-bl {
-  bottom: 0;
-  left: 0;
-  transform: scaleY(-1);
-}
-
-.welcome-corner-br {
-  bottom: 0;
-  right: 0;
-  transform: scale(-1);
-}
-
-/* --- Split Stage Layout --------------------------------------------------- */
-.welcome-stage {
+/* --- Editorial grid ------------------------------------------------------
+   Two text rows left, one panel right. The panel is bottom-aligned, so the
+   upper-right of the screen stays empty: that open field is the composition,
+   not a missing corner ornament.
+   ------------------------------------------------------------------------- */
+.welcome-editorial {
   position: relative;
-  z-index: 2;
+  z-index: 1;
   width: 100%;
-  max-width: 1120px;
+  max-width: 1240px;
   display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
-  align-items: center;
-  gap: clamp(20px, 4vw, 56px);
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 430px);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'intro panel'
+    'detail panel';
+  column-gap: clamp(28px, 5vw, 88px);
+  row-gap: clamp(22px, 4vh, 44px);
+  align-items: start;
 }
 
-/* --- Left Hero Column ----------------------------------------------------- */
-.welcome-hero-pane {
-  position: relative;
+.welcome-intro {
+  grid-area: intro;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  gap: clamp(18px, 1.4vw, 24px);
+}
+
+.welcome-detail {
+  grid-area: detail;
   min-width: 0;
-}
-
-.welcome-logo-crest-wrap {
-  position: relative;
-  z-index: 3;
-  margin-bottom: -44px;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: clamp(14px, 2vh, 22px);
+  align-self: end;
 }
 
-.welcome-logo-crest {
-  width: clamp(190px, 24vw, 310px);
-  height: auto;
-  display: block;
-  filter: drop-shadow(0 14px 28px rgba(4, 10, 22, 0.72));
-}
-
-.welcome-palace-scene {
-  width: 100%;
-  max-width: 500px;
-  height: auto;
-  display: block;
-}
-
-/* --- Right Authentication Column ------------------------------------------ */
 .welcome-auth-pane {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 16px;
+  grid-area: panel;
   min-width: 0;
-  max-width: 470px;
-  width: 100%;
-  margin: 0 auto;
+  align-self: end;
 }
 
-.welcome-auth-header {
+/* --- Masthead -------------------------------------------------------------
+   The wordmark is the reference point, not the loudest element: it is set once,
+   tight, and the statement below carries the scale.
+   ------------------------------------------------------------------------- */
+.welcome-masthead {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 6px;
 }
 
-.welcome-kicker {
-  margin: 0;
-  font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-  font-size: clamp(1.25rem, 2.2vw, 1.85rem);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: #f7eed9;
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.welcome-mark-wrap {
+  display: inline-flex;
+  color: var(--welcome-ochre);
+  flex: 0 0 auto;
+}
+
+.welcome-mark {
+  display: block;
 }
 
 .welcome-brand-wordmark {
   margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-  font-size: clamp(2.25rem, 4.4vw, 3.45rem);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: 0.06em;
-  color: #f4c459;
-  text-shadow: 0 3px 16px rgba(244, 196, 89, 0.25);
+  font-family: 'Sora', 'Inter', system-ui, sans-serif;
+  font-size: clamp(22px, 1.9vw, 28px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  color: var(--welcome-cream);
 }
 
-.welcome-star {
-  font-size: 0.44em;
-  color: #f7d57c;
-  opacity: 0.9;
-}
-
-.welcome-subtitle {
-  margin: 6px 0 0;
+.welcome-edition {
+  margin: 0;
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: clamp(0.92rem, 1.3vw, 1.04rem);
-  line-height: 1.4;
-  color: #d6dfef;
-  max-width: 36ch;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: rgba(245, 235, 216, 0.62);
 }
 
-/* --- 4-Benefit Gold-Framed Feature Bar ------------------------------------ */
-.welcome-perks-bar {
-  width: 100%;
+/* Two deliberate display lines rather than one sentence left to wrap. */
+.welcome-statement {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Sora', 'Inter', system-ui, sans-serif;
+  font-size: clamp(30px, 3.6vw, 46px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--welcome-cream);
+}
+
+.welcome-statement-line {
+  display: block;
+}
+
+.welcome-statement-line--accent {
+  color: var(--welcome-ochre);
+}
+
+.welcome-statement-copy {
+  margin: -6px 0 0;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: clamp(14px, 1.05vw, 15.5px);
+  line-height: 1.5;
+  color: rgba(245, 235, 216, 0.72);
+}
+
+.welcome-statement-copy span {
+  display: block;
+}
+
+/* --- Facts -----------------------------------------------------------------
+   Three numbered rows, separated by hairlines. No boxes, no icons, no gold.
+   ------------------------------------------------------------------------- */
+.welcome-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: 560px;
+}
+
+.welcome-facts li {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1.4px solid rgba(242, 196, 90, 0.62);
-  border-radius: 14px;
-  background: rgba(8, 22, 46, 0.72);
-  overflow: hidden;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(245, 235, 216, 0.14);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: rgba(245, 235, 216, 0.74);
 }
 
-.welcome-perk-item {
+.welcome-facts li:last-child {
+  border-bottom: 1px solid rgba(245, 235, 216, 0.14);
+}
+
+.welcome-fact-no {
+  font-family: 'Space Mono', 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--welcome-ochre);
+}
+
+/* --- Board study ----------------------------------------------------------
+   Flat line-and-fill artwork on the navy field. The panel is cropped by the
+   right and bottom edges on purpose so it reads as a printed study.
+   ------------------------------------------------------------------------- */
+.welcome-study {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+}
+
+/* --- Sign-in panel --------------------------------------------------------
+   The one parchment surface on the screen, so it holds all the interaction.
+   ------------------------------------------------------------------------- */
+.welcome-panel {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 6px;
+  gap: 14px;
+  padding: clamp(22px, 2.4vw, 30px);
+  border-radius: 20px;
+  border: 0;
+  background: var(--welcome-cream);
+  box-shadow: 0 10px 0 var(--welcome-navy-deep);
+  color: var(--welcome-ink);
 }
 
-.welcome-perk-item + .welcome-perk-item::before {
+/* The panel's single ochre accent: a short rule, not an outline. */
+.welcome-panel::before {
   content: '';
-  position: absolute;
-  left: 0;
-  top: 18%;
-  bottom: 18%;
-  width: 1px;
-  background: rgba(242, 196, 90, 0.34);
+  width: 26px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--welcome-ochre);
+  margin-bottom: 2px;
 }
 
-.welcome-perk-icon {
-  width: 24px;
-  height: 24px;
-  color: #f4c459;
+.welcome-panel-kicker {
+  margin: 0;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--welcome-coral);
+}
+
+.welcome-panel-title {
+  margin: -6px 0 0;
+  font-family: 'Sora', 'Inter', system-ui, sans-serif;
+  font-size: clamp(22px, 2vw, 27px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--welcome-ink);
+}
+
+.welcome-panel-copy {
+  margin: 0;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(18, 36, 59, 0.68);
+}
+
+/* --- Actions ------------------------------------------------------------- */
+.welcome-cta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.welcome-google-btn,
+.welcome-guest-btn {
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 18px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.welcome-perk-icon svg {
-  width: 100%;
-  height: 100%;
-}
-
-.welcome-perk-label {
+  gap: 11px;
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: 0.74rem;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1.2;
-  color: #e9eef8;
+  cursor: pointer;
+  transition: transform 90ms ease, box-shadow 90ms ease, background 160ms ease;
 }
 
-/* --- Loading / Error / Cancellation Feedback ------------------------------ */
+.welcome-google-btn {
+  background: var(--welcome-ink);
+  color: var(--welcome-cream);
+  border: 0;
+  box-shadow: 0 4px 0 var(--welcome-navy-deep);
+}
+
+.welcome-google-btn:hover:not(:disabled) {
+  background: #1a3251;
+}
+
+.welcome-google-btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--welcome-navy-deep);
+}
+
+.welcome-guest-btn {
+  background: transparent;
+  color: var(--welcome-ink);
+  border: 1.5px solid rgba(18, 36, 59, 0.32);
+  box-shadow: none;
+}
+
+.welcome-guest-btn svg {
+  color: var(--welcome-ink);
+  opacity: 0.8;
+}
+
+.welcome-guest-btn:hover:not(:disabled) {
+  border-color: rgba(18, 36, 59, 0.56);
+  background: rgba(18, 36, 59, 0.04);
+}
+
+.welcome-guest-btn:active:not(:disabled) {
+  background: rgba(18, 36, 59, 0.08);
+}
+
+.welcome-google-btn:disabled,
+.welcome-guest-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.welcome-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(18, 36, 59, 0.5);
+}
+
+.welcome-divider::before,
+.welcome-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(18, 36, 59, 0.16);
+}
+
+/* --- Status --------------------------------------------------------------- */
 .welcome-status-banner {
-  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  font-size: 0.85rem;
-  line-height: 1.35;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
   text-align: left;
-  border: 1.3px solid transparent;
 }
 
 .welcome-status-banner.is-loading {
-  background: rgba(28, 66, 118, 0.65);
-  border-color: rgba(242, 196, 90, 0.55);
-  color: #f8eed9;
+  background: rgba(18, 36, 59, 0.06);
+  color: var(--welcome-ink);
 }
 
 .welcome-status-banner.is-cancelled {
-  background: rgba(124, 82, 22, 0.35);
-  border-color: rgba(244, 196, 89, 0.65);
-  color: #ffebbd;
+  background: rgba(224, 178, 74, 0.16);
+  color: #6b4a09;
 }
 
 .welcome-status-banner.is-error {
-  background: rgba(154, 34, 34, 0.36);
-  border-color: rgba(255, 130, 118, 0.7);
-  color: #ffd8d4;
+  background: rgba(196, 85, 63, 0.12);
+  color: #8a3324;
 }
 
 .welcome-status-text {
@@ -279,24 +375,24 @@ main.welcome-palace-root {
 
 .welcome-status-dismiss {
   flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(18, 36, 59, 0.08);
   color: inherit;
-  font-size: 1rem;
+  font-size: 0.95rem;
   line-height: 1;
   cursor: pointer;
 }
 
 .welcome-spinner {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   flex: 0 0 auto;
   border-radius: 50%;
-  border: 2px solid rgba(244, 196, 89, 0.32);
-  border-top-color: #f4c459;
+  border: 2px solid rgba(18, 36, 59, 0.18);
+  border-top-color: var(--welcome-ink);
   animation: welcomeSpin 0.8s linear infinite;
 }
 
@@ -306,203 +402,150 @@ main.welcome-palace-root {
   }
 }
 
-/* --- Primary Sign-In CTAs ------------------------------------------------- */
-.welcome-cta-stack {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  margin-top: 2px;
-}
-
-.welcome-google-btn,
-.welcome-guest-btn {
-  width: 100%;
-  min-height: 50px;
-  padding: 12px 18px;
-  border-radius: 13px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  font-family: 'Sora', 'Inter', system-ui, sans-serif;
-  font-size: 0.98rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
-}
-
-.welcome-google-btn {
-  background: #fbf3e3;
-  color: #162338;
-  border: 1.5px solid #edd9b1;
-  box-shadow: 0 4px 0 #b8985d, 0 10px 24px rgba(3, 10, 22, 0.45);
-}
-
-.welcome-google-btn:hover:not(:disabled) {
-  filter: brightness(1.03);
-  transform: translateY(-1px);
-}
-
-.welcome-google-btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 #b8985d;
-}
-
-.welcome-google-btn:disabled,
-.welcome-guest-btn:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-.welcome-divider {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  color: rgba(214, 223, 239, 0.72);
-  font-size: 0.84rem;
-  font-weight: 600;
-}
-
-.welcome-divider::before,
-.welcome-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(242, 196, 90, 0.42), transparent);
-}
-
-.welcome-guest-btn {
-  background: rgba(11, 27, 52, 0.88);
-  color: #f6eed9;
-  border: 1.5px solid #e6b74b;
-  box-shadow: 0 4px 0 #050d1c, 0 10px 24px rgba(3, 10, 22, 0.42);
-}
-
-.welcome-guest-btn svg {
-  color: #f4c459;
-}
-
-.welcome-guest-btn:hover:not(:disabled) {
-  background: rgba(19, 43, 79, 0.94);
-  transform: translateY(-1px);
-}
-
-.welcome-guest-btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 #050d1c;
-}
-
-/* --- Saved Progress Note & Legal Footer ----------------------------------- */
-.welcome-progress-note {
+/* --- Benefits -------------------------------------------------------------
+   A quiet two-column reference list inside the panel; the panel, not gold, is
+   what makes these visible.
+   ------------------------------------------------------------------------- */
+.welcome-benefits {
   margin: 2px 0 0;
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: #b7c6de;
-  max-width: 44ch;
+  padding-top: 12px;
+  border-top: 1px solid rgba(18, 36, 59, 0.14);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+  row-gap: 10px;
 }
 
+.welcome-benefits > div {
+  min-width: 0;
+}
+
+.welcome-benefits dt {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--welcome-ink);
+}
+
+.welcome-benefits dd {
+  margin: 2px 0 0;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.35;
+  color: rgba(18, 36, 59, 0.68);
+}
+
+/* --- Notes ---------------------------------------------------------------- */
 .welcome-config-hint {
-  color: #f4c459;
+  margin: 0;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #8a3324;
 }
 
 .welcome-legal-footer {
   margin: 0;
-  font-size: 0.76rem;
-  line-height: 1.4;
-  color: #97a9c4;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(18, 36, 59, 0.55);
 }
 
 .welcome-legal-link {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #f2c45a;
+  color: var(--welcome-ink);
   font: inherit;
+  font-weight: 600;
   text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
 }
 
-/* --- Tablet / Mobile Stacked Layout --------------------------------------- */
-@media (max-width: 920px) {
+/* --- Responsive ------------------------------------------------------------
+   Below 980px the composition stacks in reading order: statement, sign-in,
+   then the board study. The sign-in never moves behind supplementary copy.
+   ------------------------------------------------------------------------- */
+@media (max-width: 980px) {
   main.welcome-palace-root {
     align-items: flex-start;
-    padding-top: max(12px, env(safe-area-inset-top, 0px));
-    padding-bottom: max(18px, env(safe-area-inset-bottom, 0px));
+    padding-top: max(18px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(22px, env(safe-area-inset-bottom, 0px));
   }
 
-  .welcome-stage {
-    grid-template-columns: 1fr;
-    gap: 10px;
+  .welcome-editorial {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      'intro'
+      'panel'
+      'detail';
     max-width: 520px;
+    row-gap: clamp(18px, 3vh, 26px);
   }
 
-  .welcome-logo-crest-wrap {
-    margin-bottom: -18px;
+  .welcome-auth-pane,
+  .welcome-detail {
+    align-self: stretch;
   }
 
-  .welcome-logo-crest {
-    width: clamp(128px, 31vw, 178px);
+  .welcome-statement {
+    font-size: clamp(28px, 7vw, 38px);
   }
 
-  .welcome-palace-scene {
-    max-width: 260px;
-    max-height: 158px;
+  .welcome-statement-copy {
+    max-width: 44ch;
   }
 
-  .welcome-auth-pane {
-    gap: 9px;
-  }
-
-  .welcome-perks-bar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .welcome-perk-item:nth-child(3)::before {
-    display: none;
-  }
-
-  .welcome-perk-item:nth-child(1),
-  .welcome-perk-item:nth-child(2) {
-    border-bottom: 1px solid rgba(242, 196, 90, 0.24);
-  }
-
-  .welcome-corner-ornament {
-    width: clamp(46px, 12vw, 72px);
-    opacity: 0.72;
-  }
-
-  .welcome-bg-decor::after {
-    inset: 8px;
+  .welcome-study {
+    max-width: 100%;
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 700px) {
+  /* The facts are reference copy; the sign-in and the study carry the screen. */
+  .welcome-facts {
+    display: none;
+  }
+
+  .welcome-panel {
+    padding: 20px 18px;
+  }
+}
+
+@media (max-width: 360px) {
+  .welcome-benefits {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+}
+
+@media (max-width: 420px) {
   main.welcome-palace-root {
     padding-left: 14px;
     padding-right: 14px;
   }
 
-  .welcome-palace-scene {
-    max-width: 224px;
-    max-height: 136px;
-  }
-
-  .welcome-brand-wordmark {
-    font-size: clamp(2rem, 8.2vw, 2.5rem);
-  }
-
   .welcome-google-btn,
   .welcome-guest-btn {
-    min-height: 46px;
+    min-height: 48px;
+    font-size: 14.5px;
   }
 
-  .welcome-perk-item {
-    padding: 8px 6px;
-    gap: 4px;
+  .welcome-panel-title {
+    font-size: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-google-btn,
+  .welcome-guest-btn {
+    transition-duration: 1ms;
   }
 
-  .welcome-perk-label {
-    font-size: 0.7rem;
+  .welcome-spinner {
+    animation-duration: 1.6s;
   }
 }

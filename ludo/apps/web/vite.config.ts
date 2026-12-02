@@ -1,21 +1,55 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { inspectSupabaseConfig, summarizeSupabaseConfig } from './src/supabaseConfig';
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 5173,
-  },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/socket.io-client')) {
-            return 'socket-io';
-          }
+/**
+ * Validates the Supabase build-time variables so a misconfigured value is
+ * visible in the build log instead of only in the browser after deploy.
+ *
+ * Set SUPABASE_ENV_STRICT=1 to turn the diagnostics into a build failure.
+ */
+function reportSupabaseEnv(mode: string) {
+  const fileEnv = loadEnv(mode, process.cwd(), 'VITE_');
+  const report = inspectSupabaseConfig(
+    process.env.VITE_SUPABASE_URL ?? fileEnv.VITE_SUPABASE_URL,
+    process.env.VITE_SUPABASE_ANON_KEY ?? fileEnv.VITE_SUPABASE_ANON_KEY
+  );
+
+  if (report.ok) {
+    console.log(`[supabase env] ok — ${summarizeSupabaseConfig(report)}`);
+    console.log(
+      '[supabase env] The deployed origin must be listed under Authentication → URL Configuration (Site URL and Redirect URLs) or the OAuth hand-off returns to the Supabase API host.'
+    );
+  } else {
+    for (const issue of report.issues) console.error(`[supabase env] ${issue}`);
+    console.error('[supabase env] Google sign-in will be disabled in this build.');
+  }
+  for (const warning of report.warnings) console.warn(`[supabase env] ${warning}`);
+
+  if (!report.ok && process.env.SUPABASE_ENV_STRICT === '1') {
+    throw new Error(`Supabase environment is invalid: ${report.issues.join(' ')}`);
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  reportSupabaseEnv(mode);
+
+  return {
+    plugins: [react()],
+    server: {
+      port: 5173,
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/socket.io-client')) {
+              return 'socket-io';
+            }
+          },
         },
       },
+      chunkSizeWarningLimit: 800,
     },
-    chunkSizeWarningLimit: 800,
-  },
+  };
 });

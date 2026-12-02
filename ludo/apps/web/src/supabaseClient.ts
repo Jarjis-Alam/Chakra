@@ -1,4 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { inspectSupabaseConfig, normalizeEnvValue, summarizeSupabaseConfig } from './supabaseConfig';
 
 export type AccountType = 'guest' | 'google';
 
@@ -66,13 +67,24 @@ export type LinkConflictData = {
   linkedFromGuestId?: string;
 };
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
+const rawSupabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const rawSupabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+/**
+ * The URL and key are validated once, at module load, before a client exists.
+ * A value that would make supabase-js build a broken auth URL (a REST path, a
+ * non-project host, a secret key, a missing key) leaves `supabase` null and is
+ * reported to the user instead of being handed to the SDK.
+ */
+const supabaseConfig = inspectSupabaseConfig(rawSupabaseUrl, rawSupabaseKey);
+
+/** Reasons Google sign-in is unavailable. Safe to show: no key material. */
+export const supabaseConfigIssues = supabaseConfig.issues;
+
+export const isSupabaseConfigured = supabaseConfig.ok;
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
+  ? createClient(supabaseConfig.url, normalizeEnvValue(rawSupabaseKey), {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -81,6 +93,16 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       },
     })
   : null;
+
+if (typeof console !== 'undefined') {
+  if (!supabaseConfig.ok) {
+    // Loud on purpose: this is the difference between a working sign-in button
+    // and one that bounces the user to the Supabase API host.
+    console.error('[supabase] Google sign-in is disabled — ' + supabaseConfig.issues.join(' '));
+  } else if (supabaseConfig.warnings.length) {
+    console.warn('[supabase] ' + supabaseConfig.warnings.join(' '));
+  }
+}
 
 export function buildOAuthRedirectUrl(): string {
   if (typeof window === 'undefined') return 'http://localhost:5173';
@@ -128,16 +150,31 @@ export function consumeOAuthUrlFeedback(): { cancelled?: boolean; error?: string
 
 export async function signInWithGoogleOAuth(): Promise<{ ok: boolean; cancelled?: boolean; error?: string }> {
   if (!supabase) {
+    const [firstIssue] = supabaseConfig.issues;
     return {
       ok: false,
-      error:
-        'Google sign-in is not yet configured in this environment. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable it, or continue as Guest.',
+      error: firstIssue
+        ? `${firstIssue} Continue as Guest to play now.`
+        : 'Google sign-in is not configured in this environment. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, or continue as Guest.',
     };
   }
+
+  const redirectTo = buildOAuthRedirectUrl();
+  // The OAuth hand-off is a plain browser navigation, so no headers go with it:
+  // the API key rides on the SDK's own fetches only. If Supabase cannot match
+  // this redirect URL, it falls back to the project's Site URL and the browser
+  // lands on the Supabase API host, which answers "No API key found in request".
+  // Logging the exact URL makes that allow-list entry copy-pasteable.
+  if (import.meta.env.DEV) {
+    console.info(
+      `[supabase] OAuth redirectTo ${redirectTo} (${summarizeSupabaseConfig(supabaseConfig)}) — this exact URL must be listed under Authentication → URL Configuration.`
+    );
+  }
+
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: buildOAuthRedirectUrl(),
+      redirectTo,
       queryParams: {
         access_type: 'offline',
         prompt: 'select_account',
