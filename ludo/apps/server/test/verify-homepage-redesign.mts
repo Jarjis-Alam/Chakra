@@ -80,34 +80,40 @@ async function runHomepageVerification() {
   try {
     const page = await browser.newPage();
 
-    // 0. Audit Welcome / Sign-In entrance on desktop & mobile first
+    // 0. The game homepage is the default entry — no Welcome / Sign-In screen.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`http://localhost:${WEB_PORT}`);
-    await page.waitForSelector('main.welcome-palace-root', { timeout: 15000 });
+    await page.waitForSelector('main.rv-home', { timeout: 15000 });
     await page.evaluate(() => document.fonts.ready);
     await sleep(300);
 
-    const welcomeHeadline = (await page.textContent('.welcome-brand-wordmark'))?.replace(/\s+/g, ' ').trim();
-    assert.ok(welcomeHeadline?.includes('CHAKRA'), 'Welcome screen shows CHAKRA brand wordmark');
-    assert.ok(await page.locator('.welcome-google-btn').isVisible(), 'Welcome screen renders Continue with Google');
-    assert.ok(await page.locator('.welcome-guest-btn').isVisible(), 'Welcome screen renders Continue as Guest');
+    assert.equal(
+      await page.locator('main.welcome-palace-root').count(),
+      0,
+      'No standalone Welcome / Sign-In landing page is rendered'
+    );
+    const authPill = (await page.textContent('.home-auth-pill'))?.replace(/\s+/g, ' ').trim() ?? '';
+    assert.ok(
+      authPill.includes('Guest Mode') && authPill.includes('Sign in with Google'),
+      'Homepage keeps the "Guest Mode · Sign in with Google" option'
+    );
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
       true,
-      'Desktop Welcome screen has zero horizontal overflow'
+      'Desktop homepage entry has zero horizontal overflow'
     );
-    await page.screenshot({ path: path.join(artifactDir, 'welcome_desktop_1440.png'), fullPage: false });
-    console.log('  - Captured welcome_desktop_1440.png ✅');
+    await page.screenshot({ path: path.join(artifactDir, 'homepage_entry_desktop_1440.png'), fullPage: false });
+    console.log('  - Captured homepage_entry_desktop_1440.png ✅');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await sleep(250);
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
       true,
-      'Mobile Welcome screen has zero horizontal overflow'
+      'Mobile homepage entry has zero horizontal overflow'
     );
-    await page.screenshot({ path: path.join(artifactDir, 'welcome_mobile_390.png'), fullPage: false });
-    console.log('  - Captured welcome_mobile_390.png ✅');
+    await page.screenshot({ path: path.join(artifactDir, 'homepage_entry_mobile_390.png'), fullPage: false });
+    console.log('  - Captured homepage_entry_mobile_390.png ✅');
 
     // 1. Enter as Guest and audit Desktop landing (1440x900)
     await page.setViewportSize({ width: 1440, height: 900 });

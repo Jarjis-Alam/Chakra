@@ -7,17 +7,9 @@
  */
 import type { Page } from 'playwright';
 
+/** The homepage is the app's entry point, so this only waits for it to mount. */
 export async function enterAsGuestIfNeeded(page: Page): Promise<void> {
-  const guestBtn = page.locator('.welcome-guest-btn');
-  const homeRoot = page.locator('main.rv-home');
-  await Promise.race([
-    guestBtn.waitFor({ state: 'visible', timeout: 15000 }).catch(() => undefined),
-    homeRoot.waitFor({ state: 'visible', timeout: 15000 }).catch(() => undefined),
-  ]);
-  if (await guestBtn.isVisible().catch(() => false)) {
-    await guestBtn.click();
-  }
-  await homeRoot.waitFor({ state: 'visible', timeout: 15000 });
+  await page.locator('main.rv-home').waitFor({ state: 'visible', timeout: 15000 });
 }
 
 export async function openEntrySheet(page: Page, mode: 'create' | 'join'): Promise<void> {
