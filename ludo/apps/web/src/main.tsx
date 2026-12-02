@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io, Socket } from 'socket.io-client';
-import { DEFAULT_TURN_DURATION_MS, legalTokens, TURN_DURATION_OPTIONS } from '@ludo/game-engine';
+import { DEFAULT_TURN_DURATION_MS, legalTokens, normalizeRules, TURN_DURATION_OPTIONS, type GameRules } from '@ludo/game-engine';
 import { AudioEngine } from './AudioEngine';
 import { Board2D } from './Board2D';
 import { DiceFaceSVG, DiceRoller } from './DiceRoller';
@@ -12,12 +12,11 @@ import { VictoryPodium } from './VictoryPodium';
 import { EliminationOverlay } from './EliminationOverlay';
 import type { EliminationEvent } from './EliminationOverlay';
 import { GameBackground } from './GameBackground';
-import { PlayerAvatar } from './PlayerAvatar';
+import { AVATAR_OPTIONS, PlayerAvatar, resolveAvatarId } from './PlayerAvatar';
 import { RoomInfoBar } from './RoomInfoBar';
 import { TurnIndicatorBar } from './TurnIndicatorBar';
 import {
   CrownEmojiBadge,
-  HomeAvatarPortrait,
   HomeBarsSvg,
   HomeBoltSolidSvg,
   HomeBookSolidSvg,
@@ -99,7 +98,47 @@ const LATENCY_PROBE_MS = 5000;
 const LATENCY_TIMEOUT_MS = 4000;
 
 type Token = { kind: 'base' | 'path' | 'home'; progress: number };
-type ClientPlayer = { id: string; name: string; color: string; seat: number; connected?: boolean };
+type ClientPlayer = {
+  id: string;
+  name: string;
+  color: string;
+  seat: number;
+  connected?: boolean;
+  isBot?: boolean;
+  avatarId?: string;
+};
+
+type PlayerStatsRecord = {
+  id: string;
+  name: string;
+  avatarId: string;
+  matchesPlayed: number;
+  wins: number;
+  podiums: number;
+  captures: number;
+  xp: number;
+  updatedAt: number;
+};
+
+type TableReaction = {
+  id: string;
+  seat: number;
+  playerId: string;
+  playerName: string;
+  reactionId: string;
+  emoji: string;
+  label: string;
+  timestamp: number;
+};
+
+const TABLE_REACTION_PRESETS = [
+  { id: 'nice_roll', emoji: '🎲', label: 'Nice!' },
+  { id: 'watch_out', emoji: '⚔️', label: 'Watch out!' },
+  { id: 'lucky', emoji: '🍀', label: 'Lucky!' },
+  { id: 'gg', emoji: '👑', label: 'GG!' },
+  { id: 'hurry', emoji: '⏳', label: 'Your move!' },
+  { id: 'clap', emoji: '👏', label: 'Well played!' },
+] as const;
 
 type LastNotice = {
   type: 'timeout' | 'three_sixes' | 'auto_pass' | 'extra_turn' | 'podium_finish' | 'auto_move';
@@ -121,6 +160,9 @@ type Snapshot = {
   serverNow?: number;
   /** Turn clock the host picked in the lobby, in ms; absent on legacy/mock snapshots. */
   turnDurationMs?: number;
+  rules?: GameRules;
+  capturedSeats?: boolean[];
+  rematchReadyIds?: string[];
   /** Per-match counters for the victory screen; absent on legacy/mock snapshots. */
   matchStats?: {
     startedAt: number;
@@ -265,7 +307,8 @@ const PlayerTelemetryCard: React.FC<{
   dice: number | null;
   tokens: Token[];
   turnTimeLeft: number;
-}> = ({ player, isLocal, isHost, isActiveTurn, tokens, turnTimeLeft }) => {
+  reaction?: TableReaction | null;
+}> = ({ player, isLocal, isHost, isActiveTurn, tokens, turnTimeLeft, reaction }) => {
   const finishedCount = tokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
   const isUrgent = isActiveTurn && turnTimeLeft <= 5 && turnTimeLeft > 0;
 
@@ -276,10 +319,17 @@ const PlayerTelemetryCard: React.FC<{
         isUrgent ? 'urgent-border' : ''
       } ${!player.connected ? 'player-disconnected' : ''}`}
     >
+      {reaction && (
+        <span className="player-reaction-bubble" key={reaction.id}>
+          <span>{reaction.emoji}</span>
+          <span>{reaction.label}</span>
+        </span>
+      )}
       <div className="hud-card-top-row">
         <PlayerAvatar
           seat={player.seat}
           name={player.name}
+          avatarId={player.avatarId}
           size={38}
           isHost={isHost}
         />
@@ -290,6 +340,7 @@ const PlayerTelemetryCard: React.FC<{
               {player.name}
               {isLocal ? ' (You)' : ''}
             </span>
+            {player.isBot && <span className="hud-ai-tag">AI</span>}
             {isHost && <span className="hud-host-crown" aria-hidden="true">👑</span>}
           </div>
           <div className="hud-sub-row">
@@ -352,6 +403,7 @@ interface MobilePlayerRibbonProps {
   turnTimeLeft: number;
   expanded: boolean;
   onToggleExpanded: () => void;
+  seatReactions?: Record<number, TableReaction | undefined>;
 }
 
 const MobilePlayerRibbon: React.FC<MobilePlayerRibbonProps> = ({
@@ -362,6 +414,7 @@ const MobilePlayerRibbon: React.FC<MobilePlayerRibbonProps> = ({
   turnTimeLeft,
   expanded,
   onToggleExpanded,
+  seatReactions = {},
 }) => {
   return (
     <div
@@ -375,6 +428,7 @@ const MobilePlayerRibbon: React.FC<MobilePlayerRibbonProps> = ({
         const finished = playerTokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
         const isLocal = p.seat === localSeat;
         const isUrgent = isActive && turnTimeLeft <= 5 && turnTimeLeft > 0;
+        const reaction = seatReactions[p.seat];
 
         return (
           <div
@@ -384,16 +438,23 @@ const MobilePlayerRibbon: React.FC<MobilePlayerRibbonProps> = ({
               !p.connected ? 'chip-offline' : ''
             }`}
           >
+            {reaction && (
+              <span className="player-reaction-bubble" key={reaction.id}>
+                <span>{reaction.emoji}</span>
+                <span>{reaction.label}</span>
+              </span>
+            )}
             <PlayerAvatar
               seat={p.seat}
               name={p.name}
+              avatarId={p.avatarId}
               size={28}
               isHost={p.seat === 0}
             />
 
             <div className="master-card-info">
               <span className="master-card-name" title={p.name}>
-                {p.name}{isLocal ? ' (You)' : ''}
+                {p.name}{isLocal ? ' (You)' : p.isBot ? ' · AI' : ''}
               </span>
               <div className="master-card-progress">
                 <span className="master-home-text">{finished}/4</span>
@@ -579,6 +640,12 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
 function App() {
   const isDesktop = useIsDesktop();
   const [name, setName] = useState(localStorage.getItem('ludo_player_name') || '');
+  const [avatarId, setAvatarId] = useState<string>(() => resolveAvatarId(localStorage.getItem('ludo_avatar_id') || 'raja'));
+  const [myStats, setMyStats] = useState<PlayerStatsRecord | null>(null);
+  const [leaderboard, setLeaderboard] = useState<PlayerStatsRecord[]>([]);
+  const [seatReactions, setSeatReactions] = useState<Record<number, TableReaction | undefined>>({});
+  const [reactionMenuOpen, setReactionMenuOpen] = useState(false);
+  const reactionTimersRef = useRef<Record<number, number>>({});
   const [roomInput, setRoomInput] = useState(new URLSearchParams(location.search).get('room') || '');
   /** Which homepage entry sheet is open, if any. An invite link opens join. */
   const [entryMode, setEntryMode] = useState<'create' | 'join' | null>(() =>
@@ -653,18 +720,48 @@ function App() {
   useEffect(
     () => () => {
       if (eliminationTimerRef.current) window.clearTimeout(eliminationTimerRef.current);
+      Object.values(reactionTimersRef.current).forEach((t) => window.clearTimeout(t));
     },
     []
   );
 
   const canJoin = name.trim().length > 0 && name.trim().length <= 16;
 
-  // Persist player name locally
+  // Persist player name and avatar locally
   useEffect(() => {
     if (name.trim()) {
       localStorage.setItem('ludo_player_name', name.trim());
     }
   }, [name]);
+
+  useEffect(() => {
+    localStorage.setItem('ludo_avatar_id', avatarId);
+  }, [avatarId]);
+
+  const refreshProfileAndLeaderboard = useCallback(() => {
+    if (socket.connected) {
+      socket.emit('get_profile_stats', {}, (res: any) => {
+        if (res?.ok && res.stats) setMyStats(res.stats);
+      });
+      socket.emit('get_leaderboard', { limit: 20 }, (res: any) => {
+        if (res?.ok && Array.isArray(res.entries)) setLeaderboard(res.entries);
+      });
+    } else {
+      const serverUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
+      fetch(`${serverUrl}/api/leaderboard?limit=20`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.ok && Array.isArray(data.entries)) setLeaderboard(data.entries);
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    if (infoSheet === 'leaderboard' || infoSheet === 'stats' || snapshot?.status === 'finished') {
+      refreshProfileAndLeaderboard();
+    }
+  }, [infoSheet, snapshot?.status, refreshProfileAndLeaderboard]);
 
   const toggleSound = () => {
     const muted = AudioEngine.toggleMute();
@@ -807,9 +904,31 @@ function App() {
   }, [snapshot?.dice, snapshot?.lastNotice]);
 
   useEffect(() => {
-    const onSession = (data: { sessionToken: string; playerId: string }) => {
+    const onSession = (data: {
+      sessionToken: string;
+      playerId: string;
+      name?: string;
+      avatarId?: string;
+      stats?: PlayerStatsRecord;
+    }) => {
       localStorage.setItem('ludo-session', data.sessionToken);
       setSessionId(data.playerId);
+      if (data.stats) setMyStats(data.stats);
+      const savedAvatar = localStorage.getItem('ludo_avatar_id');
+      if (!savedAvatar && data.avatarId) {
+        setAvatarId(resolveAvatarId(data.avatarId));
+      }
+    };
+    const onTableReaction = (data: TableReaction) => {
+      setSeatReactions((prev) => ({ ...prev, [data.seat]: data }));
+      if (reactionTimersRef.current[data.seat]) {
+        window.clearTimeout(reactionTimersRef.current[data.seat]);
+      }
+      reactionTimersRef.current[data.seat] = window.setTimeout(() => {
+        setSeatReactions((prev) =>
+          prev[data.seat]?.id === data.id ? { ...prev, [data.seat]: undefined } : prev
+        );
+      }, 2600);
     };
     const onState = (data: Snapshot) => {
       setRestoringSession(false);
@@ -1087,6 +1206,7 @@ function App() {
     socket.on('dice_rolled', onDiceRolled);
     socket.on('token_moved', onTokenMoved);
     socket.on('turn_timeout', onTimeout);
+    socket.on('table_reaction', onTableReaction);
     socket.on('player_disconnected', onPlayerDisconnect);
     socket.on('player_reconnected', onPlayerReconnect);
     socket.on('connect', onConnect);
@@ -1120,6 +1240,7 @@ function App() {
       socket.off('dice_rolled', onDiceRolled);
       socket.off('token_moved', onTokenMoved);
       socket.off('turn_timeout', onTimeout);
+      socket.off('table_reaction', onTableReaction);
       socket.off('player_disconnected', onPlayerDisconnect);
       socket.off('player_reconnected', onPlayerReconnect);
       socket.off('connect', onConnect);
@@ -1185,7 +1306,7 @@ function App() {
       setMessage('Connecting to server… Please try again in a moment');
     }, 10000);
 
-    socket.emit('create_room', { name: name.trim() }, (result: any) => {
+    socket.emit('create_room', { name: name.trim(), avatarId }, (result: any) => {
       clearTimeout(timeout);
       setIsCreating(false);
       if (!result?.ok) {
@@ -1198,6 +1319,45 @@ function App() {
       setSnapshot(result.state);
       setMessage('Room created. Invite friends to join.');
     });
+  };
+
+  const startSoloMatch = () => {
+    if (isCreating) return;
+    const displayName = name.trim() || 'Jarvis';
+    setIsCreating(true);
+    setMessage('Starting Solo vs Chakra AI…');
+    connect();
+
+    const timeout = window.setTimeout(() => {
+      setIsCreating(false);
+      setMessage('Connecting to server… Please try again in a moment');
+    }, 10000);
+
+    socket.emit(
+      'create_solo_room',
+      { name: displayName, avatarId, botCount: 3 },
+      (result: any) => {
+        clearTimeout(timeout);
+        setIsCreating(false);
+        if (!result?.ok) {
+          setMessage(result?.error || 'Could not start AI match.');
+          return;
+        }
+        localStorage.setItem('ludo-room', result.roomCode);
+        setEntryMode(null);
+        setInfoSheet(null);
+        setSnapshot(result.state);
+        setMessage('');
+      }
+    );
+  };
+
+  const saveProfile = (nextName = name.trim(), nextAvatar = avatarId) => {
+    if (socket.connected) {
+      socket.emit('update_profile', { name: nextName || 'Jarvis', avatarId: nextAvatar }, (res: any) => {
+        if (res?.ok && res.profile?.stats) setMyStats(res.profile.stats);
+      });
+    }
   };
 
   const join = () => {
@@ -1219,7 +1379,7 @@ function App() {
       setMessage('Connecting to server… Please verify code and try again.');
     }, 10000);
 
-    socket.emit('join_room', { roomCode: roomInput.trim().toUpperCase(), name: name.trim() }, (result: any) => {
+    socket.emit('join_room', { roomCode: roomInput.trim().toUpperCase(), name: name.trim(), avatarId }, (result: any) => {
       clearTimeout(timeout);
       setIsJoining(false);
       if (!result?.ok) {
@@ -1294,6 +1454,52 @@ function App() {
         }
       }
     );
+  };
+
+  const toggleRematchReady = () => {
+    if (!snapshot) return;
+    socket.emit('rematch_ready', { roomCode: snapshot.roomCode }, (result: any) => {
+      if (result?.state) setSnapshot(result.state);
+    });
+  };
+
+  const sendReaction = (reactionId: string) => {
+    if (!snapshot) return;
+    setReactionMenuOpen(false);
+    triggerHaptic('light');
+    socket.emit('send_reaction', { roomCode: snapshot.roomCode, reactionId });
+  };
+
+  const addBot = () => {
+    if (!snapshot) return;
+    socket.emit('add_bot', { roomCode: snapshot.roomCode }, (result: any) => {
+      if (result?.state) setSnapshot(result.state);
+      if (!result?.ok && result?.error) setMessage(result.error);
+    });
+  };
+
+  const fillBots = () => {
+    if (!snapshot) return;
+    socket.emit('fill_bots', { roomCode: snapshot.roomCode }, (result: any) => {
+      if (result?.state) setSnapshot(result.state);
+      if (!result?.ok && result?.error) setMessage(result.error);
+    });
+  };
+
+  const removeBot = (botId: string) => {
+    if (!snapshot) return;
+    socket.emit('remove_bot', { roomCode: snapshot.roomCode, botId }, (result: any) => {
+      if (result?.state) setSnapshot(result.state);
+      if (!result?.ok && result?.error) setMessage(result.error);
+    });
+  };
+
+  const updateRules = (nextRules: GameRules) => {
+    if (!snapshot) return;
+    socket.emit('update_rules', { roomCode: snapshot.roomCode, rules: nextRules }, (result: any) => {
+      if (result?.state) setSnapshot(result.state);
+      if (!result?.ok && result?.error) setMessage(result.error);
+    });
   };
 
   const rollDice = () => {
@@ -1675,6 +1881,9 @@ function App() {
     const entryBusy = entryMode === 'join' ? isJoining : isCreating;
     const entryReady = entryMode === 'join' ? canJoin && roomInput.trim().length === 6 : canJoin;
     const profileDisplayName = name.trim() || 'Jarvis';
+    const profileXp = myStats?.xp ?? 0;
+    const profileLevel = 1 + Math.floor(profileXp / 150);
+    const profileXpPct = Math.round(((profileXp % 150) / 150) * 100);
     const infoTitleMap: Record<'rules' | 'leaderboard' | 'stats' | 'profile', string> = {
       leaderboard: 'Leaderboard',
       rules: 'How to Play',
@@ -1694,19 +1903,27 @@ function App() {
               type="button"
               className="home-profile-chip"
               onClick={() => setInfoSheet('profile')}
-              aria-label={`Player profile: ${profileDisplayName}, Level 12`}
+              aria-label={`Player profile: ${profileDisplayName}, Level ${profileLevel}`}
             >
               <span className="home-avatar-ring">
-                <HomeAvatarPortrait />
+                <PlayerAvatar
+                  seat={0}
+                  avatarId={avatarId}
+                  name={profileDisplayName}
+                  size={52}
+                  showCrown={false}
+                  showSeatBadge={false}
+                  className="home-avatar-svg"
+                />
               </span>
               <span className="home-profile-meta">
                 <span className="home-profile-name-row">
                   <span>{profileDisplayName}</span>
                   <CrownEmojiBadge />
                 </span>
-                <span className="home-profile-level">Level 12</span>
+                <span className="home-profile-level">Level {profileLevel}</span>
                 <span className="home-xp-bar" aria-hidden="true">
-                  <span className="home-xp-fill" style={{ width: '68%', display: 'block' }} />
+                  <span className="home-xp-fill" style={{ width: `${profileXpPct}%`, display: 'block' }} />
                 </span>
               </span>
             </button>
@@ -1792,7 +2009,7 @@ function App() {
               <button
                 type="button"
                 className="home-tile-card"
-                onClick={() => (canJoin ? create() : openEntry('create'))}
+                onClick={startSoloMatch}
               >
                 <HomeBoltSolidSvg />
                 <span>
@@ -1962,45 +2179,96 @@ function App() {
           >
             {infoSheet === 'leaderboard' ? (
               <div className="rv-entry">
-                <ul className="home-leaderboard-list">
-                  <li className="home-leaderboard-row">
-                    <span className="home-leaderboard-rank">#1</span>
-                    <span className="home-leaderboard-player">Maharaja</span>
-                    <span className="home-leaderboard-score">2,480 pts</span>
-                  </li>
-                  <li className="home-leaderboard-row is-you">
-                    <span className="home-leaderboard-rank">#2</span>
-                    <span className="home-leaderboard-player">{profileDisplayName} (You)</span>
-                    <span className="home-leaderboard-score">Lvl 12</span>
-                  </li>
-                  <li className="home-leaderboard-row">
-                    <span className="home-leaderboard-rank">#3</span>
-                    <span className="home-leaderboard-player">Odonil</span>
-                    <span className="home-leaderboard-score">1,910 pts</span>
-                  </li>
-                </ul>
+                {leaderboard.length > 0 ? (
+                  <ul className="home-leaderboard-list">
+                    {leaderboard.map((entry, idx) => {
+                      const isSelf = entry.id === sessionId;
+                      return (
+                        <li
+                          key={entry.id}
+                          className={`home-leaderboard-row ${isSelf ? 'is-you' : ''}`}
+                        >
+                          <span className="home-leaderboard-left">
+                            <span className="home-leaderboard-rank">#{idx + 1}</span>
+                            <PlayerAvatar
+                              seat={idx % 4}
+                              avatarId={entry.avatarId}
+                              name={entry.name}
+                              size={32}
+                              showCrown={false}
+                              showSeatBadge={false}
+                            />
+                            <span className="home-leaderboard-meta">
+                              <span className="home-leaderboard-player">
+                                {entry.name}
+                                {isSelf ? ' (You)' : ''}
+                              </span>
+                              <span className="home-leaderboard-sub">
+                                {entry.wins}W · {entry.captures} captures · {entry.matchesPlayed} played
+                              </span>
+                            </span>
+                          </span>
+                          <span className="home-leaderboard-score">{entry.xp} XP</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <ul className="home-leaderboard-list">
+                    <li className="home-leaderboard-row is-you">
+                      <span className="home-leaderboard-left">
+                        <span className="home-leaderboard-rank">#1</span>
+                        <PlayerAvatar
+                          seat={0}
+                          avatarId={avatarId}
+                          name={profileDisplayName}
+                          size={32}
+                          showCrown={false}
+                          showSeatBadge={false}
+                        />
+                        <span className="home-leaderboard-meta">
+                          <span className="home-leaderboard-player">{profileDisplayName} (You)</span>
+                          <span className="home-leaderboard-sub">0W · 0 matches completed yet</span>
+                        </span>
+                      </span>
+                      <span className="home-leaderboard-score">{profileXp} XP</span>
+                    </li>
+                  </ul>
+                )}
                 <p className="home-modal-hint">
-                  Private room tables run on live authoritative server sync; global seasonal ladders unlock soon.
+                  Rankings persist across matches — earn +150 XP per victory, +90 XP for podium finishes, and +20 XP per capture.
                 </p>
               </div>
             ) : infoSheet === 'stats' ? (
               <div className="rv-entry">
                 <div className="home-stats-grid">
                   <div className="home-stat-box">
-                    <strong>12</strong>
-                    <span>Level</span>
+                    <strong>{myStats?.matchesPlayed ?? 0}</strong>
+                    <span>Matches</span>
                   </div>
                   <div className="home-stat-box">
-                    <strong>68%</strong>
-                    <span>Next Rank</span>
+                    <strong>{myStats?.wins ?? 0}</strong>
+                    <span>Wins</span>
                   </div>
                   <div className="home-stat-box">
-                    <strong>2–4</strong>
-                    <span>Table Size</span>
+                    <strong>{myStats?.captures ?? 0}</strong>
+                    <span>Captures</span>
+                  </div>
+                  <div className="home-stat-box">
+                    <strong>{myStats?.podiums ?? 0}</strong>
+                    <span>Podiums</span>
+                  </div>
+                  <div className="home-stat-box">
+                    <strong>Lvl {profileLevel}</strong>
+                    <span>Rank ({profileXpPct}%)</span>
+                  </div>
+                  <div className="home-stat-box">
+                    <strong>{profileXp}</strong>
+                    <span>Total XP</span>
                   </div>
                 </div>
                 <p className="home-modal-hint">
-                  Every private room supports 2 to 4 players with real-time turn timers, safe stars, and capture bonuses.
+                  Your career Chakra statistics update automatically after every completed solo or multiplayer match.
                 </p>
               </div>
             ) : infoSheet === 'profile' ? (
@@ -2023,8 +2291,42 @@ function App() {
                     <EntryInputMandalaSvg />
                   </div>
                 </label>
+                <div className="rv-field">
+                  <span className="entry-field-label">
+                    <span>CHOOSE ROYAL PORTRAIT</span>
+                  </span>
+                  <div className="profile-avatar-grid" role="radiogroup" aria-label="Choose royal portrait">
+                    {AVATAR_OPTIONS.map((opt, idx) => {
+                      const selected = avatarId === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          className={`profile-avatar-option ${selected ? 'is-selected' : ''}`}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setAvatarId(opt.id);
+                            saveProfile(name.trim(), opt.id);
+                          }}
+                        >
+                          <PlayerAvatar
+                            seat={idx % 4}
+                            avatarId={opt.id}
+                            name={opt.label}
+                            size={44}
+                            showCrown={false}
+                            showSeatBadge={false}
+                          />
+                          <span className="profile-avatar-name">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <p className="home-modal-hint">
-                  Your display name appears above your avatar and carries straight into Create Room and Join Room tables.
+                  Your name and chosen portrait appear on Homepage, Lobby seats, Match cards, and Victory podiums.
                 </p>
                 <Button
                   className="rv-entry-submit"
@@ -2032,7 +2334,10 @@ function App() {
                   size="lg"
                   width="100%"
                   label="Done"
-                  onClick={() => setInfoSheet(null)}
+                  onClick={() => {
+                    saveProfile();
+                    setInfoSheet(null);
+                  }}
                 />
               </div>
             ) : (
@@ -2062,6 +2367,8 @@ function App() {
       snapshot.players.length < 2 ||
       snapshot.players.length > 4 ||
       snapshot.players.some((p) => !p.connected);
+    const rules = normalizeRules(snapshot.rules);
+    const isLobbyHost = snapshot.host === sessionId;
 
     return (
       <GameBackground>
@@ -2077,7 +2384,7 @@ function App() {
                     <span className="hero-eyebrow">PRIVATE GAME LOBBY</span>
                     <div className="room-code-tag">ROOM #{snapshot.roomCode}</div>
                     <p className="hero-lede">
-                      Starts automatically with 2–4 players. Empty seats are skipped gracefully.
+                      Invite friends or fill open seats with Chakra AI bots to play right away.
                     </p>
                   </div>
                   <div className="room-actions">
@@ -2119,6 +2426,7 @@ function App() {
                           <PlayerAvatar
                             seat={seat}
                             name={player.name}
+                            avatarId={player.avatarId}
                             size={50}
                             isHost={false}
                           />
@@ -2133,6 +2441,7 @@ function App() {
                               {player ? player.name : `Seat ${seat + 1} (Available)`}
                               {player?.id === sessionId ? ' (You)' : ''}
                             </span>
+                            {player?.isBot && <span className="lobby-ai-badge">AI</span>}
                             {isHostSeat && <LobbyCrownSvg />}
                           </span>
                           <span className="slot-status">
@@ -2145,8 +2454,11 @@ function App() {
                                   aria-hidden="true"
                                 />
                                 <span>
-                                  {isHostSeat ? 'HOST · ' : ''}
-                                  {player.connected ? 'ONLINE & READY' : 'RECONNECTING'}
+                                  {player.isBot
+                                    ? 'AI OPPONENT · READY'
+                                    : `${isHostSeat ? 'HOST · ' : ''}${
+                                        player.connected ? 'ONLINE & READY' : 'RECONNECTING'
+                                      }`}
                                 </span>
                               </>
                             ) : (
@@ -2154,12 +2466,74 @@ function App() {
                             )}
                           </span>
                         </div>
+                        {player?.isBot && isLobbyHost && (
+                          <button
+                            type="button"
+                            className="lobby-bot-remove-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeBot(player.id);
+                            }}
+                            aria-label={`Remove ${player.name}`}
+                            title={`Remove ${player.name}`}
+                          >
+                            ×
+                          </button>
+                        )}
                       </div>
                     );
                   })}
                 </div>
 
+                {isLobbyHost && snapshot.players.length < 4 && (
+                  <div className="lobby-ai-actions">
+                    <button type="button" className="lobby-ai-pill-btn" onClick={addBot}>
+                      + Add AI Bot
+                    </button>
+                    {snapshot.players.length < 3 && (
+                      <button type="button" className="lobby-ai-pill-btn" onClick={fillBots}>
+                        Fill Seats with AI
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {message && <p className="lobby-message text-amber-400 text-xs text-center">{message}</p>}
+
+                {/* House Rules toggles for the table */}
+                <div className="lobby-rules-bar" role="group" aria-label="House rules">
+                  <span className="lobby-rules-label">HOUSE RULES</span>
+                  <button
+                    type="button"
+                    className={`lobby-rule-chip ${rules.quickStart ? 'is-active' : ''}`}
+                    aria-pressed={rules.quickStart}
+                    disabled={!isLobbyHost}
+                    onClick={() => updateRules({ ...rules, quickStart: !rules.quickStart })}
+                    title="Each player starts with 1 pawn already deployed on their start cell"
+                  >
+                    ⚡ Quick Start
+                  </button>
+                  <button
+                    type="button"
+                    className={`lobby-rule-chip ${rules.strictThreeSixes ? 'is-active' : ''}`}
+                    aria-pressed={rules.strictThreeSixes}
+                    disabled={!isLobbyHost}
+                    onClick={() => updateRules({ ...rules, strictThreeSixes: !rules.strictThreeSixes })}
+                    title="Rolling three consecutive 6s forfeits your turn"
+                  >
+                    🎲 Strict 3 Sixes
+                  </button>
+                  <button
+                    type="button"
+                    className={`lobby-rule-chip ${rules.captureToEnterHome ? 'is-active' : ''}`}
+                    aria-pressed={rules.captureToEnterHome}
+                    disabled={!isLobbyHost}
+                    onClick={() => updateRules({ ...rules, captureToEnterHome: !rules.captureToEnterHome })}
+                    title="Players must capture at least one opponent pawn before entering the home lane"
+                  >
+                    ⚔️ Capture to Home
+                  </button>
+                </div>
 
                 {/* Turn clock — the host picks it here so a table can play relaxed. */}
                 <div className="lobby-turn-clock">
@@ -2254,6 +2628,8 @@ function App() {
     const victoryPlayers = snapshot.players.map((p) => ({
       id: p.id,
       name: p.name,
+      avatarId: p.avatarId,
+      isBot: p.isBot,
       color: p.color,
       seat: p.seat,
       tokensHome: snapshot.tokens[p.seat]?.filter((t) => t.kind === 'home' && t.progress === 6).length || 0,
@@ -2270,9 +2646,11 @@ function App() {
           sessionId={sessionId}
           hostId={snapshot.host}
           rematching={rematching}
+          rematchReadyIds={snapshot.rematchReadyIds || []}
           message={message}
           stats={snapshot.matchStats ?? null}
           onRematch={rematch}
+          onToggleReady={toggleRematchReady}
           onLeave={leave}
           onShare={() => setShareModalOpen(true)}
         />
@@ -2376,6 +2754,7 @@ function App() {
                           dice={snapshot.dice}
                           tokens={snapshot.tokens[p.seat] || []}
                           turnTimeLeft={turnTimeLeft}
+                          reaction={seatReactions[p.seat]}
                         />
                       );
                     })}
@@ -2395,6 +2774,7 @@ function App() {
                   turnTimeLeft={turnTimeLeft}
                   expanded={ribbonExpanded}
                   onToggleExpanded={() => setRibbonExpanded((prev) => !prev)}
+                  seatReactions={seatReactions}
                 />
               )}
 
@@ -2404,6 +2784,7 @@ function App() {
                   tokens={snapshot.tokens}
                   currentPlayer={snapshot.currentPlayer}
                   localSeat={localSeat}
+                  dice={snapshot.dice}
                   diceDisplay={displayDiceValue}
                   legal={legal}
                   isMoving={isMoving}
@@ -2428,7 +2809,13 @@ function App() {
                             !p.connected ? 'is-offline' : ''
                           }`}
                         >
-                          <PlayerAvatar seat={p.seat} name={p.name} size={24} isHost={p.id === snapshot.host} />
+                          <PlayerAvatar
+                            seat={p.seat}
+                            name={p.name}
+                            avatarId={p.avatarId}
+                            size={24}
+                            isHost={p.id === snapshot.host}
+                          />
                           <span className="landscape-seat-name">{p.name}</span>
                           <span className="landscape-seat-home">{home}/4</span>
                         </div>
@@ -2519,6 +2906,43 @@ function App() {
                       <GearIcon />
                     </button>
 
+                    <div className="reaction-tray-wrap">
+                      <button
+                        type="button"
+                        className="match-palace-icon-btn btn-emote"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setReactionMenuOpen((prev) => !prev);
+                        }}
+                        title="Send table reaction"
+                        aria-label="Send table reaction"
+                        aria-expanded={reactionMenuOpen}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="9.5" />
+                          <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" />
+                          <circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none" />
+                          <circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none" />
+                        </svg>
+                      </button>
+                      {reactionMenuOpen && (
+                        <div className="match-reaction-popover" role="menu" aria-label="Table reactions">
+                          {TABLE_REACTION_PRESETS.map((rx) => (
+                            <button
+                              key={rx.id}
+                              type="button"
+                              role="menuitem"
+                              className="match-reaction-option"
+                              onClick={() => sendReaction(rx.id)}
+                            >
+                              <span>{rx.emoji}</span>
+                              <span>{rx.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
                     <button
                       type="button"
                       className="match-palace-icon-btn btn-header-exit"
@@ -2589,6 +3013,43 @@ function App() {
                   >
                     <GearIcon />
                   </button>
+
+                  <div className="reaction-tray-wrap">
+                    <button
+                      type="button"
+                      className="match-palace-icon-btn btn-emote"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setReactionMenuOpen((prev) => !prev);
+                      }}
+                      title="Send table reaction"
+                      aria-label="Send table reaction"
+                      aria-expanded={reactionMenuOpen}
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9.5" />
+                        <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" />
+                        <circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none" />
+                        <circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none" />
+                      </svg>
+                    </button>
+                    {reactionMenuOpen && (
+                      <div className="match-reaction-popover" role="menu" aria-label="Table reactions">
+                        {TABLE_REACTION_PRESETS.map((rx) => (
+                          <button
+                            key={rx.id}
+                            type="button"
+                            role="menuitem"
+                            className="match-reaction-option"
+                            onClick={() => sendReaction(rx.id)}
+                          >
+                            <span>{rx.emoji}</span>
+                            <span>{rx.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <TurnIndicatorBar

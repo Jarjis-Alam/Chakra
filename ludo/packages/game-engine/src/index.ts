@@ -3,7 +3,14 @@ export type TokenPosition =
   | { kind: 'base' }
   | { kind: 'path'; progress: number }
   | { kind: 'home'; progress: number };
-export type Player = { id: string; name: string; color: string; seat: PlayerIndex };
+export type Player = {
+  id: string;
+  name: string;
+  color: string;
+  seat: PlayerIndex;
+  isBot?: boolean;
+  avatarId?: string;
+};
 
 export type TurnNotice = {
   type: 'timeout' | 'auto_pass' | 'three_sixes' | 'extra_turn' | 'podium_finish' | 'auto_move';
@@ -14,6 +21,27 @@ export type TurnNotice = {
   autoReason?: 'single' | 'timeout';
   timestamp: number;
 };
+
+export type GameRules = {
+  /** Deploy 1 pawn per active seat onto its starting cell at match start. */
+  quickStart?: boolean;
+  /** Three consecutive 6s forfeit the roll. Defaults to true (classic). */
+  strictThreeSixes?: boolean;
+  /** Require at least one capture before a seat may enter its home lane. */
+  captureToEnterHome?: boolean;
+};
+
+export const DEFAULT_GAME_RULES: Required<GameRules> = {
+  quickStart: false,
+  strictThreeSixes: true,
+  captureToEnterHome: false,
+};
+
+export const normalizeRules = (rules?: GameRules): Required<GameRules> => ({
+  quickStart: Boolean(rules?.quickStart),
+  strictThreeSixes: rules?.strictThreeSixes !== false,
+  captureToEnterHome: Boolean(rules?.captureToEnterHome),
+});
 
 export type GameState = {
   players: Player[];
@@ -28,6 +56,9 @@ export type GameState = {
   turnExpiresAt?: number | null;
   turnDurationMs?: number;
   lastNotice?: TurnNotice | null;
+  rules?: GameRules;
+  /** Per-seat flag set true once that seat captures an opponent pawn. */
+  capturedSeats?: boolean[];
 };
 
 export const COLORS = ['red', 'green', 'yellow', 'blue'] as const;
@@ -61,7 +92,12 @@ export function getNextPlayer(current: PlayerIndex, activeSeats: PlayerIndex[] |
   return current;
 }
 
-export function initialState(players: Player[], initialVersion = 0, turnDurationMs = DEFAULT_TURN_DURATION_MS): GameState {
+export function initialState(
+  players: Player[],
+  initialVersion = 0,
+  turnDurationMs = DEFAULT_TURN_DURATION_MS,
+  rules?: GameRules
+): GameState {
   const activeSeats = new Set(players.map((p) => p.seat));
   const tokens: TokenPosition[][] = Array.from({ length: 4 }, (_, seat) =>
     activeSeats.has(seat as PlayerIndex)
@@ -82,20 +118,33 @@ export function initialState(players: Player[], initialVersion = 0, turnDuration
     turnExpiresAt: null,
     turnDurationMs,
     lastNotice: null,
+    ...(rules ? { rules: normalizeRules(rules) } : {}),
   };
 }
 
 export function startGame(state: GameState, now = Date.now()): GameState {
   const firstPlayer = state.players[0]?.seat ?? 0;
   const turnDurationMs = state.turnDurationMs || DEFAULT_TURN_DURATION_MS;
+  const rules = normalizeRules(state.rules);
+  const tokens = rules.quickStart
+    ? state.tokens.map((seatTokens) => {
+        if (seatTokens.length === 4 && seatTokens.every((t) => t.kind === 'base')) {
+          return [{ kind: 'path', progress: 0 } as TokenPosition, ...seatTokens.slice(1).map((t) => ({ ...t }))];
+        }
+        return seatTokens.map((t) => ({ ...t }));
+      })
+    : state.tokens;
+
   return {
     ...state,
+    tokens,
     status: 'playing',
     currentPlayer: firstPlayer,
     dice: null,
     consecutiveSixes: 0,
     winner: null,
     rankings: [],
+    capturedSeats: [false, false, false, false],
     version: state.version + 1,
     turnExpiresAt: now + turnDurationMs,
     lastNotice: null,
@@ -155,9 +204,27 @@ export function isLegalMove(pos: TokenPosition, dice: number): boolean {
   return dice <= stepsToFinish(pos);
 }
 
+export function canTokenAdvanceWithState(
+  state: GameState,
+  player: PlayerIndex,
+  pos: TokenPosition,
+  dice: number
+): boolean {
+  if (!isLegalMove(pos, dice)) return false;
+  const rules = normalizeRules(state.rules);
+  if (rules.captureToEnterHome && !state.capturedSeats?.[player]) {
+    if (pos.kind === 'path' && pos.progress + dice > MAX_PATH_PROGRESS) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function legalTokens(state: GameState, player: PlayerIndex, dice: number): number[] {
   if (!state.tokens[player]) return [];
-  return state.tokens[player].map((p, i) => (isLegalMove(p, dice) ? i : -1)).filter((i) => i >= 0);
+  return state.tokens[player]
+    .map((p, i) => (canTokenAdvanceWithState(state, player, p, dice) ? i : -1))
+    .filter((i) => i >= 0);
 }
 
 export function moveToken(
@@ -174,7 +241,7 @@ export function moveToken(
     token < 0 ||
     token > 3 ||
     !state.tokens[player]?.[token] ||
-    !isLegalMove(state.tokens[player][token], dice)
+    !canTokenAdvanceWithState(state, player, state.tokens[player][token], dice)
   ) {
     throw new Error('illegal token move');
   }
@@ -325,6 +392,9 @@ export function moveToken(
     }
   }
 
+  const nextCapturedSeats = [...(state.capturedSeats ?? [false, false, false, false])];
+  if (captured) nextCapturedSeats[player] = true;
+
   return {
     state: {
       ...state,
@@ -335,6 +405,7 @@ export function moveToken(
       status: isMatchFinished ? 'finished' : 'playing',
       winner: matchWinner,
       rankings: updatedRankings,
+      capturedSeats: nextCapturedSeats,
       version: state.version + 1,
       turnExpiresAt: isMatchFinished ? null : now + turnDurationMs,
       lastNotice: notice,
@@ -356,8 +427,9 @@ export function roll(state: GameState, player: PlayerIndex, value: number, now =
   const remainingSeats = getRemainingSeats(state);
   const turnDurationMs = state.turnDurationMs || DEFAULT_TURN_DURATION_MS;
   const playerName = state.players.find((p) => p.seat === player)?.name || `Player ${player + 1}`;
+  const rules = normalizeRules(state.rules);
 
-  if (sixes >= 3) {
+  if (rules.strictThreeSixes && sixes >= 3) {
     return {
       ...state,
       currentPlayer: getNextPlayer(player, remainingSeats),
@@ -414,4 +486,103 @@ export function roll(state: GameState, player: PlayerIndex, value: number, now =
           }
         : null,
   };
+}
+
+/**
+ * Pure helper computing where `pos` would land if moved by `dice`,
+ * without enforcing extra match-level constraints such as `captureToEnterHome`.
+ */
+export function previewTokenDestination(pos: TokenPosition, dice: number): TokenPosition | null {
+  if (!isLegalMove(pos, dice)) return null;
+  if (pos.kind === 'base') return { kind: 'path', progress: 0 };
+  if (pos.kind === 'path') {
+    if (pos.progress + dice <= MAX_PATH_PROGRESS) {
+      return { kind: 'path', progress: pos.progress + dice };
+    }
+    return { kind: 'home', progress: pos.progress + dice - MAX_PATH_PROGRESS };
+  }
+  return { kind: 'home', progress: pos.progress + dice };
+}
+
+/** Returns true if an opponent pawn is 1..6 steps behind `cell` and can legally capture it. */
+export function isCellThreatenedByOpponent(state: GameState, seat: PlayerIndex, cell: number): boolean {
+  if (SAFE_CELLS.has(cell)) return false;
+  for (const opp of state.players) {
+    if (opp.seat === seat) continue;
+    const oppTokens = state.tokens[opp.seat] || [];
+    for (const oppPos of oppTokens) {
+      if (oppPos.kind !== 'path' || oppPos.progress >= MAX_PATH_PROGRESS) continue;
+      const oppCell = absoluteCell(opp.seat, oppPos.progress);
+      let dist = (cell - oppCell + PATH_LENGTH) % PATH_LENGTH;
+      if (dist === 0) dist = PATH_LENGTH;
+      if (dist >= 1 && dist <= 6 && oppPos.progress + dist <= MAX_PATH_PROGRESS) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Tactical heuristic for AI-controlled seats: prioritizes finishing pawns,
+ * high-value captures, safe home-lane entry, deploying on 6, safe squares,
+ * and escaping immediate threats.
+ */
+export function chooseBotMove(state: GameState, seat: PlayerIndex, dice: number): number | null {
+  const legal = legalTokens(state, seat, dice);
+  if (legal.length === 0) return null;
+  if (legal.length === 1) return legal[0];
+
+  let bestToken = legal[0];
+  let bestScore = -Infinity;
+
+  for (const tokenIdx of legal) {
+    const cur = state.tokens[seat]?.[tokenIdx];
+    if (!cur) continue;
+    const dest = previewTokenDestination(cur, dice);
+    if (!dest) continue;
+
+    let score = 0;
+
+    if (dest.kind === 'home' && dest.progress >= HOME_LENGTH) {
+      score += 10_000;
+    } else if (dest.kind === 'home') {
+      score += cur.kind === 'path' ? 3_000 : 900 + dest.progress * 60;
+    } else if (cur.kind === 'base' && dest.kind === 'path') {
+      score += 2_200;
+    }
+
+    if (dest.kind === 'path') {
+      const destCell = absoluteCell(seat, dest.progress);
+      if (!SAFE_CELLS.has(destCell)) {
+        for (const opp of state.players) {
+          if (opp.seat === seat) continue;
+          const oppTokens = state.tokens[opp.seat] || [];
+          for (const oppPos of oppTokens) {
+            if (oppPos.kind === 'path' && absoluteCell(opp.seat, oppPos.progress) === destCell) {
+              score += 6_000 + oppPos.progress * 20;
+            }
+          }
+        }
+      } else {
+        score += 1_450;
+      }
+
+      if (cur.kind === 'path') {
+        const oldCell = absoluteCell(seat, cur.progress);
+        const wasThreatened = isCellThreatenedByOpponent(state, seat, oldCell);
+        const nowThreatened = isCellThreatenedByOpponent(state, seat, destCell);
+        if (wasThreatened && !nowThreatened) score += 1_100;
+        if (nowThreatened) score -= 650;
+        score += dest.progress * 12;
+      }
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestToken = tokenIdx;
+    }
+  }
+
+  return bestToken;
 }

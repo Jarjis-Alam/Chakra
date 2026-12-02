@@ -1001,28 +1001,24 @@ body {
 }
 
 .master-tactile-dice-btn.rolling-tumbling {
-  animation: diceTumble 0.5s cubic-bezier(0.25, 1, 0.5, 1), diceShake 0.32s ease-in-out;
+  animation: diceTumble 0.54s cubic-bezier(0.22, 1, 0.36, 1), diceShake 0.32s ease-in-out;
 }
 
 @keyframes diceTumble {
   0% {
-    transform: rotate(0deg) scale(0.9);
+    transform: perspective(420px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.9);
   }
 
-  25% {
-    transform: rotate(90deg) scale(1.12);
+  30% {
+    transform: perspective(420px) translateY(-9px) rotateX(180deg) rotateY(140deg) rotateZ(20deg) scale(1.13);
   }
 
-  50% {
-    transform: rotate(180deg) scale(0.94);
-  }
-
-  75% {
-    transform: rotate(270deg) scale(1.06);
+  65% {
+    transform: perspective(420px) translateY(-3px) rotateX(335deg) rotateY(290deg) rotateZ(-10deg) scale(1.04);
   }
 
   100% {
-    transform: rotate(360deg) scale(1);
+    transform: perspective(420px) rotateX(360deg) rotateY(360deg) rotateZ(0deg) scale(1);
   }
 }
 

@@ -206,21 +206,38 @@ class AudioEngineManager {
   }
 
   /**
-   * Sound effect: Token hopping along track cells
+   * Sound effect: Crisp wooden pawn tap hopping across cells
    */
   public playHop(): void {
     if (!this.init() || !this.ctx) return;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(320, this.ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(540, this.ctx.currentTime + 0.12);
-    gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.14);
-    osc.connect(gain);
-    gain.connect(this.getOutput());
-    osc.start();
-    osc.stop(this.ctx.currentTime + 0.14);
+    const now = this.ctx.currentTime;
+    // Warm wooden body resonance + crisp ceramic click transient
+    const body = this.ctx.createOscillator();
+    const click = this.ctx.createOscillator();
+    const bodyGain = this.ctx.createGain();
+    const clickGain = this.ctx.createGain();
+
+    body.type = 'sine';
+    body.frequency.setValueAtTime(240, now);
+    body.frequency.exponentialRampToValueAtTime(420, now + 0.055);
+    body.frequency.exponentialRampToValueAtTime(190, now + 0.11);
+    bodyGain.gain.setValueAtTime(0.18, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.115);
+
+    click.type = 'triangle';
+    click.frequency.setValueAtTime(980, now);
+    click.frequency.exponentialRampToValueAtTime(480, now + 0.032);
+    clickGain.gain.setValueAtTime(0.11, now);
+    clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+
+    body.connect(bodyGain);
+    click.connect(clickGain);
+    bodyGain.connect(this.getOutput());
+    clickGain.connect(this.getOutput());
+    body.start(now);
+    click.start(now);
+    body.stop(now + 0.12);
+    click.stop(now + 0.04);
   }
 
   /**
@@ -305,47 +322,82 @@ class AudioEngineManager {
   }
 
   /**
-   * Sound effect: Tumbling dice roll
+   * Sound effect: Layered ivory dice clatter & wooden rattle
    */
   public playDiceRoll(): void {
     if (!this.init() || !this.ctx) return;
     const now = this.ctx.currentTime;
-    for (let i = 0; i < 5; i++) {
-      const t = now + i * 0.07;
+    const offsets = [0, 0.045, 0.095, 0.15, 0.21, 0.275, 0.345, 0.42];
+    offsets.forEach((offset, idx) => {
+      if (!this.ctx) return;
+      const t = now + offset;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(750 + idx * 90 + Math.random() * 240, t);
+      filter.Q.setValueAtTime(2.6, t);
+
       const osc = this.ctx.createOscillator();
+      const thud = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
+
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(180 + Math.random() * 120, t);
-      osc.frequency.exponentialRampToValueAtTime(60, t + 0.06);
-      gain.gain.setValueAtTime(0.15, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-      osc.connect(gain);
+      osc.frequency.setValueAtTime(360 + Math.random() * 240, t);
+      osc.frequency.exponentialRampToValueAtTime(110, t + 0.045);
+
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(150 + idx * 10, t);
+      thud.frequency.exponentialRampToValueAtTime(68, t + 0.05);
+
+      const amp = Math.max(0.05, 0.19 - idx * 0.014);
+      gain.gain.setValueAtTime(amp, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.052);
+
+      osc.connect(filter);
+      thud.connect(filter);
+      filter.connect(gain);
       gain.connect(this.getOutput());
       osc.start(t);
-      osc.stop(t + 0.06);
-    }
+      thud.start(t);
+      osc.stop(t + 0.055);
+      thud.stop(t + 0.055);
+    });
   }
 
   /**
-   * Sound effect: Match victory fanfare
+   * Sound effect: Royal Chakra palace victory chord fanfare
    */
   public playVictory(): void {
     if (!this.init() || !this.ctx) return;
     const now = this.ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
-    notes.forEach((freq, idx) => {
+    this.duckBgm(2600);
+    const fanfare = [
+      { freq: 523.25, delay: 0, dur: 0.34, vol: 0.18 },
+      { freq: 659.25, delay: 0.12, dur: 0.34, vol: 0.18 },
+      { freq: 783.99, delay: 0.24, dur: 0.42, vol: 0.2 },
+      { freq: 1046.5, delay: 0.38, dur: 0.72, vol: 0.22 },
+      { freq: 523.25, delay: 0.38, dur: 0.72, vol: 0.12 },
+      { freq: 783.99, delay: 0.38, dur: 0.72, vol: 0.12 },
+    ];
+    fanfare.forEach((n) => {
       if (!this.ctx) return;
+      const start = now + n.delay;
       const osc = this.ctx.createOscillator();
+      const harm = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'triangle';
-      const start = now + idx * 0.18;
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.25, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+      harm.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, start);
+      harm.frequency.setValueAtTime(n.freq * 1.5, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(n.vol, start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + n.dur);
       osc.connect(gain);
+      harm.connect(gain);
       gain.connect(this.getOutput());
       osc.start(start);
-      osc.stop(start + 0.45);
+      harm.start(start);
+      osc.stop(start + n.dur + 0.02);
+      harm.stop(start + n.dur + 0.02);
     });
   }
 

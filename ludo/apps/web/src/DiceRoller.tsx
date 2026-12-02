@@ -176,14 +176,15 @@ export const DiceRoller: React.FC<DiceRollerProps> = ({
   }, [rolling, value]);
 
   const isUrgent = timeLeft <= 5 && timeLeft > 0;
+  const isSixRolled = !rolling && activeDice === 6;
 
   return (
     <div className="dice-roller-container select-none">
       {/* Elevated Navy-Gold Radiant Die Stage */}
-      <div className={`dice-elevated-stage ${canRoll ? 'stage-active-turn' : ''}`}>
+      <div className={`dice-elevated-stage ${canRoll ? 'stage-active-turn' : ''} ${isSixRolled ? 'stage-six-burst' : ''}`}>
         <DiceLotusMandalaAura />
         {/* 6 Crisp Golden Sparkle Rays left & right matching both board mockups */}
-        <div className="dice-action-sparkles" aria-hidden="true">
+        <div className={`dice-action-sparkles ${isSixRolled ? 'sparkles-burst' : ''}`} aria-hidden="true">
           <span className="sparkle-ray ray-l1" />
           <span className="sparkle-ray ray-l2" />
           <span className="sparkle-ray ray-l3" />
@@ -192,11 +193,10 @@ export const DiceRoller: React.FC<DiceRollerProps> = ({
           <span className="sparkle-ray ray-r3" />
         </div>
 
-        {/* Tactile Ivory Dice Button */}
+        {/* Tactile Ivory 3D Perspective Dice Button */}
         <button
           type="button"
-          className={`dice-cube-btn relative ${rolling ? 'rolling-tumbling' : ''} ${canRoll ? 'can-roll-pulse' : 'disabled'
-            }`}
+          className={`dice-cube-btn relative ${rolling ? 'rolling-tumbling' : ''} ${canRoll ? 'can-roll-pulse' : 'disabled'} ${isSixRolled ? 'dice-six-glow' : ''}`}
           onClick={() => {
             if (canRoll && !rolling) onRoll();
           }}

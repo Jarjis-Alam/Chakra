@@ -784,6 +784,13 @@
     0 0 34px rgba(255, 190, 58, 0.28);
 }
 
+.match-palace-screen .dice-elevated-stage.stage-six-burst {
+  border-color: rgba(255, 212, 74, 0.96);
+  box-shadow:
+    0 0 0 5px rgba(255, 200, 61, 0.28),
+    0 0 42px rgba(255, 206, 70, 0.56);
+}
+
 .match-palace-screen .dice-cube-btn,
 .match-palace-screen .master-tactile-dice-btn {
   background: transparent;
@@ -792,6 +799,40 @@
   cursor: pointer;
   display: grid;
   place-items: center;
+  perspective: 420px;
+  transform-style: preserve-3d;
+}
+
+.match-palace-screen .dice-cube-btn.rolling-tumbling,
+.match-palace-screen .master-tactile-dice-btn.rolling-tumbling {
+  animation: diceTumble3D 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.match-palace-screen .dice-cube-btn.dice-six-glow .dice-face-settle svg {
+  filter: drop-shadow(0 0 14px rgba(255, 208, 72, 0.88));
+}
+
+.match-palace-screen .dice-action-sparkles.sparkles-burst .sparkle-ray {
+  background: #ffe885;
+  box-shadow: 0 0 8px rgba(255, 208, 72, 0.85);
+}
+
+@keyframes diceTumble3D {
+  0% {
+    transform: perspective(420px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.92);
+  }
+  28% {
+    transform: perspective(420px) translateY(-10px) rotateX(195deg) rotateY(135deg) rotateZ(24deg) scale(1.14);
+  }
+  62% {
+    transform: perspective(420px) translateY(-4px) rotateX(340deg) rotateY(285deg) rotateZ(-14deg) scale(1.06);
+  }
+  84% {
+    transform: perspective(420px) translateY(2px) rotateX(368deg) rotateY(360deg) rotateZ(4deg) scale(0.96);
+  }
+  100% {
+    transform: perspective(420px) translateY(0) rotateX(360deg) rotateY(360deg) rotateZ(0deg) scale(1);
+  }
 }
 
 .match-palace-screen .dice-cube-btn:disabled,
@@ -1189,6 +1230,121 @@
   .mobile-utility-dock .btn-header-exit {
     width: auto;
     padding: 0 12px;
+  }
+}
+
+.player-hud-card,
+.master-player-card {
+  position: relative;
+}
+
+.hud-ai-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: rgba(246, 200, 84, 0.22);
+  border: 1px solid rgba(246, 200, 84, 0.62);
+  color: #ffe28c;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  margin-left: 4px;
+}
+
+.player-reaction-bubble {
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #ffdf6e 0%, #f1ab1e 100%);
+  border: 1.5px solid #0e2744;
+  color: #0e2744;
+  font-family: var(--font-heading);
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: reactionPop 0.24s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+.mobile-player-ribbon {
+  overflow: visible !important;
+  padding-top: 6px;
+}
+
+.mobile-player-ribbon .player-reaction-bubble {
+  top: -9px;
+  right: 6px;
+  font-size: 0.6rem;
+  padding: 1px 6px;
+}
+
+@keyframes reactionPop {
+  from { opacity: 0; transform: translateY(6px) scale(0.8); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.reaction-tray-wrap {
+  position: relative;
+}
+
+.match-reaction-popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(94px, 1fr));
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(10, 24, 46, 0.96);
+  border: 1.4px solid rgba(242, 196, 88, 0.72);
+  box-shadow: 0 12px 26px rgba(3, 10, 22, 0.68);
+}
+
+.match-reaction-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(242, 196, 88, 0.32);
+  background: rgba(16, 36, 68, 0.84);
+  color: #f8f1dc;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.match-reaction-option:hover {
+  border-color: #f4c854;
+  background: rgba(34, 62, 106, 0.95);
+}
+
+.match-right-top-controls .match-reaction-popover {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
+@media (max-width: 374px) {
+  .mobile-utility-dock {
+    gap: 6px !important;
+  }
+  .mobile-utility-dock .match-palace-icon-btn {
+    width: 38px !important;
+    height: 36px !important;
+  }
+  .mobile-utility-dock .btn-header-exit {
+    padding: 0 10px !important;
   }
 }
 

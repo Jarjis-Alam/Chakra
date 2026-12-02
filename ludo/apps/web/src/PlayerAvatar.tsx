@@ -1,43 +1,74 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { SeatGlyph } from './SeatGlyph';
+
+export type AvatarId = 'raja' | 'rani' | 'prince' | 'scholar' | 'warrior' | 'mystic';
+
+export const AVATAR_OPTIONS: ReadonlyArray<{
+  id: AvatarId;
+  label: string;
+  title: string;
+}> = [
+  { id: 'raja', label: 'Maharaja', title: 'Golden Crown' },
+  { id: 'rani', label: 'Maharani', title: 'Emerald & Ruby' },
+  { id: 'prince', label: 'Shahzada', title: 'Royal Turban' },
+  { id: 'scholar', label: 'Vizier', title: 'Scribe & Spectacles' },
+  { id: 'warrior', label: 'Senapati', title: 'Crested Helm' },
+  { id: 'mystic', label: 'Maestro', title: 'Moon Crescent' },
+];
+
+const DEFAULT_SEAT_AVATARS: readonly AvatarId[] = ['raja', 'prince', 'warrior', 'scholar'];
+
+export const resolveAvatarId = (avatarId?: string, seat = 0): AvatarId => {
+  const normalized = String(avatarId || '').trim().toLowerCase() as AvatarId;
+  if (AVATAR_OPTIONS.some((opt) => opt.id === normalized)) return normalized;
+  return DEFAULT_SEAT_AVATARS[((seat % 4) + 4) % 4];
+};
 
 export interface PlayerAvatarProps {
   seat: number;
   name?: string;
+  avatarId?: string;
   isHost?: boolean;
   size?: number;
   className?: string;
   showCrown?: boolean;
+  showSeatBadge?: boolean;
 }
 
 const SEAT_COLORS = ['#ED3945', '#08A66A', '#FFAA13', '#3978F6'];
 const SEAT_BG_COLORS = ['#3D1E2A', '#1E382B', '#3D311A', '#1A294A'];
 
 /**
- * Illustrated Player Avatar component recreating the character portraits
- * from the master design reference with matching color rings and host crown.
+ * Illustrated Chakra Palace Avatar portraits supporting both seat colors and
+ * customizable royal character selections.
  */
 export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
   seat = 0,
   name = 'Player',
+  avatarId,
   isHost = false,
   size = 42,
   className = '',
   showCrown = true,
+  showSeatBadge = true,
 }) => {
-  const ringColor = SEAT_COLORS[seat % 4] || '#ED3945';
-  const bgColor = SEAT_BG_COLORS[seat % 4] || '#3D1E2A';
+  const uid = useId().replace(/:/g, '');
+  const ringColor = SEAT_COLORS[((seat % 4) + 4) % 4] || '#ED3945';
+  const bgColor = SEAT_BG_COLORS[((seat % 4) + 4) % 4] || '#3D1E2A';
+  const portrait = resolveAvatarId(avatarId, seat);
+  const clipId = `avatarClip-${uid}`;
 
-  // SVG character portraits based on seat index
   return (
     <div
       className={`player-avatar-wrapper relative inline-flex items-center justify-center ${className}`}
       style={{ width: size, height: size }}
       title={`${name}${isHost ? ' (Host)' : ''}`}
     >
-      <span className="avatar-seat-badge" aria-hidden="true">
-        <SeatGlyph seat={seat} size={8} tone="cream" />
-      </span>
+      {showSeatBadge && (
+        <span className="avatar-seat-badge" aria-hidden="true">
+          <SeatGlyph seat={seat} size={8} tone="cream" />
+        </span>
+      )}
       <svg
         width={size}
         height={size}
@@ -52,102 +83,105 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
         aria-hidden="true"
       >
         <defs>
-          <clipPath id={`avatarClip-${seat}`}>
+          <clipPath id={clipId}>
             <circle cx="24" cy="24" r="22" />
           </clipPath>
         </defs>
 
-        <g clipPath={`url(#avatarClip-${seat})`}>
-          {/* Seat 0 (Red - Jarvis style: Curly hair, warm skin) */}
-          {seat === 0 && (
+        <g clipPath={`url(#${clipId})`}>
+          {portrait === 'raja' && (
             <g>
-              <rect width="48" height="48" fill="#FBBF24" opacity="0.15" />
-              {/* Shoulders / Shirt */}
-              <circle cx="24" cy="46" r="15" fill="#3B82F6" />
-              {/* Head */}
-              <circle cx="24" cy="24" r="10.5" fill="#E0A96D" />
-              {/* Curly Hair */}
-              <path
-                d="M13,20 C13,13 18,10 24,10 C30,10 35,13 35,20 C35,21 33,23 31,23 C29,20 27,18 24,18 C21,18 19,20 17,23 C15,23 13,21 13,20 Z"
-                fill="#261C14"
-              />
-              <circle cx="15" cy="18" r="4.5" fill="#261C14" />
-              <circle cx="24" cy="13" r="5" fill="#261C14" />
-              <circle cx="33" cy="18" r="4.5" fill="#261C14" />
-              {/* Eyes */}
-              <circle cx="20.5" cy="23.5" r="1.3" fill="#1E293B" />
-              <circle cx="27.5" cy="23.5" r="1.3" fill="#1E293B" />
-              {/* Smile */}
-              <path d="M21,27.5 Q24,30.5 27,27.5" fill="none" stroke="#8C4E24" strokeWidth="1.2" strokeLinecap="round" />
+              <rect width="48" height="48" fill="#FBBF24" opacity="0.16" />
+              <circle cx="24" cy="46" r="15" fill="#1E3A8A" />
+              <path d="M18 33 L24 38 L30 33" fill="none" stroke="#F6C548" strokeWidth="2" strokeLinecap="round" />
+              <circle cx="24" cy="25" r="10.2" fill="#E0A96D" />
+              <path d="M15 20 L16 12 L21 15 L24 9 L27 15 L32 12 L33 20 Z" fill="#F5B82E" stroke="#6C4105" strokeWidth="1" />
+              <circle cx="24" cy="14" r="1.4" fill="#DC2626" />
+              <circle cx="20.5" cy="24.2" r="1.3" fill="#1E293B" />
+              <circle cx="27.5" cy="24.2" r="1.3" fill="#1E293B" />
+              <path d="M18 28 Q21 26.5 24 28 Q27 26.5 30 28" fill="none" stroke="#2D1B10" strokeWidth="1.4" strokeLinecap="round" />
+              <path d="M21 30.2 Q24 32 27 30.2" fill="none" stroke="#8C4E24" strokeWidth="1.1" strokeLinecap="round" />
             </g>
           )}
 
-          {/* Seat 1 (Green - Odonil style: Red baseball cap, friendly expression) */}
-          {seat === 1 && (
+          {portrait === 'rani' && (
             <g>
-              <rect width="48" height="48" fill="#10B981" opacity="0.15" />
-              {/* Shoulders */}
+              <rect width="48" height="48" fill="#10B981" opacity="0.16" />
+              <circle cx="24" cy="46" r="15" fill="#0F766E" />
+              <path d="M14 27 C14 14 18 11 24 11 C30 11 34 14 34 27 L31 32 L17 32 Z" fill="#1F1610" />
+              <circle cx="24" cy="25" r="10" fill="#ECC098" />
+              <path d="M14 21 C15 14 20 12 24 12 C28 12 33 14 34 21 C30 17 27 16 24 17 C21 16 18 17 14 21 Z" fill="#1F1610" />
+              <path d="M24 12 V17" stroke="#F6C548" strokeWidth="1.2" />
+              <circle cx="24" cy="18.5" r="1.8" fill="#E11D48" stroke="#F6C548" strokeWidth="0.9" />
+              <circle cx="14.5" cy="28" r="1.7" fill="#F6C548" />
+              <circle cx="33.5" cy="28" r="1.7" fill="#F6C548" />
+              <circle cx="20.6" cy="24.6" r="1.25" fill="#1E293B" />
+              <circle cx="27.4" cy="24.6" r="1.25" fill="#1E293B" />
+              <path d="M21.2 28.5 Q24 31 26.8 28.5" fill="none" stroke="#9F3B36" strokeWidth="1.2" strokeLinecap="round" />
+            </g>
+          )}
+
+          {portrait === 'prince' && (
+            <g>
+              <rect width="48" height="48" fill="#3B82F6" opacity="0.16" />
               <circle cx="24" cy="46" r="15" fill="#059669" />
-              {/* Head */}
-              <circle cx="24" cy="25" r="10.5" fill="#F3C59E" />
-              {/* Hair under cap */}
-              <path d="M14,24 C14,21 16,19 18,19 C18,25 14,25 14,24 Z" fill="#451A03" />
-              <path d="M34,24 C34,21 32,19 30,19 C30,25 34,25 34,24 Z" fill="#451A03" />
-              {/* Red Baseball Cap */}
-              <path d="M14,20 C14,14 18,12 24,12 C30,12 34,14 34,20 Z" fill="#EF4444" />
-              <path d="M20,19 L37,17 C39,17 38,20 35,21 L20,21 Z" fill="#DC2626" />
-              {/* Eyes */}
-              <circle cx="20.5" cy="25" r="1.3" fill="#1E293B" />
-              <circle cx="27.5" cy="25" r="1.3" fill="#1E293B" />
-              {/* Smile */}
-              <path d="M21,29 Q24,32 27,29" fill="none" stroke="#A16207" strokeWidth="1.2" strokeLinecap="round" />
+              <circle cx="24" cy="25.5" r="10.2" fill="#F3C59E" />
+              <path d="M14 20 C14 12 19 10 24 10 C29 10 34 12 34 20 Z" fill="#D92D20" />
+              <path d="M14 18 Q24 13 34 18" fill="none" stroke="#F6C548" strokeWidth="2.2" />
+              <circle cx="24" cy="15" r="2" fill="#F6C548" />
+              <path d="M24 13 C26 9 29 9 30 12" fill="none" stroke="#FFF4C2" strokeWidth="1.5" strokeLinecap="round" />
+              <circle cx="20.5" cy="25.2" r="1.3" fill="#1E293B" />
+              <circle cx="27.5" cy="25.2" r="1.3" fill="#1E293B" />
+              <path d="M21 29.2 Q24 32 27 29.2" fill="none" stroke="#9A5B25" strokeWidth="1.2" strokeLinecap="round" />
             </g>
           )}
 
-          {/* Seat 2 (Yellow - Jaggu style: Classic brown styled hair) */}
-          {seat === 2 && (
+          {portrait === 'scholar' && (
             <g>
-              <rect width="48" height="48" fill="#F59E0B" opacity="0.15" />
-              {/* Shoulders */}
-              <circle cx="24" cy="46" r="15" fill="#D97706" />
-              {/* Head */}
-              <circle cx="24" cy="24" r="10.5" fill="#F7D3A6" />
-              {/* Hair */}
-              <path
-                d="M14,21 C14,13 18,11 25,11 C31,11 34,13 34,18 C34,20 32,22 30,20 C27,17 22,17 19,20 C16,21 14,23 14,21 Z"
-                fill="#5C3A21"
-              />
-              <path d="M14,19 Q19,13 27,13 Q34,13 34,19 Q30,15 24,16 Q18,16 14,19 Z" fill="#452712" />
-              {/* Eyes */}
-              <circle cx="21" cy="24" r="1.3" fill="#1E293B" />
-              <circle cx="28" cy="24" r="1.3" fill="#1E293B" />
-              {/* Smile */}
-              <path d="M21.5,28 Q24.5,31 27.5,28" fill="none" stroke="#A16207" strokeWidth="1.2" strokeLinecap="round" />
+              <rect width="48" height="48" fill="#8B5CF6" opacity="0.16" />
+              <circle cx="24" cy="46" r="15" fill="#7C2D12" />
+              <circle cx="24" cy="25" r="10.2" fill="#E8B98D" />
+              <path d="M14 20 C14 13 18 11 24 11 C30 11 34 13 34 20 Z" fill="#1E293B" />
+              <rect x="14" y="18" width="20" height="3.2" rx="1.5" fill="#F59E0B" />
+              <circle cx="20" cy="24.8" r="3" fill="none" stroke="#F6C548" strokeWidth="1.15" />
+              <circle cx="28" cy="24.8" r="3" fill="none" stroke="#F6C548" strokeWidth="1.15" />
+              <line x1="23" y1="24.8" x2="25" y2="24.8" stroke="#F6C548" strokeWidth="1.15" />
+              <circle cx="20" cy="24.8" r="1.15" fill="#1E293B" />
+              <circle cx="28" cy="24.8" r="1.15" fill="#1E293B" />
+              <path d="M21 29.4 Q24 31.6 27 29.4" fill="none" stroke="#8C4E24" strokeWidth="1.2" strokeLinecap="round" />
             </g>
           )}
 
-          {/* Seat 3 (Blue - Player 4: Cool beanie/headband style) */}
-          {seat === 3 && (
+          {portrait === 'warrior' && (
             <g>
-              <rect width="48" height="48" fill="#3B82F6" opacity="0.15" />
-              {/* Shoulders */}
-              <circle cx="24" cy="46" r="15" fill="#2563EB" />
-              {/* Head */}
-              <circle cx="24" cy="24" r="10.5" fill="#E6B89C" />
-              {/* Short Dark Hair & Beanie */}
-              <path d="M15,19 C15,13 18,11 24,11 C30,11 33,13 33,19 Z" fill="#1E3A8A" />
-              <rect x="14" y="17" width="20" height="4" rx="2" fill="#3B82F6" />
-              {/* Eyes */}
-              <circle cx="20.5" cy="24" r="1.3" fill="#1E293B" />
-              <circle cx="27.5" cy="24" r="1.3" fill="#1E293B" />
-              {/* Smile */}
-              <path d="M21,28 Q24,31 27,28" fill="none" stroke="#9A3412" strokeWidth="1.2" strokeLinecap="round" />
+              <rect width="48" height="48" fill="#F59E0B" opacity="0.16" />
+              <circle cx="24" cy="46" r="15" fill="#334155" />
+              <circle cx="24" cy="25" r="10.2" fill="#D89B64" />
+              <path d="M13 21 C13 12 18 9.5 24 9.5 C30 9.5 35 12 35 21 L32 23 L29 19 H19 L16 23 Z" fill="#475569" stroke="#F6C548" strokeWidth="1" />
+              <path d="M24 7 L26 12 H22 Z" fill="#F59E0B" />
+              <circle cx="20.5" cy="24.6" r="1.3" fill="#0F172A" />
+              <circle cx="27.5" cy="24.6" r="1.3" fill="#0F172A" />
+              <path d="M19 22.2 L22.2 23.2 M29 22.2 L25.8 23.2" stroke="#1E293B" strokeWidth="1.2" strokeLinecap="round" />
+              <path d="M20.8 29.2 Q24 31 27.2 29.2" fill="none" stroke="#7C3F19" strokeWidth="1.25" strokeLinecap="round" />
+            </g>
+          )}
+
+          {portrait === 'mystic' && (
+            <g>
+              <rect width="48" height="48" fill="#6366F1" opacity="0.18" />
+              <circle cx="24" cy="46" r="15" fill="#4338CA" />
+              <circle cx="24" cy="25" r="10.2" fill="#ECC098" />
+              <path d="M13 22 C13 13 18 10 24 10 C30 10 35 13 35 22 C31 18 28 17 24 17 C20 17 17 18 13 22 Z" fill="#312E81" />
+              <path d="M22.2 14.2 A2.6 2.6 0 1 0 26.2 14.2 A2 2 0 1 1 22.2 14.2 Z" fill="#FDE68A" />
+              <circle cx="24" cy="21" r="1.1" fill="#F59E0B" />
+              <circle cx="20.5" cy="24.8" r="1.25" fill="#1E293B" />
+              <circle cx="27.5" cy="24.8" r="1.25" fill="#1E293B" />
+              <path d="M21.2 29 Q24 31.4 26.8 29" fill="none" stroke="#8C4E24" strokeWidth="1.2" strokeLinecap="round" />
             </g>
           )}
         </g>
       </svg>
 
-      {/* Host Golden Crown Badge */}
       {isHost && showCrown && (
         <div
           className="host-crown-badge absolute -bottom-1 -right-1 flex items-center justify-center rounded-full"

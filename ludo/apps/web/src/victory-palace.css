@@ -566,6 +566,36 @@
   color: #f4c864;
 }
 
+.victory-page-root .victory-ready-pill {
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #6ee7b7;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  white-space: nowrap;
+  align-self: center;
+}
+
+.victory-page-root .victory-btn-ready-active {
+  background: linear-gradient(180deg, #178a5d 0%, #0d6241 100%);
+  border: 1.5px solid #6ee7b7;
+  color: #f0fdf4;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28);
+}
+
+.victory-page-root .victory-ready-summary {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: rgba(246, 232, 188, 0.86);
+  text-align: center;
+}
+
 .victory-page-root .victory-btn-icon {
   flex: 0 0 46px;
   width: 46px;

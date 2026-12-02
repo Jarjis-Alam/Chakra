@@ -87,7 +87,7 @@ async function runHomepageVerification() {
 
     const profileText = (await page.textContent('.home-profile-chip'))?.replace(/\s+/g, ' ').trim();
     assert.ok(profileText?.includes('Jarvis'), 'Profile chip shows "Jarvis"');
-    assert.ok(profileText?.includes('Level 12'), 'Profile chip shows "Level 12"');
+    assert.ok(profileText?.includes('Level 1'), 'Profile chip shows real starting "Level 1"');
     console.log('  - Header profile badge verified ✅');
 
     const desktopHeaderBtns = await page.locator('.home-header-actions > button:visible').count();

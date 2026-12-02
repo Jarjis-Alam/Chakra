@@ -8,7 +8,7 @@ import {
   Texture,
   Ticker,
 } from 'pixi.js';
-import { SAFE_CELLS, absoluteCell } from '@ludo/game-engine';
+import { SAFE_CELLS, absoluteCell, previewTokenDestination } from '@ludo/game-engine';
 import { AudioEngine } from '../AudioEngine';
 import { BASE_SOCKETS, BOARD_DESIGN } from './geometry';
 import {
@@ -37,6 +37,7 @@ export type BoardSceneState = {
   tokens: BoardToken[][];
   currentPlayer: number;
   localSeat: number;
+  dice?: number | null;
   legal: number[];
   isMoving: boolean;
   reducedMotion: boolean;
@@ -105,6 +106,14 @@ type Effect = {
   scaleTo: number;
 };
 
+type Particle = {
+  graphic: Graphics;
+  vx: number;
+  vy: number;
+  elapsed: number;
+  duration: number;
+};
+
 const FALLBACK_PAWN_SIZES: PawnSizes = { track: 38, cluster: 24, base: 52, goal: 22 };
 const COMPACT_PAWN_SIZES: PawnSizes = { track: 36, cluster: 24, base: 46, goal: 22 };
 const REFERENCE_BOARD_PX = 540;
@@ -151,6 +160,8 @@ export class BoardScene {
   private overlayLayer = new Container();
   private pawnLayer = new Container();
   private fxLayer = new Container();
+  private previewGraphic = new Graphics();
+  private stackBadges: Array<{ container: Container; bg: Graphics; label: Text }> = [];
   private badges: Array<{ container: Container; bg: Graphics; label: Text; seat: number }> = [];
   private inactiveVeils: Graphics[] = [];
   private activeYardRings: Graphics[] = [];
@@ -168,6 +179,7 @@ export class BoardScene {
 
   private flight: Flight | null = null;
   private effects: Effect[] = [];
+  private particles: Particle[] = [];
   private pulse = 0;
   private keyboardIndex = -1;
   private lockedUntil = 0;
@@ -354,6 +366,8 @@ export class BoardScene {
     this.glowTexture = null;
     this.pawns = [];
     this.effects = [];
+    this.particles = [];
+    this.stackBadges = [];
     this.flight = null;
   }
 
@@ -656,6 +670,33 @@ export class BoardScene {
         this.deployGlows.push(glow);
       });
     }
+
+    this.previewGraphic = new Graphics();
+    this.previewGraphic.visible = false;
+    this.previewGraphic.eventMode = 'none';
+    this.overlayLayer.addChild(this.previewGraphic);
+
+    this.stackBadges = [];
+    for (let i = 0; i < 16; i += 1) {
+      const container = new Container();
+      const bg = new Graphics();
+      const label = new Text({
+        text: '',
+        style: {
+          fontFamily: 'Space Grotesk, system-ui, sans-serif',
+          fontSize: 18,
+          fontWeight: '800',
+          fill: '#ffe596',
+        },
+      });
+      label.resolution = 3;
+      container.addChild(bg, label);
+      container.zIndex = 9500;
+      container.visible = false;
+      container.eventMode = 'none';
+      this.pawnLayer.addChild(container);
+      this.stackBadges.push({ container, bg, label });
+    }
   }
 
   private buildPawns(): void {
@@ -695,10 +736,14 @@ export class BoardScene {
         sprite.on('pointertap', () => this.activatePawn(view));
         sprite.on('pointerover', () => {
           view.hover = true;
+          this.updateLandingPreview();
           this.ensureTicker();
+          this.renderNow();
         });
         sprite.on('pointerout', () => {
           view.hover = false;
+          this.updateLandingPreview();
+          this.renderNow();
         });
 
         this.pawnLayer.addChild(glow, sprite);
@@ -804,7 +849,106 @@ export class BoardScene {
       glow.visible = !!pawn?.legal && !state.isMoving;
     });
 
+    this.updateLandingPreview();
     this.updateTicker();
+  }
+
+  private updateLandingPreview(): void {
+    const state = this.state;
+    const dice = state?.dice;
+    const previewPawn =
+      this.canAct() && typeof dice === 'number' && dice >= 1 && dice <= 6
+        ? this.pawns.find((p) => p.legal && (p.hover || p.selected))
+        : undefined;
+
+    if (!state || !previewPawn || typeof dice !== 'number') {
+      if (this.previewGraphic.visible) {
+        this.previewGraphic.clear();
+        this.previewGraphic.visible = false;
+      }
+      return;
+    }
+
+    const cur = state.tokens[previewPawn.seat]?.[previewPawn.token];
+    if (!cur) {
+      this.previewGraphic.visible = false;
+      return;
+    }
+
+    const dest = previewTokenDestination(cur, dice);
+    if (!dest) {
+      this.previewGraphic.visible = false;
+      return;
+    }
+
+    const destBoardToken: BoardToken = {
+      kind: dest.kind,
+      progress: 'progress' in dest ? dest.progress : 0,
+    };
+    const pt = tokenPoint(destBoardToken, previewPawn.seat, previewPawn.token);
+    const tx = pt.x * 100;
+    const ty = pt.y * 100;
+    const sx = previewPawn.restX;
+    const sy = previewPawn.restY;
+
+    let isCapture = false;
+    let isSafe = false;
+    const isGoal = dest.kind === 'home' && dest.progress >= 6;
+    if (dest.kind === 'path') {
+      const cell = absoluteCell(previewPawn.seat as 0 | 1 | 2 | 3, dest.progress);
+      isSafe = SAFE_CELLS.has(cell);
+      if (!isSafe) {
+        for (const opp of state.players) {
+          if (opp.seat === previewPawn.seat) continue;
+          const oppTokens = state.tokens[opp.seat] || [];
+          if (
+            oppTokens.some(
+              (oppPos) => oppPos.kind === 'path' && absoluteCell(opp.seat as 0 | 1 | 2 | 3, oppPos.progress) === cell
+            )
+          ) {
+            isCapture = true;
+            break;
+          }
+        }
+      }
+    }
+
+    const g = this.previewGraphic;
+    g.clear();
+
+    // Dashed preview connector between origin and landing cell
+    const dx = tx - sx;
+    const dy = ty - sy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 28) {
+      const steps = Math.max(3, Math.floor(dist / 26));
+      for (let i = 1; i < steps; i += 2) {
+        const u0 = i / steps;
+        const u1 = Math.min(1, (i + 0.55) / steps);
+        g.moveTo(sx + dx * u0, sy + dy * u0)
+          .lineTo(sx + dx * u1, sy + dy * u1)
+          .stroke({ width: 4, color: isCapture ? 0xff4c61 : 0xffdf7a, alpha: 0.65 });
+      }
+    }
+
+    const color = isCapture ? 0xff4356 : isGoal ? 0xffd76a : isSafe ? 0x2bd68b : 0xffc83d;
+    g.circle(tx, ty, 38).fill({ color, alpha: isCapture ? 0.24 : 0.16 });
+    g.circle(tx, ty, 38).stroke({ width: 5.5, color, alpha: 0.94 });
+
+    if (isCapture) {
+      // Tactical crosshair ticks indicating guaranteed elimination target
+      const rIn = 30;
+      const rOut = 48;
+      g.moveTo(tx - rOut, ty).lineTo(tx - rIn, ty)
+        .moveTo(tx + rIn, ty).lineTo(tx + rOut, ty)
+        .moveTo(tx, ty - rOut).lineTo(tx, ty - rIn)
+        .moveTo(tx, ty + rIn).lineTo(tx, ty + rOut)
+        .stroke({ width: 4.5, color: 0xffd6da, alpha: 0.96 });
+    } else if (isGoal) {
+      g.circle(tx, ty, 48).stroke({ width: 3.5, color: 0xfff3b8, alpha: 0.78 });
+    }
+
+    g.visible = true;
   }
 
   private updateBadge(
@@ -869,6 +1013,11 @@ export class BoardScene {
       else groups.set(key, [pawn]);
     });
 
+    this.stackBadges.forEach((badge) => {
+      badge.container.visible = false;
+    });
+    let stackBadgeIdx = 0;
+
     groups.forEach((list, key) => {
       // Stable order so a stack never shuffles between state updates.
       list.sort((a, b) => a.seat - b.seat || a.token - b.token);
@@ -893,6 +1042,26 @@ export class BoardScene {
 
         this.placePawn(pawn, anchor.x + offset.x, anchor.y + offset.y, sizes[kind], kind);
       });
+
+      if (count > 1 && !key.startsWith('base-') && stackBadgeIdx < this.stackBadges.length) {
+        const lead = list[0];
+        const leadToken = state.tokens[lead.seat][lead.token];
+        const center = tokenPoint(leadToken, lead.seat, lead.token);
+        const badge = this.stackBadges[stackBadgeIdx];
+        stackBadgeIdx += 1;
+        const text = `×${count}`;
+        if (badge.label.text !== text) badge.label.text = text;
+        const pw = Math.max(30, badge.label.width + 13);
+        const ph = 22;
+        badge.bg.clear();
+        badge.bg
+          .roundRect(0, 0, pw, ph, ph / 2)
+          .fill(0x0c1e38)
+          .stroke({ width: 2.2, color: 0xf4bf37, alpha: 0.98 });
+        badge.label.position.set((pw - badge.label.width) / 2, (ph - badge.label.height) / 2 - 0.5);
+        badge.container.position.set(center.x * 100 + 21, center.y * 100 - 42);
+        badge.container.visible = true;
+      }
     });
   }
 
@@ -1080,8 +1249,18 @@ export class BoardScene {
         const attackerGlow = seatStyle(flight.seat).glow;
         this.spawnRing(end.x, end.y, attackerGlow, 680, 2.75);
         this.spawnCaptureBurst(end.x, end.y);
+        this.spawnParticles(end.x, end.y, 0xffd34e, 10, 145);
       } else if (flight.goalFx) {
         this.spawnRing(end.x, end.y, 0xffd76a, 760, 2.2);
+        this.spawnParticles(end.x, end.y, 0xffd76a, 14, 155);
+      } else if (flight.mode === 'deploy') {
+        this.spawnRing(end.x, end.y, seatStyle(flight.seat).glow, 520, 1.85);
+        this.spawnParticles(end.x, end.y, seatStyle(flight.seat).glow, 9, 115);
+      } else {
+        const landedToken = flight.targetTokens[flight.seat]?.[flight.token];
+        if (landedToken?.kind === 'path' && SAFE_CELLS.has(absoluteCell(flight.seat as 0 | 1 | 2 | 3, landedToken.progress))) {
+          this.spawnParticles(end.x, end.y, 0xffe485, 8, 95);
+        }
       }
     }
 
@@ -1182,6 +1361,26 @@ export class BoardScene {
       });
     }
 
+    if (this.particles.length > 0) {
+      const dt = delta / 1000;
+      this.particles = this.particles.filter((p) => {
+        p.elapsed += delta;
+        const progress = Math.min(1, p.elapsed / p.duration);
+        p.graphic.x += p.vx * dt;
+        p.graphic.y += p.vy * dt;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        p.graphic.alpha = 1 - progress;
+        const s = 1 - 0.55 * progress;
+        p.graphic.scale.set(s, s);
+        if (progress >= 1) {
+          p.graphic.destroy();
+          return false;
+        }
+        return true;
+      });
+    }
+
     const pulseSin = Math.sin(this.pulse * 3.1);
     this.pawns.forEach((pawn) => {
       if (pawn.flying) return;
@@ -1211,7 +1410,7 @@ export class BoardScene {
       glow.scale.set(base * pulse, base * pulse);
     });
 
-    if (!this.flight && this.effects.length === 0 && !this.needsPulse()) {
+    if (!this.flight && this.effects.length === 0 && this.particles.length === 0 && !this.needsPulse()) {
       this.app.ticker.stop();
     }
   };
@@ -1252,6 +1451,28 @@ export class BoardScene {
     this.ensureTicker();
   }
 
+  /** Lightweight radial sparkle particles for 6-deploys, safe stars, and home goals. */
+  private spawnParticles(x: number, y: number, color: number, count: number, speed: number): void {
+    if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    for (let i = 0; i < count; i += 1) {
+      const angle = (i * Math.PI * 2) / count + ((i % 2) * 0.25);
+      const g = new Graphics();
+      g.moveTo(0, -7).lineTo(5, 0).lineTo(0, 7).lineTo(-5, 0).closePath();
+      g.fill({ color, alpha: 0.95 }).stroke({ width: 1.5, color: 0xfff9e6, alpha: 0.9 });
+      g.position.set(x, y);
+      this.fxLayer.addChild(g);
+      const v = speed * (0.75 + ((i * 37) % 10) * 0.04);
+      this.particles.push({
+        graphic: g,
+        vx: Math.cos(angle) * v,
+        vy: Math.sin(angle) * v,
+        elapsed: 0,
+        duration: 480,
+      });
+    }
+    this.ensureTicker();
+  }
+
   private ensureTicker(): void {
     if (this.disposed || !this.ready) return;
     if (typeof document !== 'undefined' && document.hidden) return;
@@ -1264,7 +1485,7 @@ export class BoardScene {
       this.app.ticker.stop();
       return;
     }
-    if (this.flight || this.effects.length > 0 || this.needsPulse()) this.ensureTicker();
+    if (this.flight || this.effects.length > 0 || this.particles.length > 0 || this.needsPulse()) this.ensureTicker();
     else if (this.app.ticker.started) this.app.ticker.stop();
     this.renderNow();
   }

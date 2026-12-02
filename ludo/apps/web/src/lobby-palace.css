@@ -412,6 +412,114 @@
   color: rgba(212, 224, 240, 0.78);
 }
 
+.lobby-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: rgba(246, 200, 84, 0.2);
+  border: 1px solid rgba(246, 200, 84, 0.62);
+  color: #ffe391;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
+}
+
+.lobby-bot-remove-btn {
+  position: relative;
+  z-index: 2;
+  margin-left: auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(242, 196, 88, 0.45);
+  background: rgba(10, 22, 42, 0.82);
+  color: #f6d584;
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.lobby-bot-remove-btn:hover {
+  background: rgba(185, 28, 28, 0.85);
+  color: #ffffff;
+}
+
+.lobby-ai-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lobby-ai-pill-btn {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 9999px;
+  border: 1.2px solid rgba(242, 196, 88, 0.62);
+  background: rgba(12, 28, 54, 0.86);
+  color: #ffe391;
+  font-family: var(--font-heading);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.lobby-ai-pill-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(24, 48, 86, 0.94);
+}
+
+.lobby-rules-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1.2px solid rgba(242, 196, 88, 0.48);
+  background: rgba(9, 22, 42, 0.78);
+}
+
+.lobby-rules-label {
+  font-family: var(--font-heading);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f4ead2;
+  margin-right: 4px;
+}
+
+.lobby-rule-chip {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1.2px solid rgba(242, 196, 88, 0.42);
+  background: rgba(14, 34, 64, 0.76);
+  color: #c8d6ea;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lobby-rule-chip.is-active {
+  background: linear-gradient(180deg, #ffda62 0%, #eca719 100%);
+  border-color: #ffe48a;
+  color: #0e2038;
+}
+
+.lobby-rule-chip:disabled {
+  cursor: default;
+  opacity: 0.86;
+}
+
 .lobby-page-root .master-slot-card.occupied .slot-status {
   color: rgba(255, 241, 224, 0.88);
   text-transform: uppercase;

@@ -2,7 +2,18 @@ import { Pool } from 'pg';
 import type { GameState, Player } from '@ludo/game-engine';
 
 export type PersistedRoom = { code: string; host: string; players: Player[]; state: GameState };
-export type PersistedSession = { id: string; name: string; tokenHash: string };
+export type PersistedSession = { id: string; name: string; tokenHash: string; avatarId?: string };
+export type PlayerStatsRecord = {
+  id: string;
+  name: string;
+  avatarId: string;
+  matchesPlayed: number;
+  wins: number;
+  podiums: number;
+  captures: number;
+  xp: number;
+  updatedAt: number;
+};
 
 export interface Persistence {
   init(): Promise<void>;
@@ -12,7 +23,10 @@ export interface Persistence {
   saveSession(session: PersistedSession): Promise<void>;
   loadSession(tokenHash: string): Promise<PersistedSession | null>;
   loadSessions?(): Promise<PersistedSession[]>;
-  touchSession(id: string, name?: string): Promise<void>;
+  touchSession(id: string, name?: string, avatarId?: string): Promise<void>;
+  getPlayerStats?(id: string): Promise<PlayerStatsRecord | null>;
+  upsertPlayerStats?(stats: PlayerStatsRecord): Promise<void>;
+  getLeaderboard?(limit?: number): Promise<PlayerStatsRecord[]>;
   close?(): Promise<void>;
 }
 
@@ -20,6 +34,7 @@ export class MemoryPersistence implements Persistence {
   private rooms = new Map<string, PersistedRoom>();
   private sessionsByHash = new Map<string, PersistedSession>();
   private sessionsById = new Map<string, PersistedSession>();
+  private playerStats = new Map<string, PlayerStatsRecord>();
 
   async init() { }
   async saveRoom(room: PersistedRoom) { this.rooms.set(room.code, structuredClone(room)); }
@@ -38,11 +53,25 @@ export class MemoryPersistence implements Persistence {
   async loadSessions(): Promise<PersistedSession[]> {
     return [...this.sessionsByHash.values()].map((s) => structuredClone(s));
   }
-  async touchSession(id: string, name?: string) {
+  async touchSession(id: string, name?: string, avatarId?: string) {
     const s = this.sessionsById.get(id);
-    if (s && name) {
-      s.name = name;
+    if (s) {
+      if (name) s.name = name;
+      if (avatarId) s.avatarId = avatarId;
     }
+  }
+  async getPlayerStats(id: string): Promise<PlayerStatsRecord | null> {
+    const row = this.playerStats.get(id);
+    return row ? structuredClone(row) : null;
+  }
+  async upsertPlayerStats(stats: PlayerStatsRecord): Promise<void> {
+    this.playerStats.set(stats.id, structuredClone(stats));
+  }
+  async getLeaderboard(limit = 20): Promise<PlayerStatsRecord[]> {
+    return [...this.playerStats.values()]
+      .sort((a, b) => b.xp - a.xp || b.wins - a.wins || b.captures - a.captures || b.updatedAt - a.updatedAt)
+      .slice(0, limit)
+      .map((row) => structuredClone(row));
   }
 }
 
@@ -66,8 +95,23 @@ export class PostgresPersistence implements Persistence {
           id TEXT PRIMARY KEY,
           session_token_hash TEXT UNIQUE NOT NULL,
           username VARCHAR(16) NOT NULL,
+          avatar_id VARCHAR(32) NOT NULL DEFAULT 'raja',
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+      `);
+      await client.query(`ALTER TABLE player_sessions ADD COLUMN IF NOT EXISTS avatar_id VARCHAR(32) NOT NULL DEFAULT 'raja';`);
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS player_stats (
+          player_id TEXT PRIMARY KEY,
+          username VARCHAR(16) NOT NULL,
+          avatar_id VARCHAR(32) NOT NULL DEFAULT 'raja',
+          matches_played INT NOT NULL DEFAULT 0,
+          wins INT NOT NULL DEFAULT 0,
+          podiums INT NOT NULL DEFAULT 0,
+          captures INT NOT NULL DEFAULT 0,
+          xp INT NOT NULL DEFAULT 0,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         );
       `);
       await client.query(`
@@ -83,6 +127,7 @@ export class PostgresPersistence implements Persistence {
       `);
       await client.query(`CREATE INDEX IF NOT EXISTS game_rooms_updated_at_idx ON game_rooms(updated_at);`);
       await client.query(`CREATE INDEX IF NOT EXISTS player_sessions_token_hash_idx ON player_sessions(session_token_hash);`);
+      await client.query(`CREATE INDEX IF NOT EXISTS player_stats_xp_idx ON player_stats(xp DESC, wins DESC);`);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);
@@ -118,42 +163,59 @@ export class PostgresPersistence implements Persistence {
 
   async saveSession(session: PersistedSession) {
     await this.pool.query(
-      `INSERT INTO player_sessions (id, session_token_hash, username, last_seen_at)
-       VALUES ($1, $2, $3, now())
+      `INSERT INTO player_sessions (id, session_token_hash, username, avatar_id, last_seen_at)
+       VALUES ($1, $2, $3, $4, now())
        ON CONFLICT (id) DO UPDATE
        SET session_token_hash = EXCLUDED.session_token_hash,
            username = EXCLUDED.username,
+           avatar_id = EXCLUDED.avatar_id,
            last_seen_at = now()`,
-      [session.id, session.tokenHash, session.name]
+      [session.id, session.tokenHash, session.name, session.avatarId || 'raja']
     );
   }
 
   async loadSession(tokenHash: string) {
     const result = await this.pool.query(
-      `SELECT id, username, session_token_hash FROM player_sessions WHERE session_token_hash = $1`,
+      `SELECT id, username, avatar_id, session_token_hash FROM player_sessions WHERE session_token_hash = $1`,
       [tokenHash]
     );
     if (result.rows.length === 0) return null;
     const row = result.rows[0];
-    return { id: row.id, name: row.username, tokenHash: row.session_token_hash };
+    return {
+      id: row.id,
+      name: row.username,
+      avatarId: row.avatar_id || 'raja',
+      tokenHash: row.session_token_hash,
+    };
   }
 
   async loadSessions(): Promise<PersistedSession[]> {
     const result = await this.pool.query(
-      `SELECT id, username, session_token_hash FROM player_sessions WHERE last_seen_at > now() - interval '30 days'`
+      `SELECT id, username, avatar_id, session_token_hash FROM player_sessions WHERE last_seen_at > now() - interval '30 days'`
     );
     return result.rows.map((row) => ({
       id: row.id,
       name: row.username,
+      avatarId: row.avatar_id || 'raja',
       tokenHash: row.session_token_hash,
     }));
   }
 
-  async touchSession(id: string, name?: string) {
-    if (name) {
+  async touchSession(id: string, name?: string, avatarId?: string) {
+    if (name && avatarId) {
+      await this.pool.query(
+        `UPDATE player_sessions SET username = $2, avatar_id = $3, last_seen_at = now() WHERE id = $1`,
+        [id, name, avatarId]
+      );
+    } else if (name) {
       await this.pool.query(
         `UPDATE player_sessions SET username = $2, last_seen_at = now() WHERE id = $1`,
         [id, name]
+      );
+    } else if (avatarId) {
+      await this.pool.query(
+        `UPDATE player_sessions SET avatar_id = $2, last_seen_at = now() WHERE id = $1`,
+        [id, avatarId]
       );
     } else {
       await this.pool.query(
@@ -161,6 +223,65 @@ export class PostgresPersistence implements Persistence {
         [id]
       );
     }
+  }
+
+  async getPlayerStats(id: string): Promise<PlayerStatsRecord | null> {
+    const result = await this.pool.query(
+      `SELECT player_id, username, avatar_id, matches_played, wins, podiums, captures, xp, EXTRACT(EPOCH FROM updated_at) * 1000 AS updated_at_ms
+       FROM player_stats WHERE player_id = $1`,
+      [id]
+    );
+    if (result.rows.length === 0) return null;
+    const row = result.rows[0];
+    return {
+      id: row.player_id,
+      name: row.username,
+      avatarId: row.avatar_id || 'raja',
+      matchesPlayed: Number(row.matches_played || 0),
+      wins: Number(row.wins || 0),
+      podiums: Number(row.podiums || 0),
+      captures: Number(row.captures || 0),
+      xp: Number(row.xp || 0),
+      updatedAt: Number(row.updated_at_ms || Date.now()),
+    };
+  }
+
+  async upsertPlayerStats(stats: PlayerStatsRecord): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO player_stats (player_id, username, avatar_id, matches_played, wins, podiums, captures, xp, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+       ON CONFLICT (player_id) DO UPDATE
+       SET username = EXCLUDED.username,
+           avatar_id = EXCLUDED.avatar_id,
+           matches_played = EXCLUDED.matches_played,
+           wins = EXCLUDED.wins,
+           podiums = EXCLUDED.podiums,
+           captures = EXCLUDED.captures,
+           xp = EXCLUDED.xp,
+           updated_at = now()`,
+      [stats.id, stats.name, stats.avatarId || 'raja', stats.matchesPlayed, stats.wins, stats.podiums, stats.captures, stats.xp]
+    );
+  }
+
+  async getLeaderboard(limit = 20): Promise<PlayerStatsRecord[]> {
+    const result = await this.pool.query(
+      `SELECT player_id, username, avatar_id, matches_played, wins, podiums, captures, xp, EXTRACT(EPOCH FROM updated_at) * 1000 AS updated_at_ms
+       FROM player_stats
+       ORDER BY xp DESC, wins DESC, captures DESC, updated_at DESC
+       LIMIT $1`,
+      [limit]
+    );
+    return result.rows.map((row) => ({
+      id: row.player_id,
+      name: row.username,
+      avatarId: row.avatar_id || 'raja',
+      matchesPlayed: Number(row.matches_played || 0),
+      wins: Number(row.wins || 0),
+      podiums: Number(row.podiums || 0),
+      captures: Number(row.captures || 0),
+      xp: Number(row.xp || 0),
+      updatedAt: Number(row.updated_at_ms || Date.now()),
+    }));
   }
 
   async close() {

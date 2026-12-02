@@ -7,6 +7,9 @@ import {
   moveToken,
   forfeitTurn,
   getNextPlayer,
+  chooseBotMove,
+  normalizeRules,
+  type GameRules,
   type GameState,
   type Player,
   type PlayerIndex,
@@ -17,15 +20,37 @@ import {
   DEFAULT_TURN_DURATION_MS,
   TURN_DURATION_OPTIONS,
 } from '@ludo/game-engine';
-import type { Persistence, PersistedRoom } from './persistence.js';
+import type { Persistence, PersistedRoom, PlayerStatsRecord } from './persistence.js';
 
 const COLORS = ['red', 'green', 'yellow', 'blue'] as const;
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 4;
 const SESSION_GRACE_MS = 60_000;
+const TURN_DISCONNECT_MAX_WAIT_MS = 5_000;
 const MAX_PROCESSED_ACTIONS = 2_000;
 const MAX_HISTORY_SNAPSHOTS = 100;
 const SESSION_SECRET_MIN_LENGTH = 32;
+
+const VALID_AVATARS = new Set(['raja', 'rani', 'prince', 'scholar', 'warrior', 'mystic']);
+const BOT_PROFILES: ReadonlyArray<{ name: string; avatarId: string }> = [
+  { name: 'Maharaja Bot', avatarId: 'raja' },
+  { name: 'Rani Bot', avatarId: 'rani' },
+  { name: 'Vikram Bot', avatarId: 'warrior' },
+  { name: 'Meera Bot', avatarId: 'mystic' },
+];
+const TABLE_REACTIONS: Record<string, { emoji: string; label: string }> = {
+  nice_roll: { emoji: '🎲', label: 'Nice roll!' },
+  watch_out: { emoji: '⚔️', label: 'Watch out!' },
+  lucky: { emoji: '🍀', label: 'Lucky!' },
+  gg: { emoji: '👑', label: 'GG!' },
+  hurry: { emoji: '⏳', label: 'Your move!' },
+  clap: { emoji: '👏', label: 'Well played!' },
+};
+
+const cleanAvatarId = (value: unknown, fallback = 'raja'): string => {
+  const id = String(value ?? '').trim().toLowerCase();
+  return VALID_AVATARS.has(id) ? id : fallback;
+};
 
 /** Placeholders that must never reach production, even if they are long enough. */
 const INSECURE_SESSION_SECRETS = new Set([
@@ -96,8 +121,9 @@ export type RoomSnapshot = GameState & {
   /** Server wall clock at snapshot time; clients pair it with turnExpiresAt to ignore device clock skew. */
   serverNow: number;
   matchStats: MatchStats;
+  rematchReadyIds?: string[];
 };
-type Session = { id: string; name: string; tokenHash: string; roomCode?: string };
+type Session = { id: string; name: string; avatarId: string; tokenHash: string; roomCode?: string };
 export type ActionResult = {
   ok: boolean;
   error?: string;
@@ -114,6 +140,7 @@ export type ActionResult = {
 export type LudoServiceOptions = {
   invitationOrigin?: string;
   sessionGraceMs?: number;
+  botDelayMs?: number;
 };
 type Room = {
   code: string;
@@ -123,10 +150,14 @@ type Room = {
   expiryTimers: Map<string, NodeJS.Timeout>;
   turnTimer?: NodeJS.Timeout;
   turnTimerVersion?: number;
+  botTimer?: NodeJS.Timeout;
   actionTail: Promise<void>;
   processedActions: Map<string, ActionResult>;
   snapshotHistory: Map<number, RoomSnapshot>;
   matchStats: MatchStats;
+  rematchReadyIds: Set<string>;
+  seatCaptures: [number, number, number, number];
+  statsRecorded: boolean;
 };
 export type ActionEnvelope = {
   roomCode?: string;
@@ -135,6 +166,14 @@ export type ActionEnvelope = {
   expectedVersion?: number;
   clientVersion?: number;
   deterministicDice?: number;
+  avatarId?: string;
+  name?: string;
+  rules?: GameRules;
+  botCount?: number;
+  botId?: string;
+  reactionId?: string;
+  ready?: boolean;
+  turnSeconds?: number;
 };
 
 const cleanName = (value: unknown) => String(value ?? '').trim().replace(/[^a-zA-Z0-9 _-]/g, '').slice(0, 16);
@@ -167,14 +206,17 @@ export class LudoService {
   private io?: Server;
   private readonly invitationOrigin: string;
   private readonly sessionGraceMs: number;
+  private readonly botDelayMs: number;
 
   constructor(private readonly persistence: Persistence, originOrOptions: string | LudoServiceOptions = 'http://localhost:5173') {
     if (typeof originOrOptions === 'string') {
       this.invitationOrigin = originOrOptions;
       this.sessionGraceMs = SESSION_GRACE_MS;
+      this.botDelayMs = process.env.NODE_ENV === 'test' ? 40 : 750;
     } else {
       this.invitationOrigin = originOrOptions.invitationOrigin ?? 'http://localhost:5173';
       this.sessionGraceMs = originOrOptions.sessionGraceMs ?? SESSION_GRACE_MS;
+      this.botDelayMs = originOrOptions.botDelayMs ?? (process.env.NODE_ENV === 'test' ? 40 : 750);
     }
   }
 
@@ -197,6 +239,10 @@ export class LudoService {
         clearTimeout(room.turnTimer);
         room.turnTimer = undefined;
       }
+      if (room.botTimer) {
+        clearTimeout(room.botTimer);
+        room.botTimer = undefined;
+      }
       for (const timer of room.expiryTimers.values()) {
         clearTimeout(timer);
       }
@@ -209,11 +255,16 @@ export class LudoService {
     if (this.persistence.loadSessions) {
       const savedSessions = await this.persistence.loadSessions();
       for (const s of savedSessions) {
-        this.sessions.set(s.tokenHash, s);
+        this.sessions.set(s.tokenHash, { ...s, avatarId: cleanAvatarId(s.avatarId) });
       }
     }
     for (const saved of await this.persistence.loadRooms()) {
-      const players = new Map(saved.players.map((player) => [player.id, { ...player, connected: false, lastSeenAt: Date.now() }]));
+      const players = new Map(
+        saved.players.map((player) => [
+          player.id,
+          { ...player, connected: Boolean(player.isBot), lastSeenAt: Date.now() },
+        ])
+      );
       const room: Room = {
         code: saved.code,
         host: saved.host,
@@ -224,6 +275,9 @@ export class LudoService {
         processedActions: new Map(),
         snapshotHistory: new Map(),
         matchStats: makeMatchStats(),
+        rematchReadyIds: new Set(),
+        seatCaptures: [0, 0, 0, 0],
+        statsRecorded: saved.state.status === 'finished',
       };
       this.recordSnapshot(room);
       this.rooms.set(saved.code, room);
@@ -261,7 +315,34 @@ export class LudoService {
     this.failedJoins.set(socketId, rec);
   }
 
+  public async getPlayerStatsRecord(playerId: string, fallbackName = 'Guest', fallbackAvatarId = 'raja'): Promise<PlayerStatsRecord> {
+    const existing = this.persistence.getPlayerStats
+      ? await this.persistence.getPlayerStats(playerId).catch(() => null)
+      : null;
+    if (existing) return existing;
+    return {
+      id: playerId,
+      name: fallbackName,
+      avatarId: cleanAvatarId(fallbackAvatarId),
+      matchesPlayed: 0,
+      wins: 0,
+      podiums: 0,
+      captures: 0,
+      xp: 0,
+      updatedAt: Date.now(),
+    };
+  }
+
+  public async getLeaderboard(limit = 20): Promise<PlayerStatsRecord[]> {
+    if (!this.persistence.getLeaderboard) return [];
+    return this.persistence.getLeaderboard(limit).catch(() => []);
+  }
+
   private snapshot(room: Room): RoomSnapshot {
+    const readyIds = new Set(room.rematchReadyIds);
+    for (const p of room.players.values()) {
+      if (p.isBot) readyIds.add(p.id);
+    }
     return {
       ...room.state,
       roomCode: room.code,
@@ -270,6 +351,7 @@ export class LudoService {
       players: [...room.players.values()],
       serverNow: Date.now(),
       matchStats: room.matchStats,
+      rematchReadyIds: [...readyIds],
     };
   }
 
@@ -356,7 +438,12 @@ export class LudoService {
       if (!session && this.persistence.loadSession) {
         const persisted = await this.persistence.loadSession(tokenHash);
         if (persisted) {
-          session = { id: persisted.id, name: persisted.name, tokenHash: persisted.tokenHash };
+          session = {
+            id: persisted.id,
+            name: persisted.name,
+            avatarId: cleanAvatarId(persisted.avatarId),
+            tokenHash: persisted.tokenHash,
+          };
           this.sessions.set(session.tokenHash, session);
         }
       }
@@ -364,12 +451,14 @@ export class LudoService {
     if (!session) {
       const newToken = randomBytes(24).toString('hex');
       const tokenHash = hashToken(newToken);
-      session = { id: randomBytes(8).toString('hex'), name: 'Guest', tokenHash };
+      session = { id: randomBytes(8).toString('hex'), name: 'Guest', avatarId: 'raja', tokenHash };
       this.sessions.set(session.tokenHash, session);
       await this.trackPersistence(this.persistence.saveSession(session)).catch(() => {});
-      socket.emit('session', { sessionToken: newToken, playerId: session.id, name: session.name });
+      const stats = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
+      socket.emit('session', { sessionToken: newToken, playerId: session.id, name: session.name, avatarId: session.avatarId, stats });
     } else {
-      socket.emit('session', { sessionToken: rawToken, playerId: session.id, name: session.name });
+      const stats = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
+      socket.emit('session', { sessionToken: rawToken, playerId: session.id, name: session.name, avatarId: session.avatarId, stats });
     }
     this.socketSessions.set(socket.id, session);
     return session;
@@ -399,12 +488,97 @@ export class LudoService {
     return run;
   }
 
+  private clearBotTimer(room: Room) {
+    if (room.botTimer) {
+      clearTimeout(room.botTimer);
+      room.botTimer = undefined;
+    }
+  }
+
+  private scheduleBotTurnIfNeeded(room: Room) {
+    this.clearBotTimer(room);
+    if (room.state.status !== 'playing') return;
+    const active = [...room.players.values()].find((p) => p.seat === room.state.currentPlayer);
+    if (!active?.isBot) return;
+
+    const expectedVersion = room.state.version;
+    const delay = room.state.dice === null ? this.botDelayMs : Math.max(40, Math.round(this.botDelayMs * 0.7));
+    room.botTimer = setTimeout(() => {
+      this.runBotStep(room.code, expectedVersion).catch(() => {});
+    }, delay);
+  }
+
+  private async runBotStep(roomCode: string, expectedVersion: number): Promise<void> {
+    const room = this.rooms.get(roomCode);
+    if (!room) return;
+
+    await this.queueAction(room, undefined, async () => {
+      if (room.state.status !== 'playing' || room.state.version !== expectedVersion) {
+        return { ok: false, error: 'Stale bot timer' };
+      }
+      const bot = [...room.players.values()].find((p) => p.seat === room.state.currentPlayer);
+      if (!bot?.isBot) return { ok: false, error: 'Active seat is not a bot' };
+
+      if (room.state.dice === null) {
+        const value = randomInt(1, 7);
+        room.state = roll(room.state, bot.seat, value);
+        room.matchStats.rolls += 1;
+        const postRollLegal =
+          room.state.status === 'playing' && room.state.dice !== null
+            ? legalTokens(room.state, bot.seat, room.state.dice)
+            : [];
+
+        this.resetTurnTimer(room);
+        await this.save(room);
+        this.emitRoom(this.io, room, 'dice_rolled', {
+          seat: bot.seat,
+          playerName: bot.name,
+          value,
+          hasLegalMoves: postRollLegal.length > 0,
+          legalCount: postRollLegal.length,
+          autoMoved: false,
+          isExtraTurn: value === 6,
+        });
+        return { ok: true, value, version: room.state.version, state: this.snapshot(room) };
+      }
+
+      const activeDice = room.state.dice;
+      const chosenToken = chooseBotMove(room.state, bot.seat, activeDice);
+      if (chosenToken !== null) {
+        return this.executeAuthoritativeMove(room, bot.seat, chosenToken);
+      }
+      return this.forfeitActiveTurn(room, bot.seat, bot.name);
+    });
+  }
+
+  private createBotPlayer(seat: PlayerIndex, usedNames: Set<string>): RoomPlayer {
+    const profile = BOT_PROFILES[seat % BOT_PROFILES.length] ?? BOT_PROFILES[0];
+    let botName = profile.name;
+    let suffix = 2;
+    while (usedNames.has(botName)) {
+      botName = `${profile.name.replace(/ Bot$/, '')} ${suffix} Bot`.slice(0, 16);
+      suffix += 1;
+    }
+    usedNames.add(botName);
+    return {
+      id: `bot_${seat}_${randomBytes(3).toString('hex')}`,
+      name: botName,
+      color: COLORS[seat],
+      seat,
+      isBot: true,
+      avatarId: profile.avatarId,
+      connected: true,
+      lastSeenAt: Date.now(),
+    };
+  }
+
   private resetTurnTimer(room: Room) {
     if (room.turnTimer) {
       clearTimeout(room.turnTimer);
       room.turnTimer = undefined;
     }
     if (room.state.status !== 'playing') {
+      this.clearBotTimer(room);
       return;
     }
 
@@ -412,12 +586,25 @@ export class LudoService {
     room.turnTimerVersion = expectedVersion;
     const now = Date.now();
     const duration = room.state.turnDurationMs || (Number(process.env.TURN_TIMEOUT_SECONDS || 30) * 1000);
-    const deadline = room.state.turnExpiresAt ?? (now + duration);
+    let deadline = room.state.turnExpiresAt ?? (now + duration);
+
+    const activePlayer = [...room.players.values()].find((p) => p.seat === room.state.currentPlayer);
+    if (activePlayer && !activePlayer.connected && !activePlayer.isBot) {
+      const disconnectWait = Math.min(this.sessionGraceMs, TURN_DISCONNECT_MAX_WAIT_MS);
+      const disconnectDeadline = Math.max(now, activePlayer.lastSeenAt) + disconnectWait;
+      if (deadline > disconnectDeadline) {
+        deadline = disconnectDeadline;
+        room.state.turnExpiresAt = deadline;
+      }
+    }
+
     const delayMs = Math.max(0, deadline - now);
 
     room.turnTimer = setTimeout(() => {
       this.handleTurnTimeout(room.code, expectedVersion).catch(() => {});
     }, delayMs);
+
+    this.scheduleBotTurnIfNeeded(room);
   }
 
   public async forceTurnTimeout(roomCode: string): Promise<ActionResult> {
@@ -438,6 +625,37 @@ export class LudoService {
     }
   }
 
+  private async recordFinishedMatchStats(room: Room) {
+    if (room.state.status !== 'finished' || room.statsRecorded || !this.persistence.upsertPlayerStats) {
+      return;
+    }
+    room.statsRecorded = true;
+    const rankings = room.state.rankings || [];
+
+    for (const player of room.players.values()) {
+      if (player.isBot) continue;
+      const existing = await this.getPlayerStatsRecord(player.id, player.name, player.avatarId || 'raja');
+      const isWinner = room.state.winner === player.seat;
+      const isPodium = isWinner || rankings.includes(player.seat);
+      const matchCaptures = room.seatCaptures[player.seat] || 0;
+      const xpGain = (isWinner ? 150 : isPodium ? 90 : 45) + matchCaptures * 20;
+
+      await this.trackPersistence(
+        this.persistence.upsertPlayerStats({
+          id: player.id,
+          name: player.name,
+          avatarId: cleanAvatarId(player.avatarId, existing.avatarId),
+          matchesPlayed: existing.matchesPlayed + 1,
+          wins: existing.wins + (isWinner ? 1 : 0),
+          podiums: existing.podiums + (isPodium ? 1 : 0),
+          captures: existing.captures + matchCaptures,
+          xp: existing.xp + xpGain,
+          updatedAt: Date.now(),
+        })
+      ).catch(() => {});
+    }
+  }
+
   private recordMoveStats(
     room: Room,
     seat: PlayerIndex,
@@ -446,7 +664,10 @@ export class LudoService {
   ) {
     const stats = room.matchStats;
     if (!stats) return;
-    if (result.captured) stats.captures += 1;
+    if (result.captured) {
+      stats.captures += 1;
+      room.seatCaptures[seat] = (room.seatCaptures[seat] || 0) + 1;
+    }
     const landed = room.state.tokens[seat]?.[token];
     if (landed?.kind === 'path' && SAFE_CELLS.has(absoluteCell(seat, landed.progress))) {
       stats.safeMoves += 1;
@@ -591,6 +812,7 @@ export class LudoService {
 
     this.recordMoveStats(room, seat, token, moveResult);
     this.resetTurnTimer(room);
+    await this.recordFinishedMatchStats(room);
     await this.save(room);
 
     this.emitRoom(this.io, room, 'token_moved', {
@@ -659,9 +881,10 @@ export class LudoService {
       }
 
       // Apply reconnect grace before taking automated action on a disconnected player's turn.
-      if (!timedOutPlayer.connected) {
+      if (!timedOutPlayer.connected && !timedOutPlayer.isBot) {
         const now = Date.now();
-        const graceEndsAt = timedOutPlayer.lastSeenAt + this.sessionGraceMs;
+        const turnGraceMs = Math.min(this.sessionGraceMs, TURN_DISCONNECT_MAX_WAIT_MS);
+        const graceEndsAt = timedOutPlayer.lastSeenAt + turnGraceMs;
         if (now < graceEndsAt) {
           room.state.turnExpiresAt = graceEndsAt;
           this.resetTurnTimer(room);
@@ -717,89 +940,261 @@ export class LudoService {
     io.on('connection', (socket) => {
       const sessionPromise = this.session(socket);
 
-      socket.on('create_room', async (payload: { name?: string } | string, ack?: (value: unknown) => void) => {
-        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const session = await sessionPromise;
-        const name = cleanName(typeof payload === 'string' ? payload : payload?.name) || 'Guest';
-        session.name = name;
-        this.trackPersistence(this.persistence.touchSession(session.id, name)).catch(() => {});
+      socket.on(
+        'update_profile',
+        async (payload: { name?: string; avatarId?: string }, ack?: (value: unknown) => void) => {
+          if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+          const session = await sessionPromise;
+          const nextName = payload?.name !== undefined ? cleanName(payload.name) : undefined;
+          const nextAvatar = payload?.avatarId !== undefined ? cleanAvatarId(payload.avatarId, session.avatarId) : undefined;
+          if (nextName) session.name = nextName;
+          if (nextAvatar) session.avatarId = nextAvatar;
+          await this.trackPersistence(
+            this.persistence.touchSession(session.id, nextName || undefined, nextAvatar || undefined)
+          ).catch(() => {});
 
-        let code = makeCode();
-        while (this.rooms.has(code)) code = makeCode();
-
-        const player: RoomPlayer = { id: session.id, name, color: COLORS[0], seat: 0, connected: true, socketId: socket.id, lastSeenAt: Date.now() };
-        const room: Room = {
-          code,
-          host: session.id,
-          players: new Map([[session.id, player]]),
-          state: initialState([player]),
-          expiryTimers: new Map(),
-          turnTimer: undefined,
-          turnTimerVersion: undefined,
-          actionTail: Promise.resolve(),
-          processedActions: new Map(),
-          snapshotHistory: new Map(),
-          matchStats: makeMatchStats(),
-        };
-        this.rooms.set(code, room);
-        session.roomCode = code;
-        socket.join(code);
-        this.recordSnapshot(room);
-        await this.save(room);
-        ack?.({ ok: true, roomCode: code, state: this.snapshot(room) });
-        this.emitRoom(io, room, 'lobby_updated');
-      });
-
-      socket.on('join_room', async (payload: { roomCode?: string; name?: string }, ack?: (value: unknown) => void) => {
-        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        const abuseCheck = this.checkRoomAbuse(socket.id);
-        if (!abuseCheck.allowed) return this.sendError(ack, abuseCheck.message!);
-
-        const session = await sessionPromise;
-        const code = String(payload?.roomCode || '').trim().toUpperCase();
-        if (!isValidCode(code)) {
-          this.recordFailedJoin(socket.id);
-          return this.sendError(ack, 'Invalid room code');
-        }
-
-        const room = this.rooms.get(code);
-        if (!room) {
-          this.recordFailedJoin(socket.id);
-          return this.sendError(ack, 'Room not found');
-        }
-
-        const name = cleanName(payload?.name) || 'Guest';
-        session.name = name;
-        this.trackPersistence(this.persistence.touchSession(session.id, name)).catch(() => {});
-
-        if (room.players.has(session.id)) {
-          this.attach(socket, session, room);
-          await this.save(room);
-          this.emitRoom(io, room, 'player_reconnected');
-          return ack?.({ ok: true, roomCode: code, state: this.snapshot(room), reconnected: true });
-        }
-
-        if (room.state.status !== 'lobby') return this.sendError(ack, 'Game already started');
-        if (room.players.size >= MAX_PLAYERS) return this.sendError(ack, 'Room is full');
-
-        const takenSeats = new Set([...room.players.values()].map((p) => p.seat));
-        let seat: PlayerIndex = 0;
-        for (let s = 0; s < MAX_PLAYERS; s++) {
-          if (!takenSeats.has(s as PlayerIndex)) {
-            seat = s as PlayerIndex;
-            break;
+          if (this.persistence.getPlayerStats && this.persistence.upsertPlayerStats) {
+            const cur = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
+            await this.trackPersistence(
+              this.persistence.upsertPlayerStats({
+                ...cur,
+                name: session.name,
+                avatarId: session.avatarId,
+              })
+            ).catch(() => {});
           }
+
+          if (session.roomCode) {
+            const room = this.rooms.get(session.roomCode);
+            const player = room?.players.get(session.id);
+            if (room && player && room.state.status === 'lobby') {
+              player.name = session.name;
+              player.avatarId = session.avatarId;
+              room.state = initialState(
+                [...room.players.values()],
+                room.state.version,
+                room.state.turnDurationMs,
+                room.state.rules
+              );
+              await this.save(room);
+              this.emitRoom(io, room, 'lobby_updated');
+            }
+          }
+          const stats = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
+          ack?.({ ok: true, profile: { playerId: session.id, name: session.name, avatarId: session.avatarId, stats } });
         }
-        const player: RoomPlayer = { id: session.id, name, color: COLORS[seat], seat, connected: true, socketId: socket.id, lastSeenAt: Date.now() };
-        room.players.set(session.id, player);
-        // Rebuilding the lobby state must keep the host's chosen turn clock.
-        room.state = initialState([...room.players.values()], room.state.version, room.state.turnDurationMs);
-        this.attach(socket, session, room);
-        this.recordSnapshot(room);
-        await this.save(room);
-        ack?.({ ok: true, roomCode: code, state: this.snapshot(room) });
-        this.emitRoom(io, room, 'lobby_updated');
+      );
+
+      socket.on('get_profile_stats', async (_payload: unknown, ack?: (value: unknown) => void) => {
+        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+        const session = await sessionPromise;
+        const stats = await this.getPlayerStatsRecord(session.id, session.name, session.avatarId);
+        const leaderboard = await this.getLeaderboard(50);
+        const idx = leaderboard.findIndex((entry) => entry.id === session.id);
+        ack?.({ ok: true, stats, rank: idx >= 0 ? idx + 1 : null });
       });
+
+      socket.on('get_leaderboard', async (payload: { limit?: number } | undefined, ack?: (value: unknown) => void) => {
+        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+        const limit = Math.min(50, Math.max(1, Number(payload?.limit || 20)));
+        const entries = await this.getLeaderboard(limit);
+        ack?.({ ok: true, entries });
+      });
+
+      socket.on(
+        'create_room',
+        async (
+          payload: { name?: string; avatarId?: string; rules?: GameRules } | string,
+          ack?: (value: unknown) => void
+        ) => {
+          if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+          const session = await sessionPromise;
+          const name = cleanName(typeof payload === 'string' ? payload : payload?.name) || 'Guest';
+          const avatarId = cleanAvatarId(typeof payload === 'object' ? payload?.avatarId : undefined, session.avatarId);
+          const rules = typeof payload === 'object' && payload?.rules ? normalizeRules(payload.rules) : undefined;
+          session.name = name;
+          session.avatarId = avatarId;
+          this.trackPersistence(this.persistence.touchSession(session.id, name, avatarId)).catch(() => {});
+
+          let code = makeCode();
+          while (this.rooms.has(code)) code = makeCode();
+
+          const player: RoomPlayer = {
+            id: session.id,
+            name,
+            avatarId,
+            color: COLORS[0],
+            seat: 0,
+            connected: true,
+            socketId: socket.id,
+            lastSeenAt: Date.now(),
+          };
+          const room: Room = {
+            code,
+            host: session.id,
+            players: new Map([[session.id, player]]),
+            state: initialState([player], 0, DEFAULT_TURN_DURATION_MS, rules),
+            expiryTimers: new Map(),
+            turnTimer: undefined,
+            turnTimerVersion: undefined,
+            actionTail: Promise.resolve(),
+            processedActions: new Map(),
+            snapshotHistory: new Map(),
+            matchStats: makeMatchStats(),
+            rematchReadyIds: new Set(),
+            seatCaptures: [0, 0, 0, 0],
+            statsRecorded: false,
+          };
+          this.rooms.set(code, room);
+          session.roomCode = code;
+          socket.join(code);
+          this.recordSnapshot(room);
+          await this.save(room);
+          ack?.({ ok: true, roomCode: code, state: this.snapshot(room) });
+          this.emitRoom(io, room, 'lobby_updated');
+        }
+      );
+
+      socket.on(
+        'create_solo_room',
+        async (
+          payload: { name?: string; avatarId?: string; botCount?: number; rules?: GameRules; turnSeconds?: number } | undefined,
+          ack?: (value: unknown) => void
+        ) => {
+          if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+          const session = await sessionPromise;
+          const name = cleanName(payload?.name) || 'Guest';
+          const avatarId = cleanAvatarId(payload?.avatarId, session.avatarId);
+          const botCount = Math.min(3, Math.max(1, Number(payload?.botCount ?? 3)));
+          const rules = payload?.rules ? normalizeRules(payload.rules) : undefined;
+          const turnSeconds = TURN_DURATION_OPTIONS.includes(Number(payload?.turnSeconds) as any)
+            ? Number(payload?.turnSeconds)
+            : DEFAULT_TURN_DURATION_MS / 1000;
+          session.name = name;
+          session.avatarId = avatarId;
+          this.trackPersistence(this.persistence.touchSession(session.id, name, avatarId)).catch(() => {});
+
+          let code = makeCode();
+          while (this.rooms.has(code)) code = makeCode();
+
+          const human: RoomPlayer = {
+            id: session.id,
+            name,
+            avatarId,
+            color: COLORS[0],
+            seat: 0,
+            connected: true,
+            socketId: socket.id,
+            lastSeenAt: Date.now(),
+          };
+          const playersMap = new Map<string, RoomPlayer>([[session.id, human]]);
+          const usedNames = new Set([name]);
+          for (let seat = 1; seat <= botCount; seat++) {
+            const bot = this.createBotPlayer(seat as PlayerIndex, usedNames);
+            playersMap.set(bot.id, bot);
+          }
+
+          const room: Room = {
+            code,
+            host: session.id,
+            players: playersMap,
+            state: startGame(
+              initialState([...playersMap.values()], 0, turnSeconds * 1000, rules)
+            ),
+            expiryTimers: new Map(),
+            turnTimer: undefined,
+            turnTimerVersion: undefined,
+            actionTail: Promise.resolve(),
+            processedActions: new Map(),
+            snapshotHistory: new Map(),
+            matchStats: makeMatchStats(),
+            rematchReadyIds: new Set(),
+            seatCaptures: [0, 0, 0, 0],
+            statsRecorded: false,
+          };
+          this.rooms.set(code, room);
+          session.roomCode = code;
+          socket.join(code);
+          this.resetTurnTimer(room);
+          this.recordSnapshot(room);
+          await this.save(room);
+          ack?.({ ok: true, roomCode: code, state: this.snapshot(room) });
+          this.emitRoom(io, room, 'game_started');
+        }
+      );
+
+      socket.on(
+        'join_room',
+        async (payload: { roomCode?: string; name?: string; avatarId?: string }, ack?: (value: unknown) => void) => {
+          if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+          const abuseCheck = this.checkRoomAbuse(socket.id);
+          if (!abuseCheck.allowed) return this.sendError(ack, abuseCheck.message!);
+
+          const session = await sessionPromise;
+          const code = String(payload?.roomCode || '').trim().toUpperCase();
+          if (!isValidCode(code)) {
+            this.recordFailedJoin(socket.id);
+            return this.sendError(ack, 'Invalid room code');
+          }
+
+          const room = this.rooms.get(code);
+          if (!room) {
+            this.recordFailedJoin(socket.id);
+            return this.sendError(ack, 'Room not found');
+          }
+
+          const name = cleanName(payload?.name) || 'Guest';
+          const avatarId = cleanAvatarId(payload?.avatarId, session.avatarId);
+          session.name = name;
+          session.avatarId = avatarId;
+          this.trackPersistence(this.persistence.touchSession(session.id, name, avatarId)).catch(() => {});
+
+          if (room.players.has(session.id)) {
+            const existing = room.players.get(session.id)!;
+            existing.name = name;
+            existing.avatarId = avatarId;
+            this.attach(socket, session, room);
+            await this.save(room);
+            this.emitRoom(io, room, 'player_reconnected');
+            return ack?.({ ok: true, roomCode: code, state: this.snapshot(room), reconnected: true });
+          }
+
+          if (room.state.status !== 'lobby') return this.sendError(ack, 'Game already started');
+          if (room.players.size >= MAX_PLAYERS) return this.sendError(ack, 'Room is full');
+
+          const takenSeats = new Set([...room.players.values()].map((p) => p.seat));
+          let seat: PlayerIndex = 0;
+          for (let s = 0; s < MAX_PLAYERS; s++) {
+            if (!takenSeats.has(s as PlayerIndex)) {
+              seat = s as PlayerIndex;
+              break;
+            }
+          }
+          const player: RoomPlayer = {
+            id: session.id,
+            name,
+            avatarId,
+            color: COLORS[seat],
+            seat,
+            connected: true,
+            socketId: socket.id,
+            lastSeenAt: Date.now(),
+          };
+          room.players.set(session.id, player);
+          // Rebuilding the lobby state must keep the host's chosen turn clock and rules.
+          room.state = initialState(
+            [...room.players.values()],
+            room.state.version,
+            room.state.turnDurationMs,
+            room.state.rules
+          );
+          this.attach(socket, session, room);
+          this.recordSnapshot(room);
+          await this.save(room);
+          ack?.({ ok: true, roomCode: code, state: this.snapshot(room) });
+          this.emitRoom(io, room, 'lobby_updated');
+        }
+      );
 
       socket.on('leave_room', async (roomCode: string, ack?: (value: unknown) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
@@ -811,14 +1206,17 @@ export class LudoService {
         await this.queueAction(room, undefined, async () => {
           const leaving = room.players.get(session.id);
           room.players.delete(session.id);
+          room.rematchReadyIds.delete(session.id);
           session.roomCode = undefined;
           socket.leave(room.code);
 
-          if (room.players.size === 0) {
+          const remainingHumans = [...room.players.values()].filter((p) => !p.isBot);
+          if (remainingHumans.length === 0) {
             if (room.turnTimer) {
               clearTimeout(room.turnTimer);
               room.turnTimer = undefined;
             }
+            this.clearBotTimer(room);
             for (const timer of room.expiryTimers.values()) {
               clearTimeout(timer);
             }
@@ -831,13 +1229,19 @@ export class LudoService {
               clearTimeout(leavingTimer);
               room.expiryTimers.delete(session.id);
             }
-            if (room.host === session.id) room.host = [...room.players.keys()][0];
+            if (room.host === session.id) room.host = remainingHumans[0].id;
             if (room.state.status === 'lobby') {
-              // Rebuilding the lobby state must keep the host's chosen turn clock.
-              room.state = initialState([...room.players.values()], room.state.version, room.state.turnDurationMs);
+              // Rebuilding the lobby state must keep the host's chosen turn clock and rules.
+              room.state = initialState(
+                [...room.players.values()],
+                room.state.version,
+                room.state.turnDurationMs,
+                room.state.rules
+              );
             } else if (leaving && !(room.state.rankings || []).includes(leaving.seat)) {
               // A live match must not keep the vacant seat in its rotation.
               this.retireSeat(room, leaving.seat, leaving.id);
+              await this.recordFinishedMatchStats(room);
             }
             this.recordSnapshot(room);
             await this.save(room);
@@ -846,6 +1250,172 @@ export class LudoService {
           ack?.({ ok: true });
           return { ok: true };
         });
+      });
+
+      socket.on('add_bot', async (payload: { roomCode?: string } | string, ack?: (value: ActionResult) => void) => {
+        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+        const session = await sessionPromise;
+        const code = roomCodeOf(payload);
+        const room = this.rooms.get(code);
+        if (!room) return this.sendError(ack, 'Room not found');
+
+        const result = await this.queueAction(room, undefined, async () => {
+          if (room.host !== session.id) return { ok: false, error: 'Host only' };
+          if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
+          if (room.players.size >= MAX_PLAYERS) return { ok: false, error: 'Room is full' };
+
+          const takenSeats = new Set([...room.players.values()].map((p) => p.seat));
+          let seat: PlayerIndex | null = null;
+          for (let s = 0; s < MAX_PLAYERS; s++) {
+            if (!takenSeats.has(s as PlayerIndex)) {
+              seat = s as PlayerIndex;
+              break;
+            }
+          }
+          if (seat === null) return { ok: false, error: 'No empty seats left' };
+
+          const usedNames = new Set([...room.players.values()].map((p) => p.name));
+          const bot = this.createBotPlayer(seat, usedNames);
+          room.players.set(bot.id, bot);
+          room.state = initialState(
+            [...room.players.values()],
+            room.state.version,
+            room.state.turnDurationMs,
+            room.state.rules
+          );
+          await this.save(room);
+          this.emitRoom(io, room, 'lobby_updated');
+          return { ok: true, version: room.state.version, state: this.snapshot(room) };
+        });
+        ack?.(result);
+      });
+
+      socket.on('fill_bots', async (payload: { roomCode?: string } | string, ack?: (value: ActionResult) => void) => {
+        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+        const session = await sessionPromise;
+        const code = roomCodeOf(payload);
+        const room = this.rooms.get(code);
+        if (!room) return this.sendError(ack, 'Room not found');
+
+        const result = await this.queueAction(room, undefined, async () => {
+          if (room.host !== session.id) return { ok: false, error: 'Host only' };
+          if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
+
+          const takenSeats = new Set([...room.players.values()].map((p) => p.seat));
+          const usedNames = new Set([...room.players.values()].map((p) => p.name));
+          for (let s = 0; s < MAX_PLAYERS; s++) {
+            if (!takenSeats.has(s as PlayerIndex)) {
+              const bot = this.createBotPlayer(s as PlayerIndex, usedNames);
+              room.players.set(bot.id, bot);
+            }
+          }
+          room.state = initialState(
+            [...room.players.values()],
+            room.state.version,
+            room.state.turnDurationMs,
+            room.state.rules
+          );
+          await this.save(room);
+          this.emitRoom(io, room, 'lobby_updated');
+          return { ok: true, version: room.state.version, state: this.snapshot(room) };
+        });
+        ack?.(result);
+      });
+
+      socket.on('remove_bot', async (payload: { roomCode?: string; botId?: string }, ack?: (value: ActionResult) => void) => {
+        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+        const session = await sessionPromise;
+        const code = roomCodeOf(payload);
+        const room = this.rooms.get(code);
+        if (!room) return this.sendError(ack, 'Room not found');
+
+        const result = await this.queueAction(room, undefined, async () => {
+          if (room.host !== session.id) return { ok: false, error: 'Host only' };
+          if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
+          const botId = String(payload?.botId || '');
+          const candidate = room.players.get(botId);
+          if (!candidate || !candidate.isBot) return { ok: false, error: 'Bot not found' };
+
+          room.players.delete(botId);
+          room.state = initialState(
+            [...room.players.values()],
+            room.state.version,
+            room.state.turnDurationMs,
+            room.state.rules
+          );
+          await this.save(room);
+          this.emitRoom(io, room, 'lobby_updated');
+          return { ok: true, version: room.state.version, state: this.snapshot(room) };
+        });
+        ack?.(result);
+      });
+
+      socket.on('update_rules', async (payload: { roomCode?: string; rules?: GameRules }, ack?: (value: ActionResult) => void) => {
+        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+        const session = await sessionPromise;
+        const code = roomCodeOf(payload);
+        const room = this.rooms.get(code);
+        if (!room) return this.sendError(ack, 'Room not found');
+
+        const result = await this.queueAction(room, undefined, async () => {
+          if (room.host !== session.id) return { ok: false, error: 'Host only' };
+          if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
+          const nextRules = normalizeRules(payload?.rules);
+          room.state = initialState(
+            [...room.players.values()],
+            room.state.version,
+            room.state.turnDurationMs,
+            nextRules
+          );
+          await this.save(room);
+          this.emitRoom(io, room, 'lobby_updated');
+          return { ok: true, version: room.state.version, state: this.snapshot(room) };
+        });
+        ack?.(result);
+      });
+
+      socket.on('rematch_ready', async (payload: { roomCode?: string; ready?: boolean }, ack?: (value: ActionResult) => void) => {
+        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+        const session = await sessionPromise;
+        const code = roomCodeOf(payload);
+        const room = this.rooms.get(code);
+        if (!room || !room.players.has(session.id)) return this.sendError(ack, 'Not in room');
+
+        const result = await this.queueAction(room, undefined, async () => {
+          if (room.state.status !== 'finished') return { ok: false, error: 'Match is not finished' };
+          const wantReady = payload?.ready !== false;
+          if (wantReady) room.rematchReadyIds.add(session.id);
+          else room.rematchReadyIds.delete(session.id);
+          this.emitRoom(io, room, 'room_state');
+          return { ok: true, version: room.state.version, state: this.snapshot(room) };
+        });
+        ack?.(result);
+      });
+
+      socket.on('send_reaction', async (payload: { roomCode?: string; reactionId?: string }, ack?: (value: unknown) => void) => {
+        if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+        const session = await sessionPromise;
+        const code = roomCodeOf(payload);
+        const room = this.rooms.get(code);
+        const player = room?.players.get(session.id);
+        if (!room || !player) return this.sendError(ack, 'Not in room');
+
+        const key = String(payload?.reactionId || '').trim();
+        const preset = TABLE_REACTIONS[key];
+        if (!preset) return this.sendError(ack, 'Unknown reaction');
+
+        const reactionPayload = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          seat: player.seat,
+          playerId: player.id,
+          playerName: player.name,
+          reactionId: key,
+          emoji: preset.emoji,
+          label: preset.label,
+          timestamp: Date.now(),
+        };
+        io.to(room.code).emit('table_reaction', reactionPayload);
+        ack?.({ ok: true, reaction: reactionPayload });
       });
 
       // Host picks how long each turn runs; it lives on the room state so joins,
@@ -903,11 +1473,14 @@ export class LudoService {
           }
           const currentVer = room.state.version;
           room.state = startGame({
-            ...initialState([...room.players.values()], currentVer, room.state.turnDurationMs),
+            ...initialState([...room.players.values()], currentVer, room.state.turnDurationMs, room.state.rules),
             players: [...room.players.values()],
             version: currentVer,
           });
           room.matchStats = makeMatchStats();
+          room.rematchReadyIds.clear();
+          room.seatCaptures = [0, 0, 0, 0];
+          room.statsRecorded = false;
           this.resetTurnTimer(room);
           await this.save(room);
           this.emitRoom(io, room, 'game_started');
@@ -944,11 +1517,14 @@ export class LudoService {
           // MONOTONIC VERSION PRESERVATION: Keep current room version so rematch continues sequence
           const currentVer = room.state.version;
           room.state = startGame({
-            ...initialState([...room.players.values()], currentVer, room.state.turnDurationMs),
+            ...initialState([...room.players.values()], currentVer, room.state.turnDurationMs, room.state.rules),
             players: [...room.players.values()],
             version: currentVer,
           });
           room.matchStats = makeMatchStats();
+          room.rematchReadyIds.clear();
+          room.seatCaptures = [0, 0, 0, 0];
+          room.statsRecorded = false;
 
           this.resetTurnTimer(room);
           await this.save(room);
@@ -1129,8 +1705,12 @@ export class LudoService {
         player.lastSeenAt = Date.now();
 
         if (room.host === current.id) {
-          const connected = [...room.players.values()].find((candidate) => candidate.connected);
-          if (connected) room.host = connected.id;
+          const connectedHuman = [...room.players.values()].find((candidate) => candidate.connected && !candidate.isBot);
+          if (connectedHuman) room.host = connectedHuman.id;
+        }
+
+        if (room.state.status === 'playing' && room.state.currentPlayer === player.seat) {
+          this.resetTurnTimer(room);
         }
 
         await this.save(room);
@@ -1150,17 +1730,15 @@ export class LudoService {
 
             const removedSeat = currentPlayer.seat;
             room.players.delete(current.id);
+            room.rematchReadyIds.delete(current.id);
 
-            if (room.state.status === 'lobby') {
-              // Rebuilding the lobby state must keep the host's chosen turn clock.
-              room.state = initialState([...room.players.values()], room.state.version, room.state.turnDurationMs);
-            }
-
-            if (room.players.size === 0) {
+            const remainingHumans = [...room.players.values()].filter((p) => !p.isBot);
+            if (remainingHumans.length === 0) {
               if (room.turnTimer) {
                 clearTimeout(room.turnTimer);
                 room.turnTimer = undefined;
               }
+              this.clearBotTimer(room);
               for (const t of room.expiryTimers.values()) clearTimeout(t);
               room.expiryTimers.clear();
               this.rooms.delete(room.code);
@@ -1168,9 +1746,24 @@ export class LudoService {
               return { ok: true };
             }
 
+            if (room.host === current.id) {
+              room.host = remainingHumans[0].id;
+            }
+
+            if (room.state.status === 'lobby') {
+              // Rebuilding the lobby state must keep the host's chosen turn clock and rules.
+              room.state = initialState(
+                [...room.players.values()],
+                room.state.version,
+                room.state.turnDurationMs,
+                room.state.rules
+              );
+            }
+
             if (room.state.status === 'playing' && !(room.state.rankings || []).includes(removedSeat)) {
               // The grace period expired, so the seat is vacant rather than idle.
               this.retireSeat(room, removedSeat, current.id);
+              await this.recordFinishedMatchStats(room);
             }
 
             await this.save(room);

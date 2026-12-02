@@ -511,38 +511,60 @@ export const HomeCenterpieceIllustration: React.FC = () => (
       focusable="false"
     >
       <defs>
-        <radialGradient id="pawnRedBall" cx="35%" cy="32%" r="65%">
-          <stop offset="0%" stopColor="#FF7B63" />
-          <stop offset="48%" stopColor="#EB442F" />
-          <stop offset="100%" stopColor="#BD2414" />
+        <linearGradient id="hcGold" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#A96907" />
+          <stop offset="28%" stopColor="#FFF0A0" />
+          <stop offset="56%" stopColor="#F4BF37" />
+          <stop offset="100%" stopColor="#A96907" />
+        </linearGradient>
+
+        <radialGradient id="hcRedBall" cx="35%" cy="32%" r="65%">
+          <stop offset="0%" stopColor="#FF7A63" />
+          <stop offset="52%" stopColor="#CE2317" />
+          <stop offset="100%" stopColor="#6C0907" />
         </radialGradient>
-        <linearGradient id="pawnRedBody" x1="15%" y1="0%" x2="88%" y2="0%">
-          <stop offset="0%" stopColor="#FF674E" />
-          <stop offset="45%" stopColor="#E63F2B" />
-          <stop offset="100%" stopColor="#B82112" />
+        <linearGradient id="hcRedBody" x1="15%" y1="0%" x2="88%" y2="0%">
+          <stop offset="0%" stopColor="#F64F3C" />
+          <stop offset="52%" stopColor="#C71C15" />
+          <stop offset="100%" stopColor="#6C0907" />
         </linearGradient>
 
-        <linearGradient id="pawnBlueBody" x1="15%" y1="0%" x2="88%" y2="0%">
-          <stop offset="0%" stopColor="#3B8AE8" />
-          <stop offset="48%" stopColor="#1660B4" />
-          <stop offset="100%" stopColor="#0C3B79" />
+        <radialGradient id="hcBlueBall" cx="35%" cy="32%" r="65%">
+          <stop offset="0%" stopColor="#5AA6FC" />
+          <stop offset="52%" stopColor="#145CB4" />
+          <stop offset="100%" stopColor="#05265B" />
+        </radialGradient>
+        <linearGradient id="hcBlueBody" x1="15%" y1="0%" x2="88%" y2="0%">
+          <stop offset="0%" stopColor="#2F82E6" />
+          <stop offset="52%" stopColor="#0E52A4" />
+          <stop offset="100%" stopColor="#05265B" />
         </linearGradient>
 
-        <linearGradient id="pawnGoldBody" x1="15%" y1="0%" x2="88%" y2="0%">
-          <stop offset="0%" stopColor="#FFE168" />
-          <stop offset="48%" stopColor="#FFC024" />
-          <stop offset="100%" stopColor="#DC8E0A" />
+        <radialGradient id="hcGoldBall" cx="35%" cy="32%" r="65%">
+          <stop offset="0%" stopColor="#FFE680" />
+          <stop offset="52%" stopColor="#E49210" />
+          <stop offset="100%" stopColor="#8E4604" />
+        </radialGradient>
+        <linearGradient id="hcGoldBody" x1="15%" y1="0%" x2="88%" y2="0%">
+          <stop offset="0%" stopColor="#FFC73B" />
+          <stop offset="52%" stopColor="#DF870F" />
+          <stop offset="100%" stopColor="#8E4604" />
         </linearGradient>
 
-        <linearGradient id="pawnGreenBody" x1="15%" y1="0%" x2="88%" y2="0%">
-          <stop offset="0%" stopColor="#37BA87" />
-          <stop offset="48%" stopColor="#1B8C63" />
-          <stop offset="100%" stopColor="#0E5E42" />
+        <radialGradient id="hcGreenBall" cx="35%" cy="32%" r="65%">
+          <stop offset="0%" stopColor="#4BD098" />
+          <stop offset="52%" stopColor="#0F7B4D" />
+          <stop offset="100%" stopColor="#053620" />
+        </radialGradient>
+        <linearGradient id="hcGreenBody" x1="15%" y1="0%" x2="88%" y2="0%">
+          <stop offset="0%" stopColor="#27A56E" />
+          <stop offset="52%" stopColor="#0D6E44" />
+          <stop offset="100%" stopColor="#053620" />
         </linearGradient>
 
         <radialGradient id="pieceShadow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#926A3E" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#926A3E" stopOpacity="0" />
+          <stop offset="0%" stopColor="#5C3D1E" stopOpacity="0.48" />
+          <stop offset="100%" stopColor="#5C3D1E" stopOpacity="0" />
         </radialGradient>
       </defs>
 
@@ -580,97 +602,98 @@ export const HomeCenterpieceIllustration: React.FC = () => (
       </g>
 
       {/* Contact Ground Shadows */}
-      <ellipse cx="262" cy="218" rx="44" ry="12" fill="url(#pieceShadow)" />
-      <ellipse cx="378" cy="218" rx="44" ry="12" fill="url(#pieceShadow)" />
-      <ellipse cx="176" cy="240" rx="54" ry="15" fill="url(#pieceShadow)" />
-      <ellipse cx="464" cy="240" rx="54" ry="15" fill="url(#pieceShadow)" />
+      <ellipse cx="258" cy="214" rx="44" ry="12" fill="url(#pieceShadow)" />
+      <ellipse cx="382" cy="214" rx="44" ry="12" fill="url(#pieceShadow)" />
+      <ellipse cx="172" cy="240" rx="54" ry="15" fill="url(#pieceShadow)" />
+      <ellipse cx="468" cy="240" rx="54" ry="15" fill="url(#pieceShadow)" />
       <ellipse cx="320" cy="272" rx="68" ry="19" fill="url(#pieceShadow)" />
 
-      {/* === 1. Back-Left: BLUE SPIRE PAWN === */}
-      <g>
-        <ellipse cx="262" cy="200" rx="41" ry="16" fill="#0E3B77" stroke="#0E2744" strokeWidth="3.2" />
-        <ellipse cx="262" cy="191" rx="38" ry="14" fill="url(#pawnBlueBody)" stroke="#0E2744" strokeWidth="3.2" />
-        <path
-          d="M242 104 L227 184 C237 193 287 193 297 184 L282 104 Z"
-          fill="url(#pawnBlueBody)"
-          stroke="#0E2744"
-          strokeWidth="3.2"
-          strokeLinejoin="round"
-        />
-        <path d="M246 118 L236 178 C242 181 248 182 252 182 L256 118 Z" fill="#5BA4FA" opacity="0.4" />
-        <ellipse cx="262" cy="104" rx="23" ry="8" fill="#1D6ED0" stroke="#0E2744" strokeWidth="3.2" />
-        <path
-          d="M262 28 L240 97 C250 103 274 103 284 97 Z"
-          fill="url(#pawnBlueBody)"
-          stroke="#0E2744"
-          strokeWidth="3.2"
-          strokeLinejoin="round"
-        />
-        <path d="M262 33 L245 95 L258 99 Z" fill="#5AA6FC" opacity="0.38" />
-      </g>
-
-      {/* === 2. Back-Right: YELLOW TURRET / CUBE PAWN === */}
-      <g>
-        <ellipse cx="378" cy="200" rx="41" ry="16" fill="#C97E07" stroke="#0E2744" strokeWidth="3.2" />
-        <ellipse cx="378" cy="191" rx="38" ry="14" fill="url(#pawnGoldBody)" stroke="#0E2744" strokeWidth="3.2" />
-        <path
-          d="M357 108 L343 184 C353 193 403 193 413 184 L399 108 Z"
-          fill="url(#pawnGoldBody)"
-          stroke="#0E2744"
-          strokeWidth="3.2"
-          strokeLinejoin="round"
-        />
-        <path d="M361 118 L352 178 C358 181 364 182 368 182 L372 118 Z" fill="#FFF19E" opacity="0.52" />
-        <ellipse cx="378" cy="107" rx="29" ry="10" fill="#DFA014" stroke="#0E2744" strokeWidth="3.2" />
-        <ellipse cx="378" cy="99" rx="26" ry="8.5" fill="#FFD34D" stroke="#0E2744" strokeWidth="3.2" />
-        <rect x="365" y="80" width="26" height="16" rx="6" fill="url(#pawnGoldBody)" stroke="#0E2744" strokeWidth="3.2" />
-        <g>
-          <polygon points="355,48 378,59 378,84 355,72" fill="#FFD54F" stroke="#0E2744" strokeWidth="3.2" strokeLinejoin="round" />
-          <polygon points="378,59 401,48 401,72 378,84" fill="#E3970D" stroke="#0E2744" strokeWidth="3.2" strokeLinejoin="round" />
-          <polygon points="378,37 401,48 378,59 355,48" fill="#FFF08A" stroke="#0E2744" strokeWidth="3.2" strokeLinejoin="round" />
+      {/* === 1. Back-Left: BLUE MUGHAL PAWN === */}
+      <g transform="translate(198, 22) scale(1.02)">
+        <path d="M40 81 C32 104 20 128 16 154 C30 166 90 166 104 154 C100 128 88 104 80 81 Z" fill="url(#hcBlueBody)" stroke="#0D1E38" strokeWidth="3.2" strokeLinejoin="round" />
+        <path d="M18 143 Q60 156 102 143 L103 148 Q60 161 17 148 Z" fill="url(#hcGold)" />
+        <path d="M16 151 Q60 164 104 151 L102 156 Q60 168 18 156 Z" fill="url(#hcGold)" />
+        <g transform="translate(60, 121) scale(0.84)" fill="url(#hcGold)">
+          <path d="M0 -24 C5.5 -14 5.5 -5 0 0 C-5.5 -5 -5.5 -14 0 -24 Z" />
+          <path d="M3 -1 C11 -6 16 -14 14 -20 C8 -16 4.5 -8 3 -1 Z" />
+          <path d="M-3 -1 C-11 -6 -16 -14 -14 -20 C-8 -16 -4.5 -8 -3 -1 Z" />
         </g>
+        <path d="M41 74 Q60 81 79 74 L80 80 Q60 87 40 80 Z" fill="url(#hcGold)" stroke="#0D1E38" strokeWidth="2.4" />
+        <circle cx="60" cy="50" r="28" fill="url(#hcBlueBall)" stroke="#0D1E38" strokeWidth="3.2" />
+        <path d="M35 63 Q60 73 85 63 L82 69 Q60 78 38 69 Z" fill="url(#hcGold)" />
+        <g transform="translate(60, 53) scale(0.68)" fill="url(#hcGold)">
+          <path d="M0 -18 C5.5 -11 5 -4 0 0 C-5 -4 -5.5 -11 0 -18 Z" />
+          <path d="M2 -0.5 C9 -4.5 13 -11 12 -16 C7 -13 4 -7 2 -0.5 Z" />
+          <path d="M-2 -0.5 C-9 -4.5 -13 -11 -12 -16 C-7 -13 -4 -7 -2 -0.5 Z" />
+        </g>
+        <ellipse cx="47" cy="33" rx="7.5" ry="3.4" transform="rotate(-26 47 33)" fill="#FFFFFF" fillOpacity="0.72" />
       </g>
 
-      {/* === 3. Front-Left: RED SPHERE PAWN === */}
-      <g>
-        <ellipse cx="176" cy="226" rx="50" ry="18" fill="#AE1E10" stroke="#0E2744" strokeWidth="3.4" />
-        <ellipse cx="176" cy="214" rx="46" ry="16" fill="url(#pawnRedBody)" stroke="#0E2744" strokeWidth="3.4" />
-        <path
-          d="M154 118 Q149 168 134 207 C146 219 206 219 218 207 Q203 168 198 118 Z"
-          fill="url(#pawnRedBody)"
-          stroke="#0E2744"
-          strokeWidth="3.4"
-          strokeLinejoin="round"
-        />
-        <path d="M159 128 Q153 170 144 202 C151 206 158 207 163 207 Q167 170 169 128 Z" fill="#FF8C78" opacity="0.44" />
-        <ellipse cx="176" cy="117" rx="28" ry="9" fill="#FF664E" stroke="#0E2744" strokeWidth="3.2" />
-        <ellipse cx="176" cy="109" rx="22" ry="7" fill="#D52B19" stroke="#0E2744" strokeWidth="3.2" />
-        <circle cx="176" cy="76" r="35" fill="url(#pawnRedBall)" stroke="#0E2744" strokeWidth="3.4" />
-        <ellipse cx="163" cy="62" rx="10" ry="14" transform="rotate(-24 163 62)" fill="#FFAC9A" opacity="0.58" />
+      {/* === 2. Back-Right: YELLOW MUGHAL PAWN === */}
+      <g transform="translate(322, 22) scale(1.02)">
+        <path d="M40 81 C32 104 20 128 16 154 C30 166 90 166 104 154 C100 128 88 104 80 81 Z" fill="url(#hcGoldBody)" stroke="#0D1E38" strokeWidth="3.2" strokeLinejoin="round" />
+        <path d="M18 143 Q60 156 102 143 L103 148 Q60 161 17 148 Z" fill="url(#hcGold)" />
+        <path d="M16 151 Q60 164 104 151 L102 156 Q60 168 18 156 Z" fill="url(#hcGold)" />
+        <g transform="translate(60, 121) scale(0.84)" fill="#FFF4B5" stroke="#7A4404" strokeWidth="0.9">
+          <path d="M0 -24 C5.5 -14 5.5 -5 0 0 C-5.5 -5 -5.5 -14 0 -24 Z" />
+          <path d="M3 -1 C11 -6 16 -14 14 -20 C8 -16 4.5 -8 3 -1 Z" />
+          <path d="M-3 -1 C-11 -6 -16 -14 -14 -20 C-8 -16 -4.5 -8 -3 -1 Z" />
+        </g>
+        <path d="M41 74 Q60 81 79 74 L80 80 Q60 87 40 80 Z" fill="#FFE685" stroke="#0D1E38" strokeWidth="2.4" />
+        <circle cx="60" cy="50" r="28" fill="url(#hcGoldBall)" stroke="#0D1E38" strokeWidth="3.2" />
+        <path d="M35 63 Q60 73 85 63 L82 69 Q60 78 38 69 Z" fill="#FFE685" />
+        <g transform="translate(60, 53) scale(0.68)" fill="#FFF4B5" stroke="#7A4404" strokeWidth="0.9">
+          <path d="M0 -18 C5.5 -11 5 -4 0 0 C-5 -4 -5.5 -11 0 -18 Z" />
+          <path d="M2 -0.5 C9 -4.5 13 -11 12 -16 C7 -13 4 -7 2 -0.5 Z" />
+          <path d="M-2 -0.5 C-9 -4.5 -13 -11 -12 -16 C-7 -13 -4 -7 -2 -0.5 Z" />
+        </g>
+        <ellipse cx="47" cy="33" rx="7.5" ry="3.4" transform="rotate(-26 47 33)" fill="#FFFFFF" fillOpacity="0.76" />
       </g>
 
-      {/* === 4. Front-Right: GREEN RING / TORUS PAWN === */}
-      <g>
-        <ellipse cx="464" cy="226" rx="50" ry="18" fill="#0D573D" stroke="#0E2744" strokeWidth="3.4" />
-        <ellipse cx="464" cy="214" rx="46" ry="16" fill="url(#pawnGreenBody)" stroke="#0E2744" strokeWidth="3.4" />
-        <path
-          d="M442 122 Q436 170 422 207 C434 219 494 219 506 207 Q492 170 486 122 Z"
-          fill="url(#pawnGreenBody)"
-          stroke="#0E2744"
-          strokeWidth="3.4"
-          strokeLinejoin="round"
-        />
-        <path d="M447 130 Q440 170 432 202 C439 206 446 207 451 207 Q454 170 457 130 Z" fill="#63D8AA" opacity="0.38" />
-        <ellipse cx="464" cy="120" rx="28" ry="9" fill="#2CA779" stroke="#0E2744" strokeWidth="3.2" />
-        <ellipse cx="464" cy="112" rx="22" ry="7" fill="#126D4C" stroke="#0E2744" strokeWidth="3.2" />
-        <path
-          d="M464 43 C484 43 500 59 500 79 C500 99 484 115 464 115 C444 115 428 99 428 79 C428 59 444 43 464 43 Z M464 60 C454 60 445 69 445 79 C445 89 454 98 464 98 C474 98 483 89 483 79 C483 69 474 60 464 60 Z"
-          fillRule="evenodd"
-          fill="url(#pawnGreenBody)"
-          stroke="#0E2744"
-          strokeWidth="3.4"
-        />
-        <path d="M438 70 C441 55 452 48 464 48" stroke="#6FE0B3" strokeWidth="4" strokeLinecap="round" opacity="0.7" />
+      {/* === 3. Front-Left: RED MUGHAL PAWN === */}
+      <g transform="translate(100, 32) scale(1.18)">
+        <path d="M40 81 C32 104 20 128 16 154 C30 166 90 166 104 154 C100 128 88 104 80 81 Z" fill="url(#hcRedBody)" stroke="#0D1E38" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M18 143 Q60 156 102 143 L103 148 Q60 161 17 148 Z" fill="url(#hcGold)" />
+        <path d="M16 151 Q60 164 104 151 L102 156 Q60 168 18 156 Z" fill="url(#hcGold)" />
+        <g transform="translate(60, 121) scale(0.88)" fill="url(#hcGold)" stroke="#5E0A08" strokeWidth="0.8">
+          <path d="M0 -24 C5.5 -14 5.5 -5 0 0 C-5.5 -5 -5.5 -14 0 -24 Z" />
+          <path d="M3 -1 C11 -6 16 -14 14 -20 C8 -16 4.5 -8 3 -1 Z" />
+          <path d="M-3 -1 C-11 -6 -16 -14 -14 -20 C-8 -16 -4.5 -8 -3 -1 Z" />
+          <path d="M5 0.5 C16 -1.5 23 -6 25 -12.5 C18 -11 11 -6 5 0.5 Z" />
+          <path d="M-5 0.5 C-16 -1.5 -23 -6 -25 -12.5 C-18 -11 -11 -6 -5 0.5 Z" />
+        </g>
+        <path d="M41 74 Q60 81 79 74 L80 80 Q60 87 40 80 Z" fill="url(#hcGold)" stroke="#0D1E38" strokeWidth="2.2" />
+        <circle cx="60" cy="49" r="28" fill="url(#hcRedBall)" stroke="#0D1E38" strokeWidth="3" />
+        <path d="M35 63 Q60 73 85 63 L82 69 Q60 78 38 69 Z" fill="url(#hcGold)" />
+        <g transform="translate(60, 53) scale(0.74)" fill="url(#hcGold)">
+          <path d="M0 -18 C5.5 -11 5 -4 0 0 C-5 -4 -5.5 -11 0 -18 Z" />
+          <path d="M2 -0.5 C9 -4.5 13 -11 12 -16 C7 -13 4 -7 2 -0.5 Z" />
+          <path d="M-2 -0.5 C-9 -4.5 -13 -11 -12 -16 C-7 -13 -4 -7 -2 -0.5 Z" />
+        </g>
+        <ellipse cx="47" cy="32" rx="8" ry="3.6" transform="rotate(-26 47 32)" fill="#FFFFFF" fillOpacity="0.76" />
+      </g>
+
+      {/* === 4. Front-Right: GREEN MUGHAL PAWN === */}
+      <g transform="translate(398, 32) scale(1.18)">
+        <path d="M40 81 C32 104 20 128 16 154 C30 166 90 166 104 154 C100 128 88 104 80 81 Z" fill="url(#hcGreenBody)" stroke="#0D1E38" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M18 143 Q60 156 102 143 L103 148 Q60 161 17 148 Z" fill="url(#hcGold)" />
+        <path d="M16 151 Q60 164 104 151 L102 156 Q60 168 18 156 Z" fill="url(#hcGold)" />
+        <g transform="translate(60, 121) scale(0.88)" fill="url(#hcGold)" stroke="#043820" strokeWidth="0.8">
+          <path d="M0 -24 C5.5 -14 5.5 -5 0 0 C-5.5 -5 -5.5 -14 0 -24 Z" />
+          <path d="M3 -1 C11 -6 16 -14 14 -20 C8 -16 4.5 -8 3 -1 Z" />
+          <path d="M-3 -1 C-11 -6 -16 -14 -14 -20 C-8 -16 -4.5 -8 -3 -1 Z" />
+          <path d="M5 0.5 C16 -1.5 23 -6 25 -12.5 C18 -11 11 -6 5 0.5 Z" />
+          <path d="M-5 0.5 C-16 -1.5 -23 -6 -25 -12.5 C-18 -11 -11 -6 -5 0.5 Z" />
+        </g>
+        <path d="M41 74 Q60 81 79 74 L80 80 Q60 87 40 80 Z" fill="url(#hcGold)" stroke="#0D1E38" strokeWidth="2.2" />
+        <circle cx="60" cy="49" r="28" fill="url(#hcGreenBall)" stroke="#0D1E38" strokeWidth="3" />
+        <path d="M35 63 Q60 73 85 63 L82 69 Q60 78 38 69 Z" fill="url(#hcGold)" />
+        <g transform="translate(60, 53) scale(0.74)" fill="url(#hcGold)">
+          <path d="M0 -18 C5.5 -11 5 -4 0 0 C-5 -4 -5.5 -11 0 -18 Z" />
+          <path d="M2 -0.5 C9 -4.5 13 -11 12 -16 C7 -13 4 -7 2 -0.5 Z" />
+          <path d="M-2 -0.5 C-9 -4.5 -13 -11 -12 -16 C-7 -13 -4 -7 -2 -0.5 Z" />
+        </g>
+        <ellipse cx="47" cy="32" rx="8" ry="3.6" transform="rotate(-26 47 32)" fill="#FFFFFF" fillOpacity="0.76" />
       </g>
 
       {/* === 5. Front-Center: WARM CREAM 3D ROUNDED DIE === */}

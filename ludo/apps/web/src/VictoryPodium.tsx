@@ -13,6 +13,8 @@ import {
 export interface VictoryPlayer {
   id: string;
   name: string;
+  avatarId?: string;
+  isBot?: boolean;
   color: string;
   seat: number;
   tokensHome: number;
@@ -34,9 +36,11 @@ export interface VictoryPodiumProps {
   sessionId: string;
   hostId: string;
   rematching: boolean;
+  rematchReadyIds?: string[];
   message?: string;
   stats?: VictoryMatchStats | null;
   onRematch: () => void;
+  onToggleReady?: () => void;
   onLeave: () => void;
   onShare: () => void;
 }
@@ -154,9 +158,11 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
   sessionId,
   hostId,
   rematching,
+  rematchReadyIds = [],
   message,
   stats,
   onRematch,
+  onToggleReady,
   onLeave,
   onShare,
 }) => {
@@ -304,6 +310,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                   const displayName = entry.player.id === sessionId ? 'You' : entry.player.name;
                   const wreathVariant =
                     entry.place === 1 ? 'gold' : entry.place === 2 ? 'silver' : 'bronze';
+                  const isReady = entry.player.isBot || rematchReadyIds.includes(entry.player.id);
                   return (
                     <div
                       key={entry.player.id}
@@ -323,6 +330,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                           <PlayerAvatar
                             seat={entry.player.seat}
                             name={entry.player.name}
+                            avatarId={entry.player.avatarId}
                             size={30}
                             isHost={false}
                           />
@@ -330,36 +338,78 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                         <i className={`victory-rank-orb orb-${entry.player.color}`} aria-hidden="true" />
                         <span className="victory-rank-name">{displayName}</span>
                       </div>
+                      {isReady && (
+                        <span className="victory-ready-pill" title="Ready for rematch">
+                          ✓ Ready
+                        </span>
+                      )}
                     </div>
                   );
                 })}
               </div>
             )}
 
-            <div className="victory-actions">
-              <button
-                type="button"
-                className="victory-btn victory-btn-primary"
-                onClick={onRematch}
-                disabled={rematching}
-              >
-                <PlayIcon />
-                {rematching ? 'Starting…' : isHost ? 'Play Again' : 'Request Rematch'}
-              </button>
-              <button type="button" className="victory-btn victory-btn-secondary" onClick={onLeave}>
-                <HomeIcon />
-                Back to Lobby
-              </button>
-              <button
-                type="button"
-                className="victory-btn-icon"
-                onClick={onShare}
-                aria-label="Share room code"
-                title="Share room"
-              >
-                <ShareIcon />
-              </button>
-            </div>
+            {(() => {
+              const readySet = new Set(rematchReadyIds);
+              players.forEach((p) => {
+                if (p.isBot) readySet.add(p.id);
+              });
+              const readyCount = players.filter((p) => readySet.has(p.id)).length;
+              const amReady = readySet.has(sessionId);
+              return (
+                <>
+                  <div className="victory-actions">
+                    {isHost ? (
+                      <button
+                        type="button"
+                        className="victory-btn victory-btn-primary"
+                        onClick={onRematch}
+                        disabled={rematching}
+                      >
+                        <PlayIcon />
+                        {rematching
+                          ? 'Starting…'
+                          : readyCount > 0 && players.some((p) => !p.isBot && p.id !== hostId)
+                          ? `Play Again (${readyCount}/${players.length})`
+                          : 'Play Again'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`victory-btn ${amReady ? 'victory-btn-ready-active' : 'victory-btn-primary'}`}
+                        onClick={onToggleReady || onRematch}
+                        disabled={rematching}
+                      >
+                        <PlayIcon />
+                        {amReady ? '✓ Ready for Rematch' : 'Ready for Rematch'}
+                      </button>
+                    )}
+                    <button type="button" className="victory-btn victory-btn-secondary" onClick={onLeave}>
+                      <HomeIcon />
+                      Back to Lobby
+                    </button>
+                    <button
+                      type="button"
+                      className="victory-btn-icon"
+                      onClick={onShare}
+                      aria-label="Share room code"
+                      title="Share room"
+                    >
+                      <ShareIcon />
+                    </button>
+                  </div>
+                  {players.some((p) => !p.isBot && p.id !== hostId) && (
+                    <p className="victory-ready-summary">
+                      {isHost
+                        ? `${readyCount} of ${players.length} ready — Play Again starts when you're ready`
+                        : amReady
+                        ? 'Waiting for the host to start Play Again…'
+                        : 'Tap Ready so the host knows you want a rematch'}
+                    </p>
+                  )}
+                </>
+              );
+            })()}
 
             {message && <p className="victory-notice-msg">{message}</p>}
           </div>

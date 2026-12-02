@@ -498,6 +498,70 @@ dialog.palace-menu-modal-card::backdrop {
   color: #ffffff;
 }
 
+.palace-menu-modal-card .profile-avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.palace-menu-modal-card .profile-avatar-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 6px;
+  border-radius: 13px;
+  border: 1.3px solid rgba(242, 196, 88, 0.38);
+  background: rgba(9, 24, 46, 0.84);
+  color: #e6eefc;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.palace-menu-modal-card .profile-avatar-option:hover {
+  transform: translateY(-1px);
+  border-color: rgba(242, 196, 88, 0.78);
+}
+
+.palace-menu-modal-card .profile-avatar-option.is-selected {
+  background: linear-gradient(180deg, rgba(108, 19, 31, 0.9) 0%, rgba(72, 10, 20, 0.94) 100%);
+  border-color: #f6c854;
+  box-shadow: 0 0 0 2px rgba(246, 200, 84, 0.25);
+  color: #fff6dc;
+}
+
+.palace-menu-modal-card .profile-avatar-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.palace-menu-modal-card .home-leaderboard-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.palace-menu-modal-card .home-leaderboard-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.palace-menu-modal-card .home-leaderboard-sub {
+  font-size: 0.68rem;
+  color: rgba(212, 224, 244, 0.75);
+}
+
+.palace-menu-modal-card .home-leaderboard-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 /* How to Play numbered Mughal cards */
 .palace-menu-modal-card .rv-info-list {
   list-style: none;

@@ -10,6 +10,7 @@ export interface Board2DProps {
   tokens: BoardToken[][];
   currentPlayer: number;
   localSeat: number;
+  dice?: number | null;
   diceDisplay: number | null;
   legal: number[];
   isMoving?: boolean;
@@ -25,6 +26,7 @@ const toSceneState = (props: Board2DProps): BoardSceneState => ({
   tokens: props.tokens,
   currentPlayer: props.currentPlayer,
   localSeat: props.localSeat,
+  dice: props.dice ?? null,
   legal: props.legal,
   isMoving: Boolean(props.isMoving),
   reducedMotion: Boolean(props.reducedMotion),
@@ -89,6 +91,7 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
     props.tokens,
     props.currentPlayer,
     props.localSeat,
+    props.dice,
     props.legal,
     props.isMoving,
     props.reducedMotion,

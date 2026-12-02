@@ -46,7 +46,7 @@ export async function createLudoServer(
       version: '0.2.0',
       minPlayers: 2,
       maxPlayers: 4,
-      supportedFeatures: ['2-4-players', 'dynamic-seat-skipping', 'monotonic-versioning'],
+      supportedFeatures: ['2-4-players', 'dynamic-seat-skipping', 'monotonic-versioning', 'ai-bots', 'house-rules', 'leaderboard'],
       persistence: process.env.DATABASE_URL ? 'postgres' : 'memory-local',
     })
   );
@@ -59,9 +59,22 @@ export async function createLudoServer(
   const service = new LudoService(persistence, {
     invitationOrigin,
     sessionGraceMs: options?.sessionGraceMs,
+    botDelayMs: options?.botDelayMs,
   });
   await service.init();
   service.bind(io);
+
+  app.get('/api/leaderboard', async (req, res) => {
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit || 20)));
+    const entries = await service.getLeaderboard(limit);
+    res.json({ ok: true, entries });
+  });
+
+  app.get('/api/stats/:playerId', async (req, res) => {
+    const stats = await service.getPlayerStatsRecord(req.params.playerId);
+    res.json({ ok: true, stats });
+  });
+
   return { app, httpServer, io, service };
 }
 
