@@ -71,15 +71,12 @@ import {
   SpeakerIcon,
 } from './AppIcons';
 import { Modal } from './Modal';
-import { WelcomeScreen } from './WelcomeScreen';
 import { AccountLinkModal } from './AccountLinkModal';
 import {
   consumeOAuthUrlFeedback,
-  isSupabaseConfigured,
   signInWithGoogleOAuth,
   signOutSupabase,
   supabase,
-  supabaseConfigIssues,
   type AccountType,
   type AchievementItem,
   type ActiveMatchInfo,
@@ -688,13 +685,6 @@ function App() {
   const [linkConflict, setLinkConflict] = useState<LinkConflictData | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
-  const [hasEnteredApp, setHasEnteredApp] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('room')) return true;
-    const saved = localStorage.getItem('chakra_entry_mode');
-    return saved === 'guest' || saved === 'google';
-  });
   const [myStats, setMyStats] = useState<PlayerStatsRecord | null>(null);
   const [leaderboard, setLeaderboard] = useState<PlayerStatsRecord[]>([]);
   const [seatReactions, setSeatReactions] = useState<Record<number, TableReaction | undefined>>({});
@@ -1235,8 +1225,6 @@ function App() {
         if (data.profile.accountType) {
           setAccountType(data.profile.accountType);
           if (data.profile.accountType === 'google') {
-            localStorage.setItem('chakra_entry_mode', 'google');
-            setHasEnteredApp(true);
             setAuthLoading(false);
           }
         }
@@ -1448,7 +1436,6 @@ function App() {
             lastSyncedAccessToken = data.session.access_token;
             setAuthSession(data.session);
             (socket.auth as Record<string, unknown>).accessToken = data.session.access_token;
-            setHasEnteredApp(true);
             setAuthLoading(false);
             if (socket.connected) {
               void syncWithAccessToken(data.session.access_token, 'auto');
@@ -1663,14 +1650,6 @@ function App() {
     }
   };
 
-  const handleContinueGuest = () => {
-    triggerHaptic('light');
-    setAuthError(null);
-    setAuthCancelled(false);
-    localStorage.setItem('chakra_entry_mode', 'guest');
-    setHasEnteredApp(true);
-  };
-
   const handleResolveAccountLink = (decision: 'merge_guest' | 'use_account') => {
     const token = authSession?.access_token || ((socket.auth as Record<string, unknown>).accessToken as string) || '';
     if (!token) {
@@ -1697,8 +1676,6 @@ function App() {
       if (Array.isArray(data.achievements)) setAchievements(data.achievements);
       if (Array.isArray(data.matchHistory)) setMatchHistory(data.matchHistory);
       if ('activeMatch' in data) setActiveMatch(data.activeMatch || null);
-      localStorage.setItem('chakra_entry_mode', 'google');
-      setHasEnteredApp(true);
     };
 
     if (socket.connected) {
@@ -1751,7 +1728,6 @@ function App() {
     setActiveMatch(null);
     setMyStats(null);
     localStorage.removeItem('ludo-room');
-    localStorage.removeItem('chakra_entry_mode');
     if (socket.connected) {
       socket.emit('auth_logout', {}, (res: any) => {
         if (res?.sessionToken) {
@@ -1764,7 +1740,6 @@ function App() {
       localStorage.removeItem('ludo-session');
       (socket.auth as Record<string, unknown>).sessionToken = '';
     }
-    setHasEnteredApp(false);
   };
 
   const resumeRecoveredMatch = (roomCode: string) => {
@@ -2295,36 +2270,6 @@ function App() {
           </div>
         </main>
       </GameBackground>
-    );
-  }
-
-  // =========================================================================
-  // VIEW 0: WELCOME / CHAKRA SIGN-IN ENTRANCE
-  // =========================================================================
-  if (!snapshot && !hasEnteredApp && !restoringSession) {
-    return (
-      <>
-        <WelcomeScreen
-          loading={authLoading}
-          error={authError}
-          cancelled={authCancelled}
-          isConfigured={isSupabaseConfigured}
-          configIssue={supabaseConfigIssues[0] ?? null}
-          onGoogleLogin={handleGoogleSignIn}
-          onContinueGuest={handleContinueGuest}
-          onDismissNotice={() => {
-            setAuthError(null);
-            setAuthCancelled(false);
-          }}
-        />
-        <AccountLinkModal
-          conflict={linkConflict}
-          busy={linkBusy}
-          error={linkError}
-          onChooseDecision={handleResolveAccountLink}
-          onCancel={handleCancelAccountLink}
-        />
-      </>
     );
   }
 
