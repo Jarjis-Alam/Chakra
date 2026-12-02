@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SeatGlyph } from './SeatGlyph';
 import { acquireScrollLock } from './scrollLock';
+import { EntryTitleCartouche, PalaceMenuBackdropSvg } from './EntryModalArtwork';
 
 export interface ActivityItem {
   id: string;
@@ -129,21 +130,22 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
               className="activity-feed-drawer"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="feed-header">
-                <div className="feed-header-left">
-                  <span className="feed-header-icon">📜</span>
-                  <span className="feed-header-title">Match Timeline</span>
-                  <span className="feed-total-pill">{items.length} events</span>
-                </div>
+              <PalaceMenuBackdropSvg />
+              <header className="palace-menu-head feed-palace-head">
                 <button
                   type="button"
-                  className="feed-close-btn"
+                  className="entry-palace-close-btn feed-close-btn"
                   onClick={onClose}
                   aria-label="Close activity log"
                 >
-                  ✕
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
                 </button>
-              </div>
+                <span className="entry-palace-eyebrow">TABLE CHRONICLE</span>
+                <EntryTitleCartouche title="Match Timeline" />
+                <span className="feed-total-pill">{items.length} events</span>
+              </header>
 
               <div className="feed-list-scroll">
                 {timeline.length === 0 ? (

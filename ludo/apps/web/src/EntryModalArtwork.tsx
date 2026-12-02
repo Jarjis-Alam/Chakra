@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useId } from 'react';
 
-/** Corner crimson-gold lotus corner petal ornament inside the Create/Join dialog frame. */
+/** Corner crimson-gold lotus corner petal ornament inside Midnight Palace dialog frames. */
 const EntryCornerFloralSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
   <svg className={className} viewBox="0 0 84 84" fill="none" aria-hidden="true">
     <path d="M4 4 C32 4 58 14 74 30 C52 38 26 32 4 4 Z" fill="#F6BA2E" stroke="#101E36" strokeWidth="2" />
@@ -13,62 +13,132 @@ const EntryCornerFloralSvg: React.FC<{ className?: string }> = ({ className = ''
   </svg>
 );
 
-/** Decorative midnight background inside the Create/Join Palace card: jali mandala + twilight palace domes. */
-export const EntryPalaceBackdropSvg: React.FC = () => (
-  <div className="entry-palace-bg" aria-hidden="true">
-    {/* Large tonal radial mandala halo centered behind the cartouche */}
-    <svg className="entry-palace-mandala-bg" viewBox="0 0 320 320" fill="none">
-      <circle cx="160" cy="160" r="144" stroke="#4D80BD" strokeOpacity="0.18" strokeWidth="1.2" strokeDasharray="4 6" />
-      <circle cx="160" cy="160" r="106" stroke="#F4C14F" strokeOpacity="0.12" strokeWidth="1" />
-      {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
-        <path
-          key={deg}
-          d="M160 20 C172 56 172 92 160 116 C148 92 148 56 160 20 Z"
-          fill="#1D4778"
-          fillOpacity="0.28"
-          stroke="#5990D2"
-          strokeOpacity="0.18"
-          strokeWidth="1"
-          transform={`rotate(${deg} 160 160)`}
-        />
-      ))}
-    </svg>
-
-    {/* Warm amber sunset dunes + left & right mosque/palace dome silhouettes */}
-    <svg className="entry-palace-skyline" viewBox="0 0 540 120" preserveAspectRatio="xMidYMax slice" fill="none">
-      <defs>
-        <linearGradient id="entryHorizonGlow" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#9A4834" stopOpacity="0" />
-          <stop offset="62%" stopColor="#8F4332" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#09172C" stopOpacity="0.92" />
-        </linearGradient>
-      </defs>
-      <rect width="540" height="120" fill="url(#entryHorizonGlow)" />
-      {/* Left domes & minarets */}
-      <g fill="#0A1930" opacity="0.92">
-        <path d="M12 118 V62 L18 48 L24 62 V118 Z" />
-        <path d="M28 118 V76 C28 56 44 46 58 38 C72 46 88 56 88 76 V118 Z" />
-        <rect x="55" y="26" width="6" height="14" rx="3" />
-        <path d="M96 118 V68 L102 54 L108 68 V118 Z" />
-        <path d="M48 116 V92 C48 84 68 84 68 92 V116 Z" fill="#F29E38" fillOpacity="0.24" />
-      </g>
-      {/* Right domes & minarets */}
-      <g fill="#0A1930" opacity="0.92">
-        <path d="M432 118 V68 L438 54 L444 68 V118 Z" />
-        <path d="M452 118 V76 C452 56 468 46 482 38 C496 46 512 56 512 76 V118 Z" />
-        <rect x="479" y="26" width="6" height="14" rx="3" />
-        <path d="M516 118 V62 L522 48 L528 62 V118 Z" />
-        <path d="M472 116 V92 C472 84 492 84 492 92 V116 Z" fill="#F29E38" fillOpacity="0.26" />
-      </g>
-      <path d="M0 98 Q140 80 270 98 T540 94 V120 H0 Z" fill="#071326" />
-    </svg>
-
-    {/* Three corner gold-crimson floral flourishes (top-right stays clear for close button) */}
-    <EntryCornerFloralSvg className="entry-corner-floral ecf-tl" />
-    <EntryCornerFloralSvg className="entry-corner-floral ecf-bl" />
-    <EntryCornerFloralSvg className="entry-corner-floral ecf-br" />
-  </div>
+const MandalaPatternSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <svg className={className} viewBox="0 0 320 320" fill="none" aria-hidden="true">
+    <circle cx="160" cy="160" r="144" stroke="#4D80BD" strokeOpacity="0.18" strokeWidth="1.2" strokeDasharray="4 6" />
+    <circle cx="160" cy="160" r="106" stroke="#F4C14F" strokeOpacity="0.12" strokeWidth="1" />
+    {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
+      <path
+        key={deg}
+        d="M160 20 C172 56 172 92 160 116 C148 92 148 56 160 20 Z"
+        fill="#1D4778"
+        fillOpacity="0.28"
+        stroke="#5990D2"
+        strokeOpacity="0.18"
+        strokeWidth="1"
+        transform={`rotate(${deg} 160 160)`}
+      />
+    ))}
+  </svg>
 );
+
+/** Decorative midnight background inside the Create/Join Palace card: jali mandala + twilight palace domes. */
+export const EntryPalaceBackdropSvg: React.FC = () => {
+  const uid = useId().replace(/:/g, '');
+  return (
+    <div className="entry-palace-bg" aria-hidden="true">
+      <MandalaPatternSvg className="entry-palace-mandala-bg" />
+
+      <svg className="entry-palace-skyline" viewBox="0 0 540 120" preserveAspectRatio="xMidYMax slice" fill="none">
+        <defs>
+          <linearGradient id={`entryHorizon-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#9A4834" stopOpacity="0" />
+            <stop offset="62%" stopColor="#8F4332" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#09172C" stopOpacity="0.92" />
+          </linearGradient>
+        </defs>
+        <rect width="540" height="120" fill={`url(#entryHorizon-${uid})`} />
+        <g fill="#0A1930" opacity="0.92">
+          <path d="M12 118 V62 L18 48 L24 62 V118 Z" />
+          <path d="M28 118 V76 C28 56 44 46 58 38 C72 46 88 56 88 76 V118 Z" />
+          <rect x="55" y="26" width="6" height="14" rx="3" />
+          <path d="M96 118 V68 L102 54 L108 68 V118 Z" />
+          <path d="M48 116 V92 C48 84 68 84 68 92 V116 Z" fill="#F29E38" fillOpacity="0.24" />
+        </g>
+        <g fill="#0A1930" opacity="0.92">
+          <path d="M432 118 V68 L438 54 L444 68 V118 Z" />
+          <path d="M452 118 V76 C452 56 468 46 482 38 C496 46 512 56 512 76 V118 Z" />
+          <rect x="479" y="26" width="6" height="14" rx="3" />
+          <path d="M516 118 V62 L522 48 L528 62 V118 Z" />
+          <path d="M472 116 V92 C472 84 492 84 492 92 V116 Z" fill="#F29E38" fillOpacity="0.26" />
+        </g>
+        <path d="M0 98 Q140 80 270 98 T540 94 V120 H0 Z" fill="#071326" />
+      </svg>
+
+      <EntryCornerFloralSvg className="entry-corner-floral ecf-tl" />
+      <EntryCornerFloralSvg className="entry-corner-floral ecf-bl" />
+      <EntryCornerFloralSvg className="entry-corner-floral ecf-br" />
+    </div>
+  );
+};
+
+/**
+ * Midnight Palace menu background: twin upper lotus mandalas, golden center
+ * Taj/palace skyline silhouette with glowing waves, bottom lotus gem, and 3 corner florals.
+ */
+export const PalaceMenuBackdropSvg: React.FC = () => {
+  const uid = useId().replace(/:/g, '');
+  return (
+    <div className="entry-palace-bg palace-menu-bg" aria-hidden="true">
+      <MandalaPatternSvg className="palace-menu-mandala pmm-left" />
+      <MandalaPatternSvg className="palace-menu-mandala pmm-right" />
+      <MandalaPatternSvg className="palace-menu-mandala pmm-bottom" />
+
+      <svg className="palace-menu-skyline" viewBox="0 0 540 124" preserveAspectRatio="xMidYMax slice" fill="none">
+        <defs>
+          <linearGradient id={`menuPalaceGlow-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#071426" stopOpacity="0" />
+            <stop offset="55%" stopColor="#0C2140" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#051020" stopOpacity="0.96" />
+          </linearGradient>
+          <linearGradient id={`menuGoldPalace-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#FFE17D" />
+            <stop offset="55%" stopColor="#F2B43B" />
+            <stop offset="100%" stopColor="#BD7816" />
+          </linearGradient>
+        </defs>
+        <rect width="540" height="124" fill={`url(#menuPalaceGlow-${uid})`} />
+
+        {/* Center glowing golden palace dome skyline */}
+        <g fill={`url(#menuGoldPalace-${uid})`} opacity="0.92">
+          {/* Far outer minarets */}
+          <path d="M188 98 V58 L192 48 L196 58 V98 Z" />
+          <path d="M344 98 V58 L348 48 L352 58 V98 Z" />
+          {/* Mid chhatri domes */}
+          <path d="M204 98 V74 C204 64 214 58 220 53 C226 58 236 64 236 74 V98 Z" />
+          <rect x="219" y="47" width="2" height="7" />
+          <path d="M304 98 V74 C304 64 314 58 320 53 C326 58 336 64 336 74 V98 Z" />
+          <rect x="319" y="47" width="2" height="7" />
+          {/* Grand central Taj-style onion dome & plinth */}
+          <path d="M238 98 V66 C238 48 256 36 270 25 C284 36 302 48 302 66 V98 Z" />
+          <path d="M269 12 L271 25 H269 Z" />
+          <circle cx="270" cy="18" r="2.2" />
+          {/* Inner arched gateway shadow */}
+          <path d="M261 98 V78 C261 71 279 71 279 78 V98 Z" fill="#09182E" opacity="0.82" />
+          <path d="M214 98 V83 C214 78 226 78 226 83 V98 Z" fill="#09182E" opacity="0.7" />
+          <path d="M314 98 V83 C314 78 326 78 326 83 V98 Z" fill="#09182E" opacity="0.7" />
+        </g>
+
+        {/* Fine golden wave horizons */}
+        <path d="M10 92 Q135 112 270 96 T530 94" stroke="#EAB84E" strokeOpacity="0.48" strokeWidth="1.3" fill="none" />
+        <path d="M18 106 Q165 86 270 104 T522 100" stroke="#F4C764" strokeOpacity="0.32" strokeWidth="1" fill="none" />
+        <path d="M0 100 Q135 84 270 100 T540 97 V124 H0 Z" fill="#061224" opacity="0.78" />
+      </svg>
+
+      {/* Bottom center lotus crest jewel */}
+      <svg className="palace-menu-bottom-lotus" viewBox="0 0 40 24" fill="none">
+        <path d="M11 20 C6 15 3 12 5 9 C9 8 13 12 16 19 Z" fill="#F2B83B" stroke="#081629" strokeWidth="1" />
+        <path d="M29 20 C34 15 37 12 35 9 C31 8 27 12 24 19 Z" fill="#F2B83B" stroke="#081629" strokeWidth="1" />
+        <path d="M20 2 C14 9 14 16 20 22 C26 16 26 9 20 2 Z" fill="#E33E2B" stroke="#FFE8A6" strokeWidth="1.2" />
+        <path d="M20 7 C18 11 18 15 20 19 C22 15 22 11 20 7 Z" fill="#FAD058" />
+      </svg>
+
+      <EntryCornerFloralSvg className="entry-corner-floral ecf-tl" />
+      <EntryCornerFloralSvg className="entry-corner-floral ecf-bl" />
+      <EntryCornerFloralSvg className="entry-corner-floral ecf-br" />
+    </div>
+  );
+};
 
 /** Blooming 5-petal crimson-gold side lotus flanking the title cartouche. */
 const EntrySideLotusSvg: React.FC<{ side: 'left' | 'right' }> = ({ side }) => (
@@ -87,41 +157,129 @@ const EntrySideLotusSvg: React.FC<{ side: 'left' | 'right' }> = ({ side }) => (
 );
 
 /** Scalloped Crimson Mughal Title Cartouche framed with flanking lotus blossoms. */
-export const EntryTitleCartouche: React.FC<{ title: string }> = ({ title }) => (
-  <div className="entry-title-cartouche-wrap">
-    <EntrySideLotusSvg side="left" />
-    <div className="entry-title-cartouche">
-      <svg className="entry-title-cartouche-svg" viewBox="0 0 280 58" preserveAspectRatio="none" fill="none" aria-hidden="true">
+export const EntryTitleCartouche: React.FC<{ title: string }> = ({ title }) => {
+  const uid = useId().replace(/:/g, '');
+  return (
+    <div className="entry-title-cartouche-wrap">
+      <EntrySideLotusSvg side="left" />
+      <div className="entry-title-cartouche">
+        <svg className="entry-title-cartouche-svg" viewBox="0 0 280 58" preserveAspectRatio="none" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id={`plaqueGrad-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#9D1622" />
+              <stop offset="55%" stopColor="#770B14" />
+              <stop offset="100%" stopColor="#56060D" />
+            </linearGradient>
+            <linearGradient id={`plaqueGold-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#E4A939" />
+              <stop offset="50%" stopColor="#FFE99E" />
+              <stop offset="100%" stopColor="#E4A939" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M22 6 H258 C262 16 270 20 276 22 V36 C270 38 262 42 258 52 H22 C18 42 10 38 4 36 V22 C10 20 18 16 22 6 Z"
+            fill={`url(#plaqueGrad-${uid})`}
+            stroke={`url(#plaqueGold-${uid})`}
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M25 11 H255 C258 19 264 23 270 25 V33 C264 35 258 39 255 47 H25 C22 39 16 35 10 33 V25 C16 23 22 19 25 11 Z"
+            stroke="#FFD977"
+            strokeOpacity="0.4"
+            strokeWidth="1"
+          />
+        </svg>
+        <h2 className="entry-palace-title">{title}</h2>
+      </div>
+      <EntrySideLotusSvg side="right" />
+    </div>
+  );
+};
+
+/** Scalloped crimson & gold Mughal octagon medallion holding a menu row icon. */
+export const PalaceMedallionBadge: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const uid = useId().replace(/:/g, '');
+  return (
+    <span className="palace-medallion" aria-hidden="true">
+      <svg className="palace-medallion-bg" viewBox="0 0 56 56" fill="none">
         <defs>
-          <linearGradient id="entryPlaqueGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#9D1622" />
-            <stop offset="55%" stopColor="#770B14" />
+          <linearGradient id={`medBg-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#8E1621" />
             <stop offset="100%" stopColor="#56060D" />
-          </linearGradient>
-          <linearGradient id="entryPlaqueGold" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#E4A939" />
-            <stop offset="50%" stopColor="#FFE99E" />
-            <stop offset="100%" stopColor="#E4A939" />
           </linearGradient>
         </defs>
         <path
-          d="M22 6 H258 C262 16 270 20 276 22 V36 C270 38 262 42 258 52 H22 C18 42 10 38 4 36 V22 C10 20 18 16 22 6 Z"
-          fill="url(#entryPlaqueGrad)"
-          stroke="url(#entryPlaqueGold)"
-          strokeWidth="2.6"
+          d="M28 3 L34.5 9.5 L43.5 9.5 L46.5 18.5 L53 28 L46.5 37.5 L43.5 46.5 L34.5 46.5 L28 53 L21.5 46.5 L12.5 46.5 L9.5 37.5 L3 28 L9.5 18.5 L12.5 9.5 L21.5 9.5 Z"
+          fill={`url(#medBg-${uid})`}
+          stroke="#F4C14F"
+          strokeWidth="2.2"
           strokeLinejoin="round"
         />
-        <path
-          d="M25 11 H255 C258 19 264 23 270 25 V33 C264 35 258 39 255 47 H25 C22 39 16 35 10 33 V25 C16 23 22 19 25 11 Z"
-          stroke="#FFD977"
-          strokeOpacity="0.4"
-          strokeWidth="1"
-        />
+        <circle cx="28" cy="28" r="17.5" stroke="#FFE196" strokeOpacity="0.34" strokeWidth="1" />
       </svg>
-      <h2 className="entry-palace-title">{title}</h2>
-    </div>
-    <EntrySideLotusSvg side="right" />
-  </div>
+      <span className="palace-medallion-icon">{children}</span>
+    </span>
+  );
+};
+
+export const PalaceSpeakerIcon: React.FC = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+    <path d="M15.2 8.8a4.8 4.8 0 0 1 0 6.4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    <path d="M18 6a8.6 8.6 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
+
+export const PalaceMusicIcon: React.FC = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M9 17.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm9-2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+    <path d="M10.5 14V6l8-1.8V12.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const PalaceVolumeIcon: React.FC = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+    <path d="M15 9v6M18.5 7v10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+  </svg>
+);
+
+export const PalacePawnIcon: React.FC = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="12" cy="6.8" r="3.4" />
+    <path d="M9 10.6h6l-1.2 4.6 2.8 3.6c.4.5.1 1.2-.6 1.2H8c-.7 0-1-.7-.6-1.2l2.8-3.6L9 10.6Z" />
+  </svg>
+);
+
+export const PalaceHapticIcon: React.FC = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="7.5" y="4" width="9" height="16" rx="1.8" />
+    <path d="M4.2 8.2v7.6M19.8 8.2v7.6M2 10.5v3M22 10.5v3" />
+  </svg>
+);
+
+export const PalaceSparklesIcon: React.FC = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M10.5 3.5 12.2 8.8 17.5 10.5 12.2 12.2 10.5 17.5 8.8 12.2 3.5 10.5 8.8 8.8 10.5 3.5Z" />
+    <path d="M18.5 14 19.4 16.6 22 17.5 19.4 18.4 18.5 21 17.6 18.4 15 17.5 17.6 16.6 18.5 14Z" />
+  </svg>
+);
+
+export const PalaceQrIcon: React.FC = () => (
+  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" />
+    <rect x="14" y="3.5" width="6.5" height="6.5" rx="1" />
+    <rect x="3.5" y="14" width="6.5" height="6.5" rx="1" />
+    <path d="M14 14h2.5v2.5H14zM18.5 14h2v4.5h-2M14 20.5h4.5" />
+  </svg>
+);
+
+export const PalaceTrophyIcon: React.FC = () => (
+  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" fill="currentColor" fillOpacity="0.2" />
+    <path d="M7 6H4a2 2 0 0 0 0 4h3M17 6h3a2 2 0 0 1 0 4h-3M12 14v5M8.5 20h7" />
+  </svg>
 );
 
 /** Ornate half-mandala watermark nestled inside the right edge of the text input box. */
@@ -144,7 +302,7 @@ export const EntryInputMandalaSvg: React.FC = () => (
   </svg>
 );
 
-/** Center lotus + hairline divider sitting above the Create/Join mode switch. */
+/** Center lotus + hairline divider sitting above footers/actions. */
 export const EntryDividerLotusSvg: React.FC = () => (
   <div className="entry-lotus-divider" aria-hidden="true">
     <span className="entry-divider-line" />

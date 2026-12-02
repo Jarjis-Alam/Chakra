@@ -2,12 +2,23 @@ import React, { useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Modal } from './Modal';
+import {
+  PalaceHapticIcon,
+  PalaceMedallionBadge,
+  PalaceMusicIcon,
+  PalacePawnIcon,
+  PalaceSparklesIcon,
+  PalaceSpeakerIcon,
+  PalaceVolumeIcon,
+} from './EntryModalArtwork';
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  musicEnabled?: boolean;
+  onToggleMusic?: () => void;
   sfxVolume: number;
   onVolumeChange: (volume: number) => void;
   captureHints: boolean;
@@ -26,6 +37,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   soundEnabled,
   onToggleSound,
+  musicEnabled = true,
+  onToggleMusic,
   sfxVolume,
   onVolumeChange,
   captureHints,
@@ -47,33 +60,71 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       eyebrow="PREFERENCES"
       title="Table Settings"
       ariaLabel="Game Settings"
-      maxWidth={460}
+      maxWidth={500}
       cardClassName="settings-modal-card"
     >
       <div className="settings-modal-body">
         {/* Setting 1: Sound Effects */}
         <div className="setting-row setting-row-switch">
-          <Switch
-            label="Sound effects"
-            description="Tactile audio for rolls, hops and captures"
-            labelPosition="start"
-            labelSpacing="spread"
-            width="100%"
-            value={soundEnabled}
-            onChange={() => {
-              triggerHaptic?.('light');
-              onToggleSound();
-            }}
-          />
+          <div className="palace-setting-flex">
+            <PalaceMedallionBadge>
+              <PalaceSpeakerIcon />
+            </PalaceMedallionBadge>
+            <div className="palace-setting-control">
+              <Switch
+                label="Sound effects"
+                description="Tactile audio for rolls, hops and captures"
+                labelPosition="start"
+                labelSpacing="spread"
+                width="100%"
+                value={soundEnabled}
+                onChange={() => {
+                  triggerHaptic?.('light');
+                  onToggleSound();
+                }}
+              />
+            </div>
+          </div>
         </div>
 
-        {/* Setting 2: SFX Volume */}
-        <div className="setting-row setting-row-stacked">
-          <div className="setting-info">
-            <span className="setting-label">Sound volume</span>
-            <span className="setting-desc">Room volume for the board sounds</span>
+        {/* Setting 2: Background Music */}
+        {onToggleMusic && (
+          <div className="setting-row setting-row-switch">
+            <div className="palace-setting-flex">
+              <PalaceMedallionBadge>
+                <PalaceMusicIcon />
+              </PalaceMedallionBadge>
+              <div className="palace-setting-control">
+                <Switch
+                  label="Background music"
+                  description="Soft ambient soundtrack during menus and matches"
+                  labelPosition="start"
+                  labelSpacing="spread"
+                  width="100%"
+                  value={musicEnabled && soundEnabled}
+                  isDisabled={!soundEnabled}
+                  onChange={() => {
+                    triggerHaptic?.('light');
+                    onToggleMusic();
+                  }}
+                />
+              </div>
+            </div>
           </div>
-          <div className="setting-slider-row">
+        )}
+
+        {/* Setting 3: Audio Volume */}
+        <div className="setting-row setting-row-stacked palace-volume-row">
+          <div className="palace-volume-header">
+            <PalaceMedallionBadge>
+              <PalaceVolumeIcon />
+            </PalaceMedallionBadge>
+            <div className="setting-info">
+              <span className="setting-label">Sound volume</span>
+              <span className="setting-desc">Room volume for board effects and music</span>
+            </div>
+          </div>
+          <div className="palace-volume-slider-row">
             <input
               type="range"
               min={0}
@@ -84,57 +135,79 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               disabled={!soundEnabled}
               aria-label="Sound effect volume"
               className="volume-slider"
+              style={{ '--vol-pct': `${Math.round(sfxVolume * 100)}%` } as React.CSSProperties}
             />
-            <span className="volume-value">{Math.round(sfxVolume * 100)}%</span>
+            <span className="palace-pct-pill">{Math.round(sfxVolume * 100)}%</span>
           </div>
         </div>
 
-        {/* Setting 3: Capture threat hints */}
+        {/* Setting 4: Capture threat hints */}
         <div className="setting-row setting-row-switch">
-          <Switch
-            label="Capture threat hints"
-            description="Mark your pawns an opponent could capture next roll"
-            labelPosition="start"
-            labelSpacing="spread"
-            width="100%"
-            value={captureHints}
-            onChange={() => {
-              triggerHaptic?.('light');
-              onToggleCaptureHints();
-            }}
-          />
+          <div className="palace-setting-flex">
+            <PalaceMedallionBadge>
+              <PalacePawnIcon />
+            </PalaceMedallionBadge>
+            <div className="palace-setting-control">
+              <Switch
+                label="Capture threat hints"
+                description="Mark your pawns an opponent could capture next roll"
+                labelPosition="start"
+                labelSpacing="spread"
+                width="100%"
+                value={captureHints}
+                onChange={() => {
+                  triggerHaptic?.('light');
+                  onToggleCaptureHints();
+                }}
+              />
+            </div>
+          </div>
         </div>
 
-        {/* Setting 4: Haptic Feedback */}
+        {/* Setting 5: Haptic Feedback */}
         <div className="setting-row setting-row-switch">
-          <Switch
-            label="Haptic feedback"
-            description="Vibrations on turns, rolls and legal pawn moves"
-            labelPosition="start"
-            labelSpacing="spread"
-            width="100%"
-            value={hapticEnabled}
-            onChange={() => {
-              triggerHaptic?.('light');
-              onToggleHaptic();
-            }}
-          />
+          <div className="palace-setting-flex">
+            <PalaceMedallionBadge>
+              <PalaceHapticIcon />
+            </PalaceMedallionBadge>
+            <div className="palace-setting-control">
+              <Switch
+                label="Haptic feedback"
+                description="Vibrations on turns, rolls and legal pawn moves"
+                labelPosition="start"
+                labelSpacing="spread"
+                width="100%"
+                value={hapticEnabled}
+                onChange={() => {
+                  triggerHaptic?.('light');
+                  onToggleHaptic();
+                }}
+              />
+            </div>
+          </div>
         </div>
 
-        {/* Setting 5: Reduced Motion */}
+        {/* Setting 6: Reduced Motion */}
         <div className="setting-row setting-row-switch">
-          <Switch
-            label="Reduced motion"
-            description="Skip hopping animations for faster, instant token placement"
-            labelPosition="start"
-            labelSpacing="spread"
-            width="100%"
-            value={reducedMotion}
-            onChange={() => {
-              triggerHaptic?.('light');
-              onToggleReducedMotion();
-            }}
-          />
+          <div className="palace-setting-flex">
+            <PalaceMedallionBadge>
+              <PalaceSparklesIcon />
+            </PalaceMedallionBadge>
+            <div className="palace-setting-control">
+              <Switch
+                label="Reduced motion"
+                description="Skip hopping animations for faster, instant token placement"
+                labelPosition="start"
+                labelSpacing="spread"
+                width="100%"
+                value={reducedMotion}
+                onChange={() => {
+                  triggerHaptic?.('light');
+                  onToggleReducedMotion();
+                }}
+              />
+            </div>
+          </div>
         </div>
 
         {/* Setting 6: Leave Match Table (only shown while inside a room) */}

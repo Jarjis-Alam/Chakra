@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Button } from '@astryxdesign/core/Button';
 import { Modal } from './Modal';
+import { EntryKeyIconSvg, PalaceMedallionBadge } from './EntryModalArtwork';
 
 interface ShareModalProps {
   roomCode: string;
@@ -94,9 +95,16 @@ export const ShareModal: React.FC<ShareModalProps> = ({
       <div className="share-modal-body">
         {/* 1. Large Room Code Pill */}
         <div className="share-code-box">
-          <span className="share-label">ROOM CODE</span>
           <div className="share-code-display">
-            <span className="share-code-text">#{roomCode}</span>
+            <div className="palace-share-code-left">
+              <PalaceMedallionBadge>
+                <EntryKeyIconSvg />
+              </PalaceMedallionBadge>
+              <div className="palace-share-code-meta">
+                <span className="share-label">ROOM CODE</span>
+                <span className="share-code-text">#{roomCode}</span>
+              </div>
+            </div>
             <Button
               variant="secondary"
               size="sm"

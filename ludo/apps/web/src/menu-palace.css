@@ -1,0 +1,692 @@
+/* ==========================================================================
+   CHAKRA ROYAL PALACE — SHARED MENU & DIALOG ART STYLE
+   Applies the Midnight Palace gold-rimmed navy frame, scalloped crimson title
+   cartouche, medallion icon rows, golden palace skyline, and ornate buttons
+   across Settings, Invite/Share, Leaderboard, Stats, Profile, Rules & Feed.
+   ========================================================================== */
+
+/* --- Shared Midnight Palace Modal Dialog Frame --------------------------- */
+dialog.palace-menu-modal-card {
+  border-radius: 24px !important;
+  border: 2.2px solid #f2c45a !important;
+  background:
+    radial-gradient(ellipse 92% 70% at 50% 18%, rgba(28, 66, 118, 0.82) 0%, rgba(11, 27, 52, 0.97) 60%, #071426 100%) !important;
+  box-shadow: 0 24px 56px rgba(3, 8, 18, 0.8), 0 0 0 1px rgba(255, 224, 146, 0.25) !important;
+  max-height: min(90dvh, 740px) !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  color: #f6eed9;
+}
+
+dialog.palace-menu-modal-card[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.palace-menu-modal-card::backdrop {
+  background: rgba(5, 13, 26, 0.78);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* --- Menu Palace Backdrop Artwork (Mandala Halos + Golden Skyline) ------- */
+.palace-menu-bg {
+  border-radius: 22px;
+}
+
+.palace-menu-mandala {
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.pmm-left {
+  top: -36px;
+  left: 4%;
+}
+
+.pmm-right {
+  top: -36px;
+  right: 4%;
+}
+
+.pmm-bottom {
+  left: 50%;
+  bottom: -64px;
+  width: 240px;
+  height: 240px;
+  transform: translateX(-50%);
+  opacity: 0.65;
+}
+
+.palace-menu-skyline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 98px;
+  opacity: 0.36;
+}
+
+.palace-menu-bottom-lotus {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 30px;
+  height: auto;
+  transform: translateX(-50%);
+  z-index: 2;
+  filter: drop-shadow(0 0 6px rgba(244, 193, 79, 0.45));
+}
+
+/* --- Shared Pinned Header Inside Palace Menus ---------------------------- */
+.palace-menu-head {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 18px 24px 10px;
+  text-align: center;
+}
+
+.palace-menu-head .entry-palace-eyebrow {
+  margin-top: 2px;
+}
+
+.palace-menu-head .entry-title-cartouche {
+  min-width: 200px;
+  max-width: calc(100% - 44px);
+  padding: 7px 26px 8px;
+}
+
+.palace-menu-head .entry-palace-title {
+  font-size: clamp(1.2rem, 3.6vw, 1.56rem);
+  white-space: nowrap;
+}
+
+.palace-menu-modal-card .modal-body {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 22px 46px;
+}
+
+/* --- Crimson & Gold Scalloped Icon Medallion Badge ----------------------- */
+.palace-medallion {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 3px 8px rgba(4, 10, 22, 0.55));
+}
+
+.palace-medallion-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.palace-medallion-icon {
+  position: relative;
+  z-index: 1;
+  color: #fff6dc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* --- Gold-Trimmed Menu Card Rows (Settings, Leaderboard, Info, Rules) ---- */
+.palace-menu-modal-card .settings-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.palace-menu-modal-card .setting-row {
+  background: rgba(9, 25, 48, 0.86);
+  border: 1.3px solid rgba(242, 196, 88, 0.58);
+  border-radius: 14px;
+  padding: 10px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 146, 0.12), 0 6px 16px rgba(3, 10, 22, 0.36);
+}
+
+.palace-setting-flex {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.palace-setting-control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Style Astryx Switch labels cleanly against deep Midnight Navy */
+.palace-setting-control label,
+.palace-setting-control [data-part='label'],
+.palace-menu-modal-card .setting-label {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #fff4d8;
+  line-height: 1.25;
+}
+
+.palace-setting-control p,
+.palace-setting-control [data-part='description'],
+.palace-menu-modal-card .setting-desc {
+  font-family: var(--font-heading);
+  font-size: 0.76rem;
+  color: rgba(218, 228, 244, 0.84);
+  line-height: 1.35;
+}
+
+/* Sound Volume Row (Full-Width Golden Slider + Scalloped % Capsule) */
+.palace-volume-row {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.palace-volume-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.palace-volume-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 56px;
+}
+
+.palace-menu-modal-card .volume-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 7px;
+  border-radius: 9999px;
+  border: 1px solid rgba(242, 196, 88, 0.55);
+  background: linear-gradient(
+    90deg,
+    #f9c33c 0%,
+    #ffd966 var(--vol-pct, 100%),
+    rgba(22, 46, 82, 0.92) var(--vol-pct, 100%),
+    rgba(22, 46, 82, 0.92) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.palace-menu-modal-card .volume-slider:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.palace-menu-modal-card .volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3bd 0%, #ffcb3d 56%, #d9870c 100%);
+  border: 2px solid #fff0b3;
+  box-shadow: 0 0 10px rgba(255, 206, 72, 0.65);
+  cursor: pointer;
+}
+
+.palace-menu-modal-card .volume-slider::-moz-range-thumb {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3bd 0%, #ffcb3d 56%, #d9870c 100%);
+  border: 2px solid #fff0b3;
+  box-shadow: 0 0 10px rgba(255, 206, 72, 0.65);
+  cursor: pointer;
+}
+
+.palace-pct-pill {
+  flex: 0 0 auto;
+  min-width: 58px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1.3px solid rgba(242, 196, 88, 0.78);
+  background: linear-gradient(180deg, rgba(16, 40, 74, 0.95) 0%, rgba(8, 21, 42, 0.95) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 229, 158, 0.25);
+  color: #fff3d6;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Leave Match Button & Confirmation Banner inside Settings */
+.palace-menu-modal-card .settings-danger-zone {
+  margin-top: 2px;
+  padding-top: 2px;
+}
+
+.palace-menu-modal-card .btn-danger-outline {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 9999px !important;
+  border: 1.5px solid #f2c45a !important;
+  background: linear-gradient(180deg, #9d1622 0%, #6d0b14 100%) !important;
+  color: #fff4d8 !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 800 !important;
+  box-shadow: 0 6px 16px rgba(92, 8, 16, 0.45), inset 0 1px 0 rgba(255, 224, 146, 0.28) !important;
+}
+
+.palace-menu-modal-card .leave-confirmation-card {
+  background: rgba(82, 12, 22, 0.76);
+  border: 1.3px solid rgba(242, 196, 88, 0.72);
+  border-radius: 14px;
+  padding: 13px 14px;
+}
+
+.palace-menu-modal-card .leave-confirm-text {
+  color: #ffe9c4;
+}
+
+.palace-menu-modal-card .leave-confirm-actions button {
+  border-radius: 9999px !important;
+}
+
+/* --- Share / Invite Modal (.share-modal-card) ---------------------------- */
+.palace-menu-modal-card .share-modal-body {
+  gap: 12px;
+}
+
+.palace-menu-modal-card .share-code-box {
+  background: rgba(9, 25, 48, 0.88);
+  border: 1.3px solid rgba(242, 196, 88, 0.62);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 146, 0.12), 0 6px 16px rgba(3, 10, 22, 0.36);
+}
+
+.palace-menu-modal-card .share-label {
+  color: rgba(246, 214, 134, 0.88);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+}
+
+.palace-menu-modal-card .share-code-display {
+  gap: 12px;
+}
+
+.palace-share-code-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.palace-share-code-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.palace-menu-modal-card .share-code-text {
+  color: #fff4d8;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.palace-menu-modal-card .share-qr-section {
+  background: rgba(9, 25, 48, 0.82);
+  border: 1.3px solid rgba(242, 196, 88, 0.56);
+  border-radius: 14px;
+  padding: 13px 14px;
+  gap: 8px;
+}
+
+.palace-menu-modal-card .share-qr-wrapper {
+  background: #ffffff;
+  border: 2px solid #f2c45a;
+  border-radius: 14px;
+  padding: 10px;
+  box-shadow: 0 8px 22px rgba(3, 10, 22, 0.5);
+}
+
+.palace-menu-modal-card .share-qr-hint {
+  color: rgba(218, 228, 244, 0.82);
+  font-size: 0.76rem;
+  margin: 0;
+}
+
+/* Primary/Secondary CTA Buttons inside Palace Modals */
+.palace-menu-modal-card .share-link-group button,
+.palace-menu-modal-card .rv-entry-submit {
+  border-radius: 9999px !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 800 !important;
+}
+
+.palace-menu-modal-card .share-link-group button:first-child,
+.palace-menu-modal-card .rv-entry-submit {
+  border: 1.5px solid #ffe79a !important;
+  background: linear-gradient(180deg, #ffdc5e 0%, #f5b324 54%, #dc8f0d 100%) !important;
+  color: #102038 !important;
+  box-shadow: 0 6px 18px rgba(244, 179, 36, 0.3), inset 0 1px 0 rgba(255, 252, 220, 0.75) !important;
+}
+
+.palace-menu-modal-card .share-code-display button,
+.palace-menu-modal-card .share-link-group button:nth-child(2) {
+  border: 1.3px solid rgba(242, 196, 88, 0.72) !important;
+  background: linear-gradient(180deg, rgba(19, 44, 80, 0.94) 0%, rgba(10, 26, 52, 0.96) 100%) !important;
+  color: #fff4d8 !important;
+  border-radius: 9999px !important;
+}
+
+/* --- Info Menus: Leaderboard, Season Stats, Player Profile, How to Play --- */
+.palace-menu-modal-card .home-leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+}
+
+.palace-menu-modal-card .home-leaderboard-row {
+  background: rgba(9, 25, 48, 0.86);
+  border: 1.3px solid rgba(242, 196, 88, 0.56);
+  border-radius: 14px;
+  padding: 10px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 146, 0.1), 0 5px 14px rgba(3, 10, 22, 0.34);
+}
+
+.palace-menu-modal-card .home-leaderboard-row.is-you {
+  background: linear-gradient(180deg, rgba(108, 19, 31, 0.88) 0%, rgba(76, 12, 22, 0.92) 100%);
+  border-color: #f4c654;
+}
+
+.palace-menu-modal-card .home-leaderboard-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #8e1621 0%, #56060d 100%);
+  border: 1.3px solid #f4c14f;
+  color: #ffe8a6;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.palace-menu-modal-card .home-leaderboard-player {
+  color: #fff4d8;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.98rem;
+}
+
+.palace-menu-modal-card .home-leaderboard-score {
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid rgba(242, 196, 88, 0.58);
+  background: rgba(8, 21, 42, 0.9);
+  color: #f8d26b;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.palace-menu-modal-card .home-stats-grid {
+  gap: 10px;
+}
+
+.palace-menu-modal-card .home-stat-box {
+  background: rgba(9, 25, 48, 0.88);
+  border: 1.3px solid rgba(242, 196, 88, 0.62);
+  border-radius: 14px;
+  padding: 14px 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 146, 0.14), 0 5px 14px rgba(3, 10, 22, 0.34);
+}
+
+.palace-menu-modal-card .home-stat-box strong {
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #ffdc6a;
+  font-size: 1.42rem;
+}
+
+.palace-menu-modal-card .home-stat-box span {
+  color: rgba(218, 228, 244, 0.84);
+}
+
+.palace-menu-modal-card .home-modal-hint {
+  margin: 2px 0 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(7, 20, 38, 0.72);
+  color: rgba(232, 240, 252, 0.9);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.palace-menu-modal-card .rv-field > span {
+  color: #f6eed9;
+}
+
+.palace-menu-modal-card .rv-entry .royal-input {
+  border-radius: 12px;
+  border: 1.4px solid rgba(242, 196, 88, 0.76);
+  background: rgba(11, 27, 52, 0.9);
+  color: #ffffff;
+}
+
+/* How to Play numbered Mughal cards */
+.palace-menu-modal-card .rv-info-list {
+  list-style: none;
+  counter-reset: palace-rule;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 0;
+  margin: 0;
+}
+
+.palace-menu-modal-card .rv-info-list li {
+  counter-increment: palace-rule;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  background: rgba(9, 25, 48, 0.86);
+  border: 1.3px solid rgba(242, 196, 88, 0.56);
+  border-radius: 14px;
+  padding: 10px 14px;
+  color: #f4ebd4;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 146, 0.1), 0 5px 14px rgba(3, 10, 22, 0.34);
+}
+
+.palace-menu-modal-card .rv-info-list li::before {
+  content: counter(palace-rule);
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #8e1621 0%, #56060d 100%);
+  border: 1.4px solid #f4c14f;
+  color: #ffe8a6;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+/* --- Activity Feed Drawer (.activity-feed-drawer) ------------------------- */
+.activity-feed-overlay {
+  background: rgba(5, 13, 26, 0.78);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.activity-feed-drawer {
+  position: relative;
+  border-radius: 24px 24px 0 0;
+  border: 2.2px solid #f2c45a;
+  background:
+    radial-gradient(ellipse 92% 70% at 50% 18%, rgba(28, 66, 118, 0.82) 0%, rgba(11, 27, 52, 0.97) 60%, #071426 100%);
+  box-shadow: 0 24px 56px rgba(3, 8, 18, 0.85), 0 0 0 1px rgba(255, 224, 146, 0.25);
+  max-height: min(560px, calc(100dvh - 32px));
+  overflow: hidden;
+  isolation: isolate;
+}
+
+@media (min-width: 768px) {
+  .activity-feed-drawer {
+    border-radius: 24px;
+    border-bottom: 2.2px solid #f2c45a;
+  }
+}
+
+.activity-feed-drawer .feed-palace-head {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 20px 8px;
+}
+
+.activity-feed-drawer .feed-total-pill {
+  background: rgba(16, 40, 74, 0.92);
+  border: 1.2px solid rgba(242, 196, 88, 0.72);
+  color: #ffe8a6;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 10px;
+}
+
+.activity-feed-drawer .feed-list-scroll {
+  position: relative;
+  z-index: 2;
+  padding: 8px 18px 22px;
+  gap: 9px;
+}
+
+.activity-feed-drawer .feed-item,
+.activity-feed-drawer .feed-turn-group {
+  background: rgba(9, 25, 48, 0.88);
+  border: 1.3px solid rgba(242, 196, 88, 0.54);
+  border-radius: 14px;
+  color: #f6eed9;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 146, 0.1), 0 4px 12px rgba(3, 10, 22, 0.34);
+}
+
+.activity-feed-drawer .feed-item-msg {
+  color: #fff6e0;
+}
+
+.activity-feed-drawer .feed-item-time {
+  color: rgba(214, 226, 245, 0.72);
+}
+
+.activity-feed-drawer .feed-empty-state {
+  background: rgba(9, 25, 48, 0.84);
+  border: 1.3px solid rgba(242, 196, 88, 0.45);
+  border-radius: 14px;
+  color: rgba(232, 240, 252, 0.84);
+  padding: 26px 16px;
+}
+
+/* --- Responsive Menu Polish (<= 520px & <= 374px) ----------------------- */
+@media (max-width: 520px) {
+  .palace-menu-head {
+    padding: 14px 16px 8px;
+    gap: 5px;
+  }
+
+  .palace-menu-head .entry-title-cartouche {
+    min-width: 176px;
+    padding: 6px 20px 7px;
+  }
+
+  .palace-menu-modal-card .modal-body {
+    padding: 6px 14px 36px;
+  }
+
+  .palace-menu-modal-card .setting-row {
+    padding: 9px 11px;
+  }
+
+  .palace-medallion {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+  }
+
+  .palace-volume-slider-row {
+    padding-left: 50px;
+    gap: 9px;
+  }
+
+  .palace-menu-modal-card .share-code-text {
+    font-size: 1.22rem;
+  }
+}
+
+@media (max-width: 374px) {
+  .palace-menu-head {
+    padding: 13px 12px 7px;
+  }
+
+  .palace-menu-modal-card .modal-body {
+    padding: 5px 11px 32px;
+  }
+
+  .palace-setting-flex,
+  .palace-volume-header {
+    gap: 10px;
+  }
+
+  .palace-medallion {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  .palace-volume-slider-row {
+    padding-left: 0;
+  }
+
+  .palace-menu-modal-card .home-stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .palace-menu-modal-card .home-stat-box {
+    padding: 10px 6px;
+  }
+}

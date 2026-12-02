@@ -1,16 +1,56 @@
-// Web Audio API Synthesizer for Royal Enamel Ludo Sounds (zero external file dependencies)
+import eliminationAudioUrl from './assets/pawn-eliminated.mp3';
+import bgMusicUrl from './assets/bg-music.mp3';
+
+const BGM_BASE_VOLUME = 0.14;
+const BGM_DUCK_FACTOR = 0.35;
+
+// Web Audio API Synthesizer, Sample SFX & Ambient BGM Engine for Chakra
 class AudioEngineManager {
   private ctx: AudioContext | null = null;
   private muted: boolean = false;
+  private musicEnabled: boolean = true;
   private masterGain: GainNode | null = null;
   private volume: number = 1;
+  private captureRawPromise: Promise<ArrayBuffer | null> | null = null;
+  private captureBuffer: AudioBuffer | null = null;
+  private captureDecodePromise: Promise<AudioBuffer | null> | null = null;
+  private activeCaptureSource: AudioBufferSourceNode | null = null;
+  private activeCaptureAudioEl: HTMLAudioElement | null = null;
+  private bgmEl: HTMLAudioElement | null = null;
+  private bgmStarted: boolean = false;
+  private bgmDuckFactor: number = 1;
+  private bgmDuckTimer: number | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
       this.muted = localStorage.getItem('ludo-sound-muted') === 'true';
+      this.musicEnabled = localStorage.getItem('ludo_music_enabled') !== 'false';
       const storedRaw = localStorage.getItem('ludo-sfx-volume');
       const stored = storedRaw === null ? 1 : Number(storedRaw);
       if (Number.isFinite(stored) && stored >= 0 && stored <= 1) this.volume = stored;
+
+      void this.fetchCaptureRaw();
+
+      const onUserGesture = () => {
+        if (!this.muted && this.init()) {
+          void this.ensureCaptureBuffer();
+        }
+        this.syncBgmState();
+        if ((this.muted || !!this.ctx) && (!this.shouldPlayBgm() || this.bgmStarted)) {
+          window.removeEventListener('pointerdown', onUserGesture);
+          window.removeEventListener('touchstart', onUserGesture);
+          window.removeEventListener('keydown', onUserGesture);
+        }
+      };
+      window.addEventListener('pointerdown', onUserGesture, { passive: true });
+      window.addEventListener('touchstart', onUserGesture, { passive: true });
+      window.addEventListener('keydown', onUserGesture, { passive: true });
+
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          this.syncBgmState();
+        });
+      }
     }
   }
 
@@ -37,10 +77,33 @@ class AudioEngineManager {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.01);
     }
+    if (this.activeCaptureAudioEl) {
+      this.activeCaptureAudioEl.volume = this.muted ? 0 : this.volume;
+    }
+    if (this.bgmEl) {
+      this.bgmEl.volume = this.computeBgmVolume();
+    }
   }
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public isMusicEnabled(): boolean {
+    return this.musicEnabled;
+  }
+
+  public setMusicEnabled(enabled: boolean): void {
+    this.musicEnabled = enabled;
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('ludo_music_enabled', String(enabled));
+    }
+    this.syncBgmState();
+  }
+
+  public toggleMusic(): boolean {
+    this.setMusicEnabled(!this.musicEnabled);
+    return this.musicEnabled;
   }
 
   public setMuted(muted: boolean): void {
@@ -51,6 +114,77 @@ class AudioEngineManager {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : this.volume, this.ctx.currentTime, 0.01);
     }
+    if (this.activeCaptureAudioEl) {
+      this.activeCaptureAudioEl.volume = muted ? 0 : this.volume;
+      if (muted) {
+        this.activeCaptureAudioEl.pause();
+      }
+    }
+    this.syncBgmState();
+  }
+
+  private computeBgmVolume(): number {
+    if (this.muted || !this.musicEnabled) return 0;
+    return Math.max(0, Math.min(1, this.volume * BGM_BASE_VOLUME * this.bgmDuckFactor));
+  }
+
+  private shouldPlayBgm(): boolean {
+    return (
+      !this.muted &&
+      this.musicEnabled &&
+      (typeof document === 'undefined' || document.visibilityState !== 'hidden')
+    );
+  }
+
+  private syncBgmState(): void {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+    if (!this.shouldPlayBgm()) {
+      if (this.bgmEl && !this.bgmEl.paused) {
+        this.bgmEl.pause();
+      }
+      if (this.bgmEl) {
+        this.bgmEl.volume = 0;
+      }
+      return;
+    }
+
+    if (!this.bgmEl) {
+      const audio = new Audio(bgMusicUrl);
+      audio.loop = true;
+      audio.preload = 'metadata';
+      audio.setAttribute('data-bgm', 'true');
+      this.bgmEl = audio;
+    }
+
+    this.bgmEl.volume = this.computeBgmVolume();
+    if (this.bgmEl.paused) {
+      void this.bgmEl
+        .play()
+        .then(() => {
+          this.bgmStarted = true;
+        })
+        .catch(() => {
+          // Will start on next user gesture.
+        });
+    }
+  }
+
+  private duckBgm(durationMs: number): void {
+    if (typeof window === 'undefined') return;
+    this.bgmDuckFactor = BGM_DUCK_FACTOR;
+    if (this.bgmEl) {
+      this.bgmEl.volume = this.computeBgmVolume();
+    }
+    if (this.bgmDuckTimer) {
+      window.clearTimeout(this.bgmDuckTimer);
+    }
+    this.bgmDuckTimer = window.setTimeout(() => {
+      this.bgmDuckTimer = null;
+      this.bgmDuckFactor = 1;
+      if (this.bgmEl) {
+        this.bgmEl.volume = this.computeBgmVolume();
+      }
+    }, durationMs);
   }
 
   public toggleMute(): boolean {
@@ -264,8 +398,117 @@ class AudioEngineManager {
     this.playExit();
   }
 
+  private fetchCaptureRaw(): Promise<ArrayBuffer | null> {
+    if (this.captureRawPromise) return this.captureRawPromise;
+    if (typeof window === 'undefined' || typeof fetch !== 'function') {
+      return Promise.resolve(null);
+    }
+    this.captureRawPromise = fetch(eliminationAudioUrl)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => {
+        if (!buf) this.captureRawPromise = null;
+        return buf;
+      })
+      .catch(() => {
+        this.captureRawPromise = null;
+        return null;
+      });
+    return this.captureRawPromise;
+  }
+
+  private ensureCaptureBuffer(): Promise<AudioBuffer | null> {
+    if (this.captureBuffer) return Promise.resolve(this.captureBuffer);
+    if (!this.ctx) return Promise.resolve(null);
+    if (this.captureDecodePromise) return this.captureDecodePromise;
+
+    const ctx = this.ctx;
+    this.captureDecodePromise = this.fetchCaptureRaw()
+      .then((raw) => (raw ? ctx.decodeAudioData(raw.slice(0)) : null))
+      .then((decoded) => {
+        if (decoded) {
+          this.captureBuffer = decoded;
+        } else {
+          this.captureDecodePromise = null;
+        }
+        return decoded;
+      })
+      .catch(() => {
+        this.captureDecodePromise = null;
+        return null;
+      });
+
+    return this.captureDecodePromise;
+  }
+
+  private stopActiveCapture(): void {
+    if (this.activeCaptureSource) {
+      try {
+        this.activeCaptureSource.stop();
+        this.activeCaptureSource.disconnect();
+      } catch {
+        // Ignore already-stopped source nodes.
+      }
+      this.activeCaptureSource = null;
+    }
+    if (this.activeCaptureAudioEl) {
+      this.activeCaptureAudioEl.pause();
+      this.activeCaptureAudioEl.currentTime = 0;
+    }
+  }
+
+  private playCaptureBuffer(buffer: AudioBuffer): boolean {
+    if (!this.ctx) return false;
+    try {
+      this.stopActiveCapture();
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0.95;
+      source.connect(gain);
+      gain.connect(this.getOutput());
+      this.activeCaptureSource = source;
+      source.onended = () => {
+        if (this.activeCaptureSource === source) {
+          this.activeCaptureSource = null;
+        }
+        gain.disconnect();
+      };
+      source.start(0);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private playCaptureAudioElement(): void {
+    if (typeof Audio === 'undefined') {
+      this.playStrike();
+      return;
+    }
+    this.stopActiveCapture();
+    const audio = this.activeCaptureAudioEl ?? new Audio(eliminationAudioUrl);
+    this.activeCaptureAudioEl = audio;
+    audio.volume = this.muted ? 0 : this.volume;
+    audio.currentTime = 0;
+    void audio.play().catch((err: unknown) => {
+      const name = err && typeof err === 'object' && 'name' in err ? String((err as { name?: string }).name) : '';
+      if (name !== 'NotAllowedError') {
+        this.playStrike();
+      }
+    });
+  }
+
   public playCapture(): void {
-    this.playStrike();
+    if (this.muted) return;
+    this.duckBgm(1800);
+    const ready = this.init();
+    if (ready && this.ctx && this.captureBuffer && this.playCaptureBuffer(this.captureBuffer)) {
+      return;
+    }
+    if (ready && this.ctx) {
+      void this.ensureCaptureBuffer();
+    }
+    this.playCaptureAudioElement();
   }
 
   public playHome(): void {
@@ -273,6 +516,7 @@ class AudioEngineManager {
   }
 
   public playWin(): void {
+    if (!this.muted) this.duckBgm(1400);
     this.playVictory();
   }
 }

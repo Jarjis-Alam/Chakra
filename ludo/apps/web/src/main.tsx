@@ -86,6 +86,7 @@ import './lobby-palace.css';
 import './victory-palace.css';
 import './elimination-palace.css';
 import './entry-palace.css';
+import './menu-palace.css';
 
 const socket: Socket = io(import.meta.env.VITE_SERVER_URL || 'http://localhost:3001', {
   autoConnect: false,
@@ -599,6 +600,7 @@ function App() {
   const [lastDice, setLastDice] = useState<number | null>(null);
   const [isMoving, setIsMoving] = useState(false);
   const [isMuted, setIsMuted] = useState(AudioEngine.isMuted());
+  const [musicEnabled, setMusicEnabled] = useState(() => AudioEngine.isMusicEnabled());
   const [turnTimeLeft, setTurnTimeLeft] = useState(15);
   const [activityNotice, setActivityNotice] = useState<string | null>(null);
   const [autoMoveNotice, setAutoMoveNotice] = useState<{
@@ -667,6 +669,11 @@ function App() {
   const toggleSound = () => {
     const muted = AudioEngine.toggleMute();
     setIsMuted(muted);
+  };
+
+  const toggleMusic = () => {
+    const enabled = AudioEngine.toggleMusic();
+    setMusicEnabled(enabled);
   };
 
   const toggleHaptic = () => {
@@ -1606,6 +1613,8 @@ function App() {
         onClose={() => setSettingsModalOpen(false)}
         soundEnabled={!isMuted}
         onToggleSound={toggleSound}
+        musicEnabled={musicEnabled}
+        onToggleMusic={toggleMusic}
         sfxVolume={sfxVolume}
         onVolumeChange={changeVolume}
         captureHints={captureHints}
@@ -1949,6 +1958,7 @@ function App() {
             title={infoTitle}
             eyebrow="CHAKRA CLUB"
             ariaLabel={infoTitle}
+            cardClassName="info-modal-card"
           >
             {infoSheet === 'leaderboard' ? (
               <div className="rv-entry">
@@ -1996,16 +2006,22 @@ function App() {
             ) : infoSheet === 'profile' ? (
               <div className="rv-entry">
                 <label className="rv-field">
-                  <span>DISPLAY NAME</span>
-                  <input
-                    className="royal-input"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    maxLength={16}
-                    placeholder="Jarvis"
-                    autoFocus
-                    autoComplete="off"
-                  />
+                  <span className="entry-field-label">
+                    <EntryUserIconSvg />
+                    <span>DISPLAY NAME</span>
+                  </span>
+                  <div className="entry-palace-input-wrap">
+                    <input
+                      className="royal-input"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      maxLength={16}
+                      placeholder="Jarvis"
+                      autoFocus
+                      autoComplete="off"
+                    />
+                    <EntryInputMandalaSvg />
+                  </div>
                 </label>
                 <p className="home-modal-hint">
                   Your display name appears above your avatar and carries straight into Create Room and Join Room tables.
