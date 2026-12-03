@@ -28,6 +28,15 @@ export interface VictoryMatchStats {
   safeMoves: number;
 }
 
+export interface VictoryAward {
+  key: 'hunter' | 'fortress' | 'lucky_sixes' | 'blitz_mvp';
+  title: string;
+  description: string;
+  seat: number;
+  playerName: string;
+  xpBonus: number;
+}
+
 export interface VictoryPodiumProps {
   roomCode: string;
   winnerSeat: number;
@@ -39,6 +48,10 @@ export interface VictoryPodiumProps {
   rematchReadyIds?: string[];
   message?: string;
   stats?: VictoryMatchStats | null;
+  mode?: 'classic' | 'team' | 'blitz';
+  winningTeam?: 0 | 1 | null;
+  scores?: number[];
+  awards?: VictoryAward[];
   onRematch: () => void;
   onToggleReady?: () => void;
   onLeave: () => void;
@@ -161,6 +174,10 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
   rematchReadyIds = [],
   message,
   stats,
+  mode = 'classic',
+  winningTeam = null,
+  scores,
+  awards,
   onRematch,
   onToggleReady,
   onLeave,
@@ -188,7 +205,11 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
   const fourthPlayer = remainingPlayers[1];
 
   const isHost = hostId === sessionId;
-  const isWinner = firstPlayer?.id === sessionId;
+  const localSeat = players.find((p) => p.id === sessionId)?.seat;
+  const isWinner =
+    mode === 'team' && winningTeam !== null && winningTeam !== undefined
+      ? localSeat !== undefined && localSeat % 2 === winningTeam
+      : firstPlayer?.id === sessionId;
 
   const podium = useMemo(
     () =>
@@ -250,12 +271,21 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                 <Laurel className="victory-laurel-right" />
               </div>
               <p className="victory-subtitle">
-                {firstPlayer
-                  ? isWinner
-                    ? 'YOU WON THE MATCH'
-                    : `${firstPlayer.name.toUpperCase()} WON THE MATCH`
-                  : 'MATCH COMPLETE'}
+                {mode === 'team' && winningTeam !== null && winningTeam !== undefined
+                  ? winningTeam === 0
+                    ? 'TEAM GOLD (RED + YELLOW) WINS!'
+                    : 'TEAM EMERALD (GREEN + BLUE) WINS!'
+                  : firstPlayer
+                    ? isWinner
+                      ? 'YOU WON THE MATCH'
+                      : `${firstPlayer.name.toUpperCase()} WON THE MATCH`
+                    : 'MATCH COMPLETE'}
               </p>
+              {mode === 'team' && (
+                <div className="victory-team-banner">
+                  Team 2v2 · {isWinner ? 'Your Partnership Triumphed!' : 'Partnership Victory'}
+                </div>
+              )}
               <p className="victory-room">Room #{roomCode}</p>
             </header>
 
@@ -304,6 +334,27 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
               </div>
             )}
 
+            {awards && awards.length > 0 && (
+              <div className="victory-awards-grid" aria-label="Match accolades">
+                {awards.map((award) => (
+                  <span key={`${award.key}-${award.seat}`} className="victory-award-chip" title={`+${award.xpBonus} XP`}>
+                    <span>
+                      {award.key === 'hunter'
+                        ? '⚔️'
+                        : award.key === 'fortress'
+                          ? '🛡️'
+                          : award.key === 'blitz_mvp'
+                            ? '⚡'
+                            : '🎲'}
+                    </span>
+                    <span>
+                      {award.title}: <em>{award.playerName}</em> ({award.description})
+                    </span>
+                  </span>
+                ))}
+              </div>
+            )}
+
             {orderedRanks.length > 0 && (
               <div className="victory-order" aria-label="Final standings">
                 {orderedRanks.map((entry) => {
@@ -338,6 +389,11 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                         <i className={`victory-rank-orb orb-${entry.player.color}`} aria-hidden="true" />
                         <span className="victory-rank-name">{displayName}</span>
                       </div>
+                      {mode === 'blitz' && scores && (
+                        <span className="victory-blitz-score-tag">
+                          {scores[entry.player.seat] ?? 0} pts
+                        </span>
+                      )}
                       {isReady && (
                         <span className="victory-ready-pill" title="Ready for rematch">
                           ✓ Ready

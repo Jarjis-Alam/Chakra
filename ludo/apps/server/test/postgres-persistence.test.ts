@@ -44,6 +44,7 @@ describe('PostgreSQL schema initialization', () => {
         'match_participants',
         'match_results',
         'player_achievements',
+        'player_daily_quests',
         'player_profiles',
         'player_sessions',
         'player_stats',

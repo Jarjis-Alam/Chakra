@@ -8,7 +8,18 @@ import {
   Texture,
   Ticker,
 } from 'pixi.js';
-import { SAFE_CELLS, absoluteCell, previewTokenDestination } from '@ludo/game-engine';
+import {
+  SAFE_CELLS,
+  absoluteCell,
+  isSameTeam,
+  previewMoveOutcome,
+  previewTokenDestination,
+  resolveGameRules,
+  teamOf,
+  type GameRules,
+  type GameState,
+  type PlayerIndex,
+} from '@ludo/game-engine';
 import { AudioEngine } from '../AudioEngine';
 import { BASE_SOCKETS, BOARD_DESIGN } from './geometry';
 import {
@@ -37,12 +48,15 @@ export type BoardSceneState = {
   tokens: BoardToken[][];
   currentPlayer: number;
   localSeat: number;
+  actionSeat?: number;
   dice?: number | null;
   legal: number[];
   isMoving: boolean;
   reducedMotion: boolean;
   showCaptureHints: boolean;
   compactPawns: boolean;
+  rules?: GameRules;
+  capturedSeats?: boolean[];
 };
 
 type PawnKind = 'track' | 'cluster' | 'base' | 'goal';
@@ -184,6 +198,7 @@ export class BoardScene {
   private keyboardIndex = -1;
   private lockedUntil = 0;
   private lastActivation = 0;
+  private pointerPress: { x: number; y: number; seat: number; token: number } | null = null;
 
   private ready = false;
   private disposed = false;
@@ -281,6 +296,10 @@ export class BoardScene {
       return;
     }
 
+    if (!next.isMoving) {
+      this.lockedUntil = 0;
+    }
+
     const changes = diffTokens(previous.tokens, next.tokens);
     if (changes.length === 0) {
       // An unrelated React update (timer tick, chat, player panel): update
@@ -292,8 +311,13 @@ export class BoardScene {
 
     this.lockedUntil = 0;
 
-    const reduced = next.reducedMotion || prefersReducedMotion();
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    const reduced = next.reducedMotion || prefersReducedMotion() || isHidden;
     if (this.flight) {
+      if (isHidden) {
+        this.finishFlight();
+        return;
+      }
       // Keep the current flight; reconcile against the newest snapshot once it
       // lands instead of snapping or restarting.
       this.renderNow();
@@ -733,7 +757,29 @@ export class BoardScene {
           visible: true,
         };
 
-        sprite.on('pointertap', () => this.activatePawn(view));
+        sprite.on('pointerdown', (e) => {
+          this.pointerPress = {
+            x: e.global.x,
+            y: e.global.y,
+            seat: view.seat,
+            token: view.token,
+          };
+        });
+        sprite.on('pointertap', () => {
+          this.pointerPress = null;
+          this.activatePawn(view);
+        });
+        sprite.on('pointerupoutside', (e) => {
+          const press = this.pointerPress;
+          this.pointerPress = null;
+          if (!press || press.seat !== view.seat || press.token !== view.token) return;
+          if (Math.hypot(e.global.x - press.x, e.global.y - press.y) <= 18) {
+            this.activatePawn(view);
+          }
+        });
+        sprite.on('pointercancel', () => {
+          this.pointerPress = null;
+        });
         sprite.on('pointerover', () => {
           view.hover = true;
           this.updateLandingPreview();
@@ -772,24 +818,48 @@ export class BoardScene {
     return this.canAct() ? this.state!.legal.slice() : [];
   }
 
+  private effectiveTargetSeat(state: BoardSceneState): number {
+    return state.actionSeat !== undefined && state.actionSeat >= 0 ? state.actionSeat : state.localSeat;
+  }
+
+  private syncPawnPointerBox(pawn: PawnView): void {
+    const tex = pawn.sprite.texture;
+    const pad = pawn.legal && (pawn.kind === 'track' || pawn.kind === 'base') ? 0.72 : 0.52;
+    pawn.sprite.hitArea = new Rectangle(-tex.width * pad, -tex.height * pad, tex.width * pad * 2, tex.height * pad * 2);
+    pawn.sprite.zIndex = Math.round(pawn.restY * 10) + pawn.token + (pawn.legal ? 500 : 0);
+  }
+
   private computeThreatened(): Set<string> {
     const threatened = new Set<string>();
     const state = this.state;
     if (!state || !state.showCaptureHints || state.localSeat < 0) return threatened;
-    const myTokens = state.tokens[state.localSeat] || [];
+    const targetSeat = this.effectiveTargetSeat(state);
+    if (targetSeat < 0) return threatened;
+    const rules = resolveGameRules(state.rules);
+    const myTokens = state.tokens[targetSeat] || [];
     myTokens.forEach((pos, tokenIdx) => {
       if (pos.kind !== 'path') return;
-      const myCell = absoluteCell(state.localSeat as 0 | 1 | 2 | 3, pos.progress);
+      const myCell = absoluteCell(targetSeat as PlayerIndex, pos.progress);
       if (SAFE_CELLS.has(myCell)) return;
+      if (rules.pairFortress) {
+        let allies = 0;
+        for (const p of state.players) {
+          if (!isSameTeam(p.seat as PlayerIndex, targetSeat as PlayerIndex, rules)) continue;
+          allies += (state.tokens[p.seat] || []).filter(
+            (t) => t.kind === 'path' && absoluteCell(p.seat as PlayerIndex, t.progress) === myCell
+          ).length;
+        }
+        if (allies >= 2) return;
+      }
       state.players.forEach((player) => {
-        if (player.seat === state.localSeat) return;
+        if (isSameTeam(player.seat as PlayerIndex, targetSeat as PlayerIndex, rules)) return;
         (state.tokens[player.seat] || []).forEach((opponent) => {
           if (opponent.kind !== 'path' || opponent.progress >= 50) return;
-          const opponentCell = absoluteCell(player.seat as 0 | 1 | 2 | 3, opponent.progress);
+          const opponentCell = absoluteCell(player.seat as PlayerIndex, opponent.progress);
           let distance = (myCell - opponentCell + 52) % 52;
           if (distance === 0) distance = 52;
           if (distance >= 1 && distance <= 6 && opponent.progress + distance <= 50) {
-            threatened.add(`${state.localSeat}-${tokenIdx}`);
+            threatened.add(`${targetSeat}-${tokenIdx}`);
           }
         });
       });
@@ -814,6 +884,8 @@ export class BoardScene {
     const activeSeats = new Set(state.players.map((player) => player.seat));
     const canAct = this.canAct();
     const selectable = this.selectableTokens();
+    const targetSeat = this.effectiveTargetSeat(state);
+    const isTeam = resolveGameRules(state.rules).mode === 'team';
 
     this.pawns.forEach((pawn) => {
       const token = state.tokens[pawn.seat]?.[pawn.token];
@@ -821,19 +893,21 @@ export class BoardScene {
       pawn.visible = isActive;
       pawn.legal =
         canAct &&
-        pawn.seat === state.localSeat &&
+        pawn.seat === targetSeat &&
         selectable.includes(pawn.token);
       pawn.threatened = state.showCaptureHints && this.threatened.has(`${pawn.seat}-${pawn.token}`);
       pawn.selected = pawn.legal && this.keyboardIndex === pawn.token;
       pawn.sprite.visible = isActive || pawn.flying;
       pawn.sprite.eventMode = pawn.legal && !pawn.flying ? 'static' : 'none';
       pawn.sprite.cursor = pawn.legal ? 'pointer' : 'default';
+      this.syncPawnPointerBox(pawn);
     });
 
     // Yard hints and labels.
     this.badges.forEach((badge) => {
       const player = state.players.find((p) => p.seat === badge.seat);
-      this.updateBadge(badge, player ? player.name : 'VACANT', !!player);
+      const teamTag = player && isTeam ? (teamOf(player.seat as PlayerIndex) === 0 ? ' · A' : ' · B') : '';
+      this.updateBadge(badge, player ? `${player.name}${teamTag}` : 'VACANT', !!player);
     });
     this.inactiveVeils.forEach((veil, seat) => {
       veil.visible = !activeSeats.has(seat);
@@ -875,7 +949,32 @@ export class BoardScene {
       return;
     }
 
-    const dest = previewTokenDestination(cur, dice);
+    const engineState: GameState = {
+      players: state.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        seat: p.seat as PlayerIndex,
+      })),
+      tokens: state.tokens.map((ts) => ts.map((t) => ({ ...t }))),
+      currentPlayer: state.currentPlayer as PlayerIndex,
+      dice,
+      consecutiveSixes: 0,
+      status: 'playing',
+      winner: null,
+      rankings: [],
+      version: 0,
+      rules: state.rules,
+      capturedSeats: state.capturedSeats,
+    };
+
+    const outcome = previewMoveOutcome(
+      engineState,
+      state.currentPlayer as PlayerIndex,
+      previewPawn.token,
+      dice
+    );
+    const dest = outcome?.destination ?? previewTokenDestination(cur, dice, state.rules);
     if (!dest) {
       this.previewGraphic.visible = false;
       return;
@@ -891,27 +990,11 @@ export class BoardScene {
     const sx = previewPawn.restX;
     const sy = previewPawn.restY;
 
-    let isCapture = false;
-    let isSafe = false;
-    const isGoal = dest.kind === 'home' && dest.progress >= 6;
-    if (dest.kind === 'path') {
-      const cell = absoluteCell(previewPawn.seat as 0 | 1 | 2 | 3, dest.progress);
-      isSafe = SAFE_CELLS.has(cell);
-      if (!isSafe) {
-        for (const opp of state.players) {
-          if (opp.seat === previewPawn.seat) continue;
-          const oppTokens = state.tokens[opp.seat] || [];
-          if (
-            oppTokens.some(
-              (oppPos) => oppPos.kind === 'path' && absoluteCell(opp.seat as 0 | 1 | 2 | 3, oppPos.progress) === cell
-            )
-          ) {
-            isCapture = true;
-            break;
-          }
-        }
-      }
-    }
+    const isCapture = outcome?.isCapture ?? false;
+    const isFortressBlocked = outcome?.capturedFortressBlocked ?? false;
+    const isGoal = outcome?.isGoal ?? (dest.kind === 'home' && dest.progress >= 6);
+    const isSafe = outcome?.isSafe ?? false;
+    const isRisky = Boolean(outcome?.isThreatenedAfterMove && !isCapture && !isSafe);
 
     const g = this.previewGraphic;
     g.clear();
@@ -920,6 +1003,7 @@ export class BoardScene {
     const dx = tx - sx;
     const dy = ty - sy;
     const dist = Math.hypot(dx, dy);
+    const lineColor = isCapture ? 0xff4c61 : isFortressBlocked ? 0x38bdf8 : isRisky ? 0xf97316 : 0xffdf7a;
     if (dist > 28) {
       const steps = Math.max(3, Math.floor(dist / 26));
       for (let i = 1; i < steps; i += 2) {
@@ -927,11 +1011,21 @@ export class BoardScene {
         const u1 = Math.min(1, (i + 0.55) / steps);
         g.moveTo(sx + dx * u0, sy + dy * u0)
           .lineTo(sx + dx * u1, sy + dy * u1)
-          .stroke({ width: 4, color: isCapture ? 0xff4c61 : 0xffdf7a, alpha: 0.65 });
+          .stroke({ width: 4, color: lineColor, alpha: 0.65 });
       }
     }
 
-    const color = isCapture ? 0xff4356 : isGoal ? 0xffd76a : isSafe ? 0x2bd68b : 0xffc83d;
+    const color = isCapture
+      ? 0xff4356
+      : isFortressBlocked
+        ? 0x38bdf8
+        : isGoal
+          ? 0xffd76a
+          : isSafe
+            ? 0x2bd68b
+            : isRisky
+              ? 0xf97316
+              : 0xffc83d;
     g.circle(tx, ty, 38).fill({ color, alpha: isCapture ? 0.24 : 0.16 });
     g.circle(tx, ty, 38).stroke({ width: 5.5, color, alpha: 0.94 });
 
@@ -944,8 +1038,19 @@ export class BoardScene {
         .moveTo(tx, ty - rOut).lineTo(tx, ty - rIn)
         .moveTo(tx, ty + rIn).lineTo(tx, ty + rOut)
         .stroke({ width: 4.5, color: 0xffd6da, alpha: 0.96 });
+    } else if (isFortressBlocked) {
+      // Shield halo showing enemy Pair Fortress cannot be captured
+      g.circle(tx, ty, 47).stroke({ width: 3.5, color: 0xbae6fd, alpha: 0.88 });
     } else if (isGoal) {
       g.circle(tx, ty, 48).stroke({ width: 3.5, color: 0xfff3b8, alpha: 0.78 });
+    } else if (isRisky) {
+      // Subtle outer caution ring warning that an enemy is within 1-6 steps behind
+      const segments = 8;
+      for (let s = 0; s < segments; s++) {
+        const a0 = (s / segments) * Math.PI * 2;
+        const a1 = a0 + Math.PI / segments;
+        g.arc(tx, ty, 47, a0, a1).stroke({ width: 3, color: 0xfdba74, alpha: 0.85 });
+      }
     }
 
     g.visible = true;
@@ -1049,15 +1154,22 @@ export class BoardScene {
         const center = tokenPoint(leadToken, lead.seat, lead.token);
         const badge = this.stackBadges[stackBadgeIdx];
         stackBadgeIdx += 1;
-        const text = `×${count}`;
+        const rules = resolveGameRules(state.rules);
+        const isFortressCell =
+          rules.pairFortress &&
+          key.startsWith('track-') &&
+          leadToken.kind === 'path' &&
+          !SAFE_CELLS.has(absoluteCell(lead.seat as PlayerIndex, leadToken.progress)) &&
+          list.some((a, i) => list.some((b, j) => i !== j && isSameTeam(a.seat as PlayerIndex, b.seat as PlayerIndex, rules)));
+        const text = isFortressCell ? `🛡×${count}` : `×${count}`;
         if (badge.label.text !== text) badge.label.text = text;
         const pw = Math.max(30, badge.label.width + 13);
         const ph = 22;
         badge.bg.clear();
         badge.bg
           .roundRect(0, 0, pw, ph, ph / 2)
-          .fill(0x0c1e38)
-          .stroke({ width: 2.2, color: 0xf4bf37, alpha: 0.98 });
+          .fill(isFortressCell ? 0x0b2a3c : 0x0c1e38)
+          .stroke({ width: 2.2, color: isFortressCell ? 0x38bdf8 : 0xf4bf37, alpha: 0.98 });
         badge.label.position.set((pw - badge.label.width) / 2, (ph - badge.label.height) / 2 - 0.5);
         badge.container.position.set(center.x * 100 + 21, center.y * 100 - 42);
         badge.container.visible = true;
@@ -1077,7 +1189,7 @@ export class BoardScene {
 
     pawn.sprite.position.set(pawn.restX, pawn.restY);
     pawn.sprite.scale.set(pawn.baseScaleX, pawn.baseScaleY);
-    pawn.sprite.zIndex = Math.round(pawn.restY * 10) + pawn.token;
+    this.syncPawnPointerBox(pawn);
 
     pawn.glow.width = width * 1.9;
     pawn.glow.height = width * 1.9;
@@ -1290,6 +1402,7 @@ export class BoardScene {
     if (!flight) return;
 
     this.flight = null;
+    this.lockedUntil = 0;
     this.pawns.forEach((pawn) => {
       pawn.flying = false;
       pawn.sprite.rotation = 0;
@@ -1297,9 +1410,14 @@ export class BoardScene {
 
     if (flight.capture) AudioEngine.playExit();
 
-    this.lastTokens = this.state?.tokens ?? flight.targetTokens;
-    this.layoutResting();
+    this.lastTokens = flight.targetTokens;
+    // Reconcile any token changes queued during flight, lay out resting pawns,
+    // and re-evaluate legal clickability now that this.flight is settled.
     this.reconcile();
+    if (!this.flight) {
+      this.layoutResting();
+    }
+    this.applyPawnState();
     this.updateTicker();
     this.renderNow();
   }
@@ -1311,10 +1429,12 @@ export class BoardScene {
     const base = this.lastTokens ?? state.tokens;
     const changes = diffTokens(base, state.tokens);
     if (changes.length === 0) return;
-    const reduced = state.reducedMotion || prefersReducedMotion();
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    const reduced = state.reducedMotion || prefersReducedMotion() || isHidden;
     if (reduced) {
       this.lastTokens = state.tokens;
       this.layoutResting();
+      this.applyPawnState();
       return;
     }
     this.startFlight(changes, state.tokens);
@@ -1331,7 +1451,7 @@ export class BoardScene {
     if (now < this.lockedUntil) return;
     if (now - this.lastActivation < 220) return;
     this.lastActivation = now;
-    this.lockedUntil = now + 1600;
+    this.lockedUntil = now + 450;
     this.onActivate(tokenIdx);
   }
 
@@ -1483,6 +1603,7 @@ export class BoardScene {
     if (this.disposed || !this.ready) return;
     if (typeof document !== 'undefined' && document.hidden) {
       this.app.ticker.stop();
+      if (this.flight) this.finishFlight();
       return;
     }
     if (this.flight || this.effects.length > 0 || this.particles.length > 0 || this.needsPulse()) this.ensureTicker();
@@ -1537,7 +1658,8 @@ export class BoardScene {
       sample: (seat: number, token: number) => this.debugPawn(seat, token),
       activate: (seat: number, token: number) => {
         const pawn = this.pawns.find((p) => p.seat === seat && p.token === token);
-        if (!pawn || !pawn.legal || pawn.seat !== this.state?.localSeat) return false;
+        const expectedSeat = this.state ? this.effectiveTargetSeat(this.state) : -1;
+        if (!pawn || !pawn.legal || pawn.seat !== expectedSeat) return false;
         this.activateToken(token);
         return true;
       },

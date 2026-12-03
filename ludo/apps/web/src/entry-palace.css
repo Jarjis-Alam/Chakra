@@ -481,3 +481,171 @@ dialog.entry-palace-modal-card::backdrop {
     font-size: 0.78rem;
   }
 }
+
+/* Gameplay mode tabs & Pass-and-Play / Quick Match cards */
+.entry-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.entry-mode-tab {
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(242, 196, 90, 0.24);
+  background: rgba(8, 22, 46, 0.72);
+  color: #cbd5e1;
+  font-family: 'Sora', system-ui, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.entry-mode-tab.is-active {
+  background: linear-gradient(135deg, rgba(244, 191, 55, 0.26), rgba(217, 152, 24, 0.22));
+  border-color: rgba(244, 191, 55, 0.85);
+  color: #ffe8a3;
+  box-shadow: 0 0 12px rgba(244, 191, 55, 0.2);
+}
+
+.entry-variant-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.entry-variant-chip {
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 198, 224, 0.24);
+  background: rgba(12, 30, 56, 0.65);
+  color: #cbd5e1;
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.entry-variant-chip.is-active {
+  border-color: #f4bf37;
+  background: rgba(244, 191, 55, 0.2);
+  color: #ffe8a3;
+}
+
+.passplay-roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.passplay-seat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(9, 25, 50, 0.72);
+  border: 1px solid rgba(242, 196, 90, 0.2);
+}
+
+.passplay-seat-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.passplay-seat-input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 600;
+  outline: none;
+}
+
+.passplay-ai-toggle {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 198, 224, 0.3);
+  background: rgba(20, 46, 84, 0.7);
+  color: #cbd5e1;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.passplay-ai-toggle.is-bot {
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #bae6fd;
+  background: rgba(14, 116, 144, 0.36);
+}
+
+.quick-match-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quick-match-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quick-match-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.4px solid rgba(242, 196, 90, 0.35);
+  background: linear-gradient(155deg, rgba(16, 39, 75, 0.92), rgba(8, 22, 46, 0.95));
+  color: #f6eed9;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.quick-match-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(244, 191, 55, 0.9);
+}
+
+.quick-match-card strong {
+  font-size: 0.88rem;
+  color: #ffe399;
+}
+
+.quick-match-card span {
+  font-size: 0.74rem;
+  color: #b7c8e2;
+  line-height: 1.3;
+}
+
+.spectate-prompt-btn {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 11px;
+  border: 1.4px solid rgba(56, 189, 248, 0.72);
+  background: rgba(14, 65, 102, 0.45);
+  color: #e0f2fe;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+@media (max-width: 460px) {
+  .quick-match-grid,
+  .passplay-roster {
+    grid-template-columns: 1fr;
+  }
+}

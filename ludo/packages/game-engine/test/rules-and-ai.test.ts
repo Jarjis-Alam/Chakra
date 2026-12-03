@@ -1,12 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import {
   chooseBotMove,
+  effectiveActionSeat,
+  finishBlitzGame,
   initialState,
   legalTokens,
   moveToken,
   normalizeRules,
+  previewMoveOutcome,
   previewTokenDestination,
   roll,
+  shouldTriggerPitySix,
   startGame,
   type Player,
 } from '../src/index';
@@ -127,5 +131,133 @@ describe('house rules and AI bot engine helpers', () => {
       ],
     };
     expect(chooseBotMove(captureState, 1, 3)).toBe(0);
+  });
+
+  it('supports Team 2v2 peaceful overlap, partner assist after finish, and team victory', () => {
+    const fourPlayers = makePlayers(4);
+    let s = startGame(initialState(fourPlayers, 0, 30_000, { mode: 'team' }));
+
+    // Teammates seat 0 (Red) and seat 2 (Yellow): Yellow at abs cell 5 (yellow progress 31 => (26+31)%52 = 5)
+    s = {
+      ...s,
+      tokens: [
+        [{ kind: 'path', progress: 2 }, { kind: 'home', progress: 6 }, { kind: 'home', progress: 6 }, { kind: 'home', progress: 6 }],
+        [{ kind: 'base' }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }],
+        [{ kind: 'path', progress: 31 }, { kind: 'home', progress: 6 }, { kind: 'home', progress: 6 }, { kind: 'home', progress: 6 }],
+        [{ kind: 'base' }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }],
+      ],
+    };
+
+    // Red rolls 3 and lands on abs cell 5 where teammate Yellow sits -> NO capture!
+    const teamOverlap = moveToken({ ...s, dice: 3 }, 0, 0, 3);
+    expect(teamOverlap.captured).toBe(false);
+    expect(teamOverlap.state.tokens[2][0]).toEqual({ kind: 'path', progress: 31 });
+
+    // Now make Red seat 0 completely finished while partner Yellow seat 2 has 1 pawn at home(5)
+    const assistBase = {
+      ...s,
+      currentPlayer: 0 as const,
+      dice: 1,
+      rankings: [0 as const],
+      tokens: [
+        [{ kind: 'home', progress: 6 }, { kind: 'home', progress: 6 }, { kind: 'home', progress: 6 }, { kind: 'home', progress: 6 }],
+        [{ kind: 'base' }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }],
+        [{ kind: 'home', progress: 5 }, { kind: 'home', progress: 6 }, { kind: 'home', progress: 6 }, { kind: 'home', progress: 6 }],
+        [{ kind: 'base' }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }],
+      ],
+    };
+    expect(effectiveActionSeat(assistBase, 0)).toBe(2);
+    expect(legalTokens(assistBase, 0, 1)).toEqual([0]);
+    const finishRes = moveToken(assistBase, 0, 0, 1);
+    expect(finishRes.winner).toBe(true);
+    expect(finishRes.state.status).toBe('finished');
+    expect(finishRes.state.winningTeam).toBe(0);
+    expect(finishRes.state.rankings).toEqual([0, 2]);
+  });
+
+  it('tracks Royal Blitz points and resolves timer expiration rankings', () => {
+    let s = startGame(initialState(makePlayers(2), 0, 30_000, { mode: 'blitz', blitzDurationMs: 120_000 }), 1000);
+    expect(s.scores).toEqual([0, 0, 0, 0]);
+    expect(s.blitzEndsAt).toBe(121_000);
+
+    // Seat 0 deploys (+2) then advances 4 (+4) and captures seat 1 (+25)
+    s = moveToken(roll(s, 0, 6, 2000), 0, 0, 6, 2000).state;
+    expect(s.scores?.[0]).toBe(2);
+
+    s = {
+      ...s,
+      tokens: [
+        [{ kind: 'path', progress: 11 }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }],
+        [{ kind: 'path', progress: 2 }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }], // abs 15
+        [],
+        [],
+      ],
+    };
+    const cap = moveToken(roll(s, 0, 4, 3000), 0, 0, 4, 3000);
+    expect(cap.captured).toBe(true);
+    expect(cap.state.scores?.[0]).toBe(2 + 4 + 25);
+
+    const ended = finishBlitzGame(cap.state, 121_000);
+    expect(ended.status).toBe('finished');
+    expect(ended.winner).toBe(0);
+    expect(ended.rankings).toEqual([0, 1]);
+  });
+
+  it('shields stacked pairs with pairFortress and reports fortress preview outcome', () => {
+    let s = startGame(initialState(makePlayers(2), 0, 30_000, { pairFortress: true }));
+    s = {
+      ...s,
+      currentPlayer: 0 as const,
+      dice: 4,
+      tokens: [
+        [{ kind: 'path', progress: 11 }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }],
+        [{ kind: 'path', progress: 2 }, { kind: 'path', progress: 2 }, { kind: 'base' }, { kind: 'base' }], // 2 green on cell 15
+        [],
+        [],
+      ],
+    };
+
+    const preview = previewMoveOutcome(s, 0, 0, 4);
+    expect(preview?.isCapture).toBe(false);
+    expect(preview?.capturedFortressBlocked).toBe(true);
+
+    const moved = moveToken(s, 0, 0, 4);
+    expect(moved.captured).toBe(false);
+    expect(moved.state.tokens[1][0]).toEqual({ kind: 'path', progress: 2 });
+    expect(moved.state.tokens[1][1]).toEqual({ kind: 'path', progress: 2 });
+  });
+
+  it('supports deployOnOneOrSix, configurable homeBonusRoll, pitySixThreshold, and bot difficulties', () => {
+    const depState = startGame(initialState(makePlayers(2), 0, 30_000, { deployOnOneOrSix: true, homeBonusRoll: false }));
+    expect(legalTokens(depState, 0, 1)).toEqual([0, 1, 2, 3]);
+    expect(previewTokenDestination({ kind: 'base' }, 1, depState.rules)).toEqual({ kind: 'path', progress: 0 });
+
+    const noBonusHome = {
+      ...depState,
+      currentPlayer: 0 as const,
+      dice: 1,
+      tokens: [
+        [{ kind: 'home', progress: 5 }, { kind: 'path', progress: 2 }, { kind: 'base' }, { kind: 'base' }],
+        [{ kind: 'base' }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }],
+        [],
+        [],
+      ],
+    };
+    const homeMove = moveToken(noBonusHome, 0, 0, 1);
+    expect(homeMove.pawnReachedHome).toBe(true);
+    expect(homeMove.state.currentPlayer).toBe(1); // turn passed because homeBonusRoll: false
+
+    // Pity-Six dead rolls tracker
+    let pity = startGame(initialState(makePlayers(2), 0, 30_000, { pitySixThreshold: 3 }));
+    pity = roll(pity, 0, 2); // seat 0 deadRolls = 1, passes to 1
+    pity = roll(pity, 1, 2); // seat 1 deadRolls = 1, passes to 0
+    pity = roll(pity, 0, 3); // seat 0 deadRolls = 2
+    pity = roll(pity, 1, 3);
+    pity = roll(pity, 0, 4); // seat 0 deadRolls = 3 -> pity 6 armed
+    expect(shouldTriggerPitySix(pity, 0)).toBe(true);
+
+    // Bot difficulties
+    const hunterChoice = chooseBotMove(pity, 0, 6, 'hunter');
+    expect([0, 1, 2, 3]).toContain(hunterChoice);
   });
 });

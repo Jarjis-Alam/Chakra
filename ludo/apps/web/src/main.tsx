@@ -1,7 +1,29 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io, Socket } from 'socket.io-client';
-import { DEFAULT_TURN_DURATION_MS, legalTokens, normalizeRules, TURN_DURATION_OPTIONS, type GameRules } from '@ludo/game-engine';
+import {
+  chooseBotMove,
+  DEFAULT_BLITZ_DURATION_MS,
+  DEFAULT_TURN_DURATION_MS,
+  effectiveActionSeat,
+  finishBlitzGame,
+  forfeitTurn,
+  initialState,
+  legalTokens,
+  moveToken as engineMoveToken,
+  normalizeRules,
+  resolveGameRules,
+  roll as engineRoll,
+  shouldTriggerPitySix,
+  startGame,
+  teamOf,
+  TURN_DURATION_OPTIONS,
+  type BotDifficulty,
+  type GameMode,
+  type GameRules,
+  type GameState,
+  type PlayerIndex,
+} from '@ludo/game-engine';
 import { AudioEngine } from './AudioEngine';
 import { Board2D } from './Board2D';
 import { DiceFaceSVG, DiceRoller } from './DiceRoller';
@@ -119,7 +141,29 @@ type ClientPlayer = {
   seat: number;
   connected?: boolean;
   isBot?: boolean;
+  botDifficulty?: BotDifficulty;
   avatarId?: string;
+};
+
+type DailyQuestItem = {
+  questDate: string;
+  key: 'daily_skirmish' | 'daily_hunter' | 'daily_victor';
+  title: string;
+  description: string;
+  progress: number;
+  target: number;
+  xpBonus: number;
+  completed: boolean;
+  claimed: boolean;
+};
+
+type MatchAwardItem = {
+  key: 'hunter' | 'fortress' | 'lucky_sixes' | 'blitz_mvp';
+  title: string;
+  description: string;
+  seat: number;
+  playerName: string;
+  xpBonus: number;
 };
 
 type PlayerStatsRecord = {
@@ -137,6 +181,7 @@ type PlayerStatsRecord = {
 type TableReaction = {
   id: string;
   seat: number;
+  isSpectator?: boolean;
   playerId: string;
   playerName: string;
   reactionId: string;
@@ -155,7 +200,7 @@ const TABLE_REACTION_PRESETS = [
 ] as const;
 
 type LastNotice = {
-  type: 'timeout' | 'three_sixes' | 'auto_pass' | 'extra_turn' | 'podium_finish' | 'auto_move';
+  type: 'timeout' | 'three_sixes' | 'auto_pass' | 'extra_turn' | 'podium_finish' | 'auto_move' | 'blitz_end' | 'pity_six';
   seat: number;
   message: string;
   timestamp: number;
@@ -176,6 +221,13 @@ type Snapshot = {
   turnDurationMs?: number;
   rules?: GameRules;
   capturedSeats?: boolean[];
+  scores?: number[];
+  blitzEndsAt?: number | null;
+  deadRolls?: number[];
+  winningTeam?: 0 | 1 | null;
+  autopilotSeats?: boolean[];
+  spectatorCount?: number;
+  awards?: MatchAwardItem[];
   rematchReadyIds?: string[];
   /** Per-match counters for the victory screen; absent on legacy/mock snapshots. */
   matchStats?: {
@@ -680,8 +732,32 @@ function App() {
   const [accountType, setAccountType] = useState<AccountType>('guest');
   const [accountProfile, setAccountProfile] = useState<PlayerProfileAccount | null>(null);
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
+  const [dailyQuests, setDailyQuests] = useState<DailyQuestItem[]>([]);
+  const [claimingQuestKey, setClaimingQuestKey] = useState<string | null>(null);
   const [matchHistory, setMatchHistory] = useState<MatchHistoryItem[]>([]);
   const [activeMatch, setActiveMatch] = useState<ActiveMatchInfo | null>(null);
+  const [quickMatchSheetOpen, setQuickMatchSheetOpen] = useState(false);
+  const [queueState, setQueueState] = useState<{
+    queued: boolean;
+    mode: GameMode;
+    targetCount: 2 | 4;
+    waitingCount: number;
+    waitEndsAt?: number;
+    serverNow?: number;
+  } | null>(null);
+  const [queueSecondsLeft, setQueueSecondsLeft] = useState(0);
+  const [blitzSecondsLeft, setBlitzSecondsLeft] = useState(0);
+  const [isSpectating, setIsSpectating] = useState(false);
+  const [spectatePromptCode, setSpectatePromptCode] = useState<string | null>(null);
+  const [createFlowMode, setCreateFlowMode] = useState<'online' | 'arena' | 'passplay'>('online');
+  const [selectedGameMode, setSelectedGameMode] = useState<GameMode>('classic');
+  const [arenaSize, setArenaSize] = useState<2 | 4>(4);
+  const [lobbyBotDifficulty, setLobbyBotDifficulty] = useState<BotDifficulty>('balanced');
+  const [localMatchState, setLocalMatchState] = useState<GameState | null>(null);
+  const [localUndoStack, setLocalUndoStack] = useState<GameState[]>([]);
+  const [localPassCount, setLocalPassCount] = useState<2 | 3 | 4>(2);
+  const [localPassNames, setLocalPassNames] = useState<string[]>(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
+  const [localPassBots, setLocalPassBots] = useState<boolean[]>([false, false, false, false]);
   const [linkConflict, setLinkConflict] = useState<LinkConflictData | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -790,6 +866,7 @@ function App() {
           if (res.profile) setAccountProfile(res.profile);
           if (res.profile?.accountType) setAccountType(res.profile.accountType);
           if (Array.isArray(res.achievements)) setAchievements(res.achievements);
+          if (Array.isArray(res.dailyQuests)) setDailyQuests(res.dailyQuests);
           if (Array.isArray(res.matchHistory)) setMatchHistory(res.matchHistory);
           if ('activeMatch' in res) setActiveMatch(res.activeMatch || null);
         }
@@ -891,6 +968,7 @@ function App() {
   useEffect(() => {
     if (snapshot?.status !== 'playing') {
       setTurnTimeLeft(0);
+      setBlitzSecondsLeft(0);
       return;
     }
 
@@ -898,15 +976,44 @@ function App() {
     let lastResyncAt = 0;
 
     const updateCountdown = () => {
+      if (snapshot.blitzEndsAt) {
+        const blitzRemMs = snapshot.blitzEndsAt - (Date.now() + clockSkewMs);
+        setBlitzSecondsLeft(Math.max(0, Math.ceil(blitzRemMs / 1000)));
+        if (localMatchState && blitzRemMs <= 0 && localMatchState.status === 'playing') {
+          const finished = finishBlitzGame(localMatchState, Date.now());
+          setLocalMatchState(finished);
+          setSnapshot((prev) => (prev ? { ...toLocalSnapshot(finished, prev.roomCode), matchStats: prev.matchStats } : prev));
+          return;
+        }
+      } else {
+        setBlitzSecondsLeft(0);
+      }
+
       if (typeof snapshot.turnExpiresAt !== 'number') {
         setTurnTimeLeft(0);
         return;
       }
       const remainingMs = snapshot.turnExpiresAt - (Date.now() + clockSkewMs);
       setTurnTimeLeft(Math.max(0, Math.ceil(remainingMs / 1000)));
-      if (remainingMs <= 0 && socket.connected && Date.now() - lastResyncAt > 1500) {
+      if (!localMatchState && remainingMs <= 0 && socket.connected && Date.now() - lastResyncAt > 1500) {
         lastResyncAt = Date.now();
         socket.emit('request_game_state', snapshot.roomCode);
+      } else if (localMatchState && remainingMs <= 0 && localMatchState.status === 'playing') {
+        // Local timeout auto-play/forfeit so Blitz and timed Pass & Play advance smoothly
+        let next = localMatchState;
+        if (next.dice !== null) {
+          const legalNow = legalTokens(next, next.currentPlayer, next.dice);
+          if (legalNow.length > 0) {
+            const pick = legalNow[Math.floor(Math.random() * legalNow.length)];
+            next = engineMoveToken(next, next.currentPlayer, pick, next.dice, Date.now()).state;
+          } else {
+            next = forfeitTurn(next, undefined, Date.now());
+          }
+        } else {
+          next = forfeitTurn(next, undefined, Date.now());
+        }
+        setLocalMatchState(next);
+        setSnapshot((prev) => (prev ? { ...toLocalSnapshot(next, prev.roomCode), matchStats: prev.matchStats } : prev));
       }
     };
 
@@ -916,11 +1023,28 @@ function App() {
   }, [
     snapshot?.status,
     snapshot?.turnExpiresAt,
+    snapshot?.blitzEndsAt,
     snapshot?.serverNow,
     snapshot?.currentPlayer,
     snapshot?.version,
     snapshot?.roomCode,
+    localMatchState,
   ]);
+
+  useEffect(() => {
+    if (!queueState?.queued || !queueState.waitEndsAt) {
+      setQueueSecondsLeft(0);
+      return;
+    }
+    const skew = typeof queueState.serverNow === 'number' ? queueState.serverNow - Date.now() : 0;
+    const tick = () => {
+      const rem = queueState.waitEndsAt! - (Date.now() + skew);
+      setQueueSecondsLeft(Math.max(0, Math.ceil(rem / 1000)));
+    };
+    tick();
+    const iv = window.setInterval(tick, 250);
+    return () => window.clearInterval(iv);
+  }, [queueState]);
 
   // Locked phones suspend timers and sockets, so on return pull the authoritative
   // snapshot: the countdown, current turn and dice state must never be stale.
@@ -971,6 +1095,12 @@ function App() {
       }
     };
     const onTableReaction = (data: TableReaction) => {
+      if (data.isSpectator || data.seat < 0) {
+        const specText = `${data.emoji} ${data.playerName}: ${data.label}`;
+        setActivityNotice(specText);
+        window.setTimeout(() => setActivityNotice((cur) => (cur === specText ? null : cur)), 2600);
+        return;
+      }
       setSeatReactions((prev) => ({ ...prev, [data.seat]: data }));
       if (reactionTimersRef.current[data.seat]) {
         window.clearTimeout(reactionTimersRef.current[data.seat]);
@@ -1225,6 +1355,7 @@ function App() {
         if (data.profile.accountType) {
           setAccountType(data.profile.accountType);
           if (data.profile.accountType === 'google') {
+            if (data.profile.id) setSessionId(data.profile.id);
             setAuthLoading(false);
           }
         }
@@ -1239,6 +1370,9 @@ function App() {
       }
       if (Array.isArray(data.achievements)) {
         setAchievements(data.achievements);
+      }
+      if (Array.isArray(data.dailyQuests)) {
+        setDailyQuests(data.dailyQuests);
       }
       if (Array.isArray(data.matchHistory)) {
         setMatchHistory(data.matchHistory);
@@ -1380,10 +1514,30 @@ function App() {
     const onDisconnect = () => {
       wasDisconnectedRef.current = true;
       setConnected(false);
+      setRolling(false);
+      setIsMoving(false);
     };
     const onConnectError = () => {
       setConnected(false);
       setMessage('Connecting to game server…');
+    };
+
+    const onQueueStatus = (data: any) => {
+      if (!data?.queued) {
+        setQueueState(null);
+      } else {
+        setQueueState(data);
+      }
+    };
+    const onPublicMatchFound = (data: any) => {
+      setQueueState(null);
+      setQuickMatchSheetOpen(false);
+      setEntryMode(null);
+      setInfoSheet(null);
+      setIsSpectating(false);
+      if (data?.roomCode) localStorage.setItem('ludo-room', data.roomCode);
+      if (data?.state) setSnapshot(data.state);
+      setMessage('');
     };
 
     socket.on('session', handleSession);
@@ -1399,6 +1553,8 @@ function App() {
     socket.on('table_reaction', onTableReaction);
     socket.on('player_disconnected', onPlayerDisconnect);
     socket.on('player_reconnected', onPlayerReconnect);
+    socket.on('public_queue_status', onQueueStatus);
+    socket.on('public_match_found', onPublicMatchFound);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('connect_error', onConnectError);
@@ -1499,6 +1655,8 @@ function App() {
       socket.off('table_reaction', onTableReaction);
       socket.off('player_disconnected', onPlayerDisconnect);
       socket.off('player_reconnected', onPlayerReconnect);
+      socket.off('public_queue_status', onQueueStatus);
+      socket.off('public_match_found', onPublicMatchFound);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
@@ -1544,15 +1702,187 @@ function App() {
   const openEntry = (mode: 'create' | 'join') => {
     triggerHaptic('light');
     setMessage('');
+    setSpectatePromptCode(null);
+    if (mode === 'create') setCreateFlowMode('online');
     setEntryMode(mode);
   };
 
+  const toLocalSnapshot = (gs: GameState, code = 'LOCAL1'): Snapshot => ({
+    ...gs,
+    lastNotice: gs.lastNotice ?? undefined,
+    tokens: gs.tokens.map((row) =>
+      row.map((t) => ({ kind: t.kind, progress: 'progress' in t ? t.progress : 0 }))
+    ),
+    roomCode: code,
+    host: gs.players[0]?.id || 'local_0',
+    turnExpiresAt: gs.turnExpiresAt ?? null,
+    serverNow: Date.now(),
+    matchStats: snapshotRef.current?.matchStats ?? { startedAt: Date.now(), rolls: 0, captures: 0, safeMoves: 0 },
+    rematchReadyIds: gs.players.map((p) => p.id),
+  });
+
+  const applyLocalTurnAudioAndEffects = (prev: GameState, next: GameState, outcome?: { captured?: boolean; pawnReachedHome?: boolean; finished?: boolean; winner?: boolean }) => {
+    if (outcome?.captured) {
+      AudioEngine.playCapture();
+      triggerHaptic('heavy');
+      const attacker = prev.players.find((p) => p.seat === prev.currentPlayer);
+      setElimination({
+        id: Date.now() + Math.random(),
+        attackerColor: attacker?.color || 'red',
+        victimColor: 'blue',
+      });
+      if (eliminationTimerRef.current) window.clearTimeout(eliminationTimerRef.current);
+      eliminationTimerRef.current = window.setTimeout(() => setElimination(null), 2100);
+    } else if (outcome?.winner || outcome?.finished) {
+      AudioEngine.playWin();
+      triggerHaptic('success');
+    } else if (outcome?.pawnReachedHome) {
+      AudioEngine.playHome();
+      triggerHaptic('success');
+    } else {
+      AudioEngine.playMove();
+    }
+  };
+
+  const startPassAndPlayMatch = () => {
+    const count = selectedGameMode === 'team' ? 4 : localPassCount;
+    const rules = normalizeRules({
+      mode: selectedGameMode,
+      ...(selectedGameMode === 'blitz' ? { blitzDurationMs: DEFAULT_BLITZ_DURATION_MS } : {}),
+    });
+    const palette = ['red', 'green', 'yellow', 'blue'];
+    const players = Array.from({ length: count }, (_, idx) => ({
+      id: `local_${idx}`,
+      name: (localPassNames[idx] || '').trim() || `Player ${idx + 1}`,
+      color: palette[idx],
+      seat: idx as PlayerIndex,
+      isBot: selectedGameMode === 'team' && idx >= 2 ? localPassBots[idx] : localPassBots[idx],
+      botDifficulty: lobbyBotDifficulty,
+      avatarId: AVATAR_OPTIONS[idx % AVATAR_OPTIONS.length]?.id || 'raja',
+      connected: true,
+    }));
+    const started = startGame(initialState(players, 0, DEFAULT_TURN_DURATION_MS, rules), Date.now());
+    setIsSpectating(false);
+    setQuickMatchSheetOpen(false);
+    setEntryMode(null);
+    setInfoSheet(null);
+    setLocalUndoStack([]);
+    setLocalMatchState(started);
+    setSessionId(players[0].id);
+    setSnapshot(toLocalSnapshot(started));
+    setMessage('');
+  };
+
+  const undoLocalMove = () => {
+    if (!localMatchState || localUndoStack.length === 0) return;
+    const prev = localUndoStack[localUndoStack.length - 1];
+    setLocalUndoStack((stack) => stack.slice(0, -1));
+    const refreshed: GameState = {
+      ...prev,
+      turnExpiresAt: Date.now() + (prev.turnDurationMs || DEFAULT_TURN_DURATION_MS),
+    };
+    setLocalMatchState(refreshed);
+    setSnapshot(toLocalSnapshot(refreshed));
+    setRolling(false);
+    setIsMoving(false);
+    triggerHaptic('light');
+    setMessage('Undid last move.');
+    window.setTimeout(() => setMessage((m) => (m === 'Undid last move.' ? '' : m)), 1600);
+  };
+
+  useEffect(() => {
+    if (!localMatchState || localMatchState.status !== 'playing') return;
+    const active = localMatchState.players.find((p) => p.seat === localMatchState.currentPlayer);
+    if (!active?.isBot) return;
+
+    const timer = window.setTimeout(() => {
+      let current = localMatchState;
+      if (current.dice === null) {
+        const value = shouldTriggerPitySix(current, active.seat) ? 6 : 1 + Math.floor(Math.random() * 6);
+        AudioEngine.playDiceRoll();
+        setLastDice(value);
+        current = engineRoll(current, active.seat, value, Date.now());
+        setLocalMatchState(current);
+        setSnapshot((prevSnap) => (prevSnap ? { ...toLocalSnapshot(current), matchStats: prevSnap.matchStats } : toLocalSnapshot(current)));
+        return;
+      }
+      const chosen = chooseBotMove(current, active.seat, current.dice, active.botDifficulty ?? lobbyBotDifficulty);
+      if (chosen !== null) {
+        const res = engineMoveToken(current, active.seat, chosen, current.dice, Date.now());
+        applyLocalTurnAudioAndEffects(current, res.state, res);
+        setLocalMatchState(res.state);
+        setSnapshot((prevSnap) => (prevSnap ? { ...toLocalSnapshot(res.state), matchStats: prevSnap.matchStats } : toLocalSnapshot(res.state)));
+      } else {
+        const next = forfeitTurn(current, undefined, Date.now());
+        setLocalMatchState(next);
+        setSnapshot((prevSnap) => (prevSnap ? { ...toLocalSnapshot(next), matchStats: prevSnap.matchStats } : toLocalSnapshot(next)));
+      }
+    }, 520);
+    return () => window.clearTimeout(timer);
+  }, [localMatchState, lobbyBotDifficulty]);
+
+  const joinPublicQueue = (mode: GameMode = selectedGameMode, count: 2 | 4 = arenaSize) => {
+    if (isCreating) return;
+    const displayName = name.trim() || 'Jarvis';
+    setIsSpectating(false);
+    setLocalMatchState(null);
+    setQuickMatchSheetOpen(false);
+    setEntryMode(null);
+    setMessage('');
+    connect();
+    socket.emit(
+      'join_public_queue',
+      { mode, playerCount: mode === 'team' ? 4 : count, name: displayName, avatarId },
+      (res: any) => {
+        if (!res?.ok) {
+          setMessage(res?.error || 'Could not join public queue.');
+          return;
+        }
+        if (res.queued) {
+          setQueueState(res);
+        } else if (res.roomCode && res.state) {
+          localStorage.setItem('ludo-room', res.roomCode);
+          setQueueState(null);
+          setSnapshot(res.state);
+        }
+      }
+    );
+  };
+
+  const cancelPublicQueue = () => {
+    setQueueState(null);
+    if (socket.connected) socket.emit('leave_public_queue', {});
+  };
+
+  const fillQueueWithBotsNow = () => {
+    if (!socket.connected) return;
+    socket.emit('match_now_with_bots', {}, (res: any) => {
+      setQueueState(null);
+      if (res?.ok && res.state) {
+        localStorage.setItem('ludo-room', res.roomCode);
+        setSnapshot(res.state);
+      } else if (res?.error) {
+        setMessage(res.error);
+      }
+    });
+  };
+
   const create = () => {
+    if (createFlowMode === 'passplay') {
+      startPassAndPlayMatch();
+      return;
+    }
+    if (createFlowMode === 'arena') {
+      joinPublicQueue(selectedGameMode, arenaSize);
+      return;
+    }
     if (isCreating) return;
     if (!canJoin) {
       setMessage('Please enter a display name (1–16 characters).');
       return;
     }
+    setIsSpectating(false);
+    setLocalMatchState(null);
     setIsCreating(true);
     setMessage('Creating private room…');
     connect();
@@ -1562,7 +1892,8 @@ function App() {
       setMessage('Connecting to server… Please try again in a moment');
     }, 10000);
 
-    socket.emit('create_room', { name: name.trim(), avatarId }, (result: any) => {
+    const rules = selectedGameMode !== 'classic' ? normalizeRules({ mode: selectedGameMode }) : undefined;
+    socket.emit('create_room', { name: name.trim(), avatarId, ...(rules ? { rules } : {}) }, (result: any) => {
       clearTimeout(timeout);
       setIsCreating(false);
       if (!result?.ok) {
@@ -1577,9 +1908,14 @@ function App() {
     });
   };
 
-  const startSoloMatch = () => {
+  const startSoloMatch = (modeOverride?: GameMode, difficultyOverride?: BotDifficulty) => {
     if (isCreating) return;
     const displayName = name.trim() || 'Jarvis';
+    const mode = modeOverride ?? 'classic';
+    const difficulty = difficultyOverride ?? lobbyBotDifficulty;
+    setIsSpectating(false);
+    setLocalMatchState(null);
+    setQuickMatchSheetOpen(false);
     setIsCreating(true);
     setMessage('Starting Solo vs Chakra AI…');
     connect();
@@ -1589,9 +1925,10 @@ function App() {
       setMessage('Connecting to server… Please try again in a moment');
     }, 10000);
 
+    const rules = mode !== 'classic' ? normalizeRules({ mode }) : undefined;
     socket.emit(
       'create_solo_room',
-      { name: displayName, avatarId, botCount: 3 },
+      { name: displayName, avatarId, botCount: 3, botDifficulty: difficulty, ...(rules ? { rules } : {}) },
       (result: any) => {
         clearTimeout(timeout);
         setIsCreating(false);
@@ -1670,6 +2007,7 @@ function App() {
       if (data.profile) {
         setAccountProfile(data.profile);
         setAccountType('google');
+        if (data.profile.id) setSessionId(data.profile.id);
         if (data.profile.username && data.profile.username !== 'Guest') setName(data.profile.username);
         if (data.profile.avatarId) setAvatarId(resolveAvatarId(data.profile.avatarId));
       }
@@ -1724,8 +2062,11 @@ function App() {
     setAccountType('guest');
     setAccountProfile(null);
     setAchievements([]);
+    setDailyQuests([]);
     setMatchHistory([]);
     setActiveMatch(null);
+    setIsSpectating(false);
+    setLocalMatchState(null);
     setMyStats(null);
     localStorage.removeItem('ludo-room');
     if (socket.connected) {
@@ -1769,6 +2110,9 @@ function App() {
       setMessage('Please enter a valid 6-character room code.');
       return;
     }
+    setSpectatePromptCode(null);
+    setIsSpectating(false);
+    setLocalMatchState(null);
     setIsJoining(true);
     setMessage('Entering salon table…');
     connect();
@@ -1778,11 +2122,16 @@ function App() {
       setMessage('Connecting to server… Please verify code and try again.');
     }, 10000);
 
-    socket.emit('join_room', { roomCode: roomInput.trim().toUpperCase(), name: name.trim(), avatarId }, (result: any) => {
+    const codeUpper = roomInput.trim().toUpperCase();
+    socket.emit('join_room', { roomCode: codeUpper, name: name.trim(), avatarId }, (result: any) => {
       clearTimeout(timeout);
       setIsJoining(false);
       if (!result?.ok) {
-        setMessage(result?.error || 'Unable to join room. Verify the code.');
+        const errText = String(result?.error || 'Unable to join room. Verify the code.');
+        setMessage(errText);
+        if (/full|started/i.test(errText)) {
+          setSpectatePromptCode(codeUpper);
+        }
         return;
       }
       localStorage.setItem('ludo-room', result.roomCode);
@@ -1793,7 +2142,43 @@ function App() {
     });
   };
 
+  const spectateRoom = (code: string) => {
+    if (!code || isJoining) return;
+    setIsJoining(true);
+    connect();
+    socket.emit(
+      'spectate_room',
+      { roomCode: code.trim().toUpperCase(), name: name.trim() || 'Spectator', avatarId },
+      (res: any) => {
+        setIsJoining(false);
+        if (!res?.ok || !res.state) {
+          setMessage(res?.error || 'Could not join as spectator.');
+          return;
+        }
+        setSpectatePromptCode(null);
+        setIsSpectating(Boolean(res.spectating));
+        setEntryMode(null);
+        setInfoSheet(null);
+        setSnapshot(res.state);
+        setMessage('');
+      }
+    );
+  };
+
   const leave = () => {
+    if (localMatchState) {
+      setLocalMatchState(null);
+      setLocalUndoStack([]);
+      setShareModalOpen(false);
+      setSettingsModalOpen(false);
+      setActivityFeedOpen(false);
+      setRolling(false);
+      setIsMoving(false);
+      setSnapshot(null);
+      setMessage('');
+      return;
+    }
+    setIsSpectating(false);
     if (snapshot)
       socket.emit('leave_room', snapshot.roomCode, () => {
         localStorage.removeItem('ludo-room');
@@ -1834,6 +2219,16 @@ function App() {
 
   const rematch = () => {
     if (!snapshot || rematching) return;
+    if (localMatchState) {
+      const restarted = startGame(
+        initialState(localMatchState.players, localMatchState.version, localMatchState.turnDurationMs, localMatchState.rules),
+        Date.now()
+      );
+      setLocalUndoStack([]);
+      setLocalMatchState(restarted);
+      setSnapshot(toLocalSnapshot(restarted));
+      return;
+    }
     setRematching(true);
     setMessage('Starting rematch…');
     socket.emit(
@@ -1872,7 +2267,7 @@ function App() {
 
   const addBot = () => {
     if (!snapshot) return;
-    socket.emit('add_bot', { roomCode: snapshot.roomCode }, (result: any) => {
+    socket.emit('add_bot', { roomCode: snapshot.roomCode, botDifficulty: lobbyBotDifficulty }, (result: any) => {
       if (result?.state) setSnapshot(result.state);
       if (!result?.ok && result?.error) setMessage(result.error);
     });
@@ -1880,9 +2275,44 @@ function App() {
 
   const fillBots = () => {
     if (!snapshot) return;
-    socket.emit('fill_bots', { roomCode: snapshot.roomCode }, (result: any) => {
+    socket.emit('fill_bots', { roomCode: snapshot.roomCode, botDifficulty: lobbyBotDifficulty }, (result: any) => {
       if (result?.state) setSnapshot(result.state);
       if (!result?.ok && result?.error) setMessage(result.error);
+    });
+  };
+
+  const updateLobbyBotDifficulty = (diff: BotDifficulty) => {
+    setLobbyBotDifficulty(diff);
+    if (!snapshot) return;
+    if (snapshot.players.some((p) => p.isBot)) {
+      socket.emit('set_bot_difficulty', { roomCode: snapshot.roomCode, botDifficulty: diff }, (result: any) => {
+        if (result?.state) setSnapshot(result.state);
+      });
+    }
+  };
+
+  const resumeFromAfk = () => {
+    if (!snapshot || localMatchState) return;
+    socket.emit('resume_from_afk', { roomCode: snapshot.roomCode }, (res: any) => {
+      if (res?.state) setSnapshot(res.state);
+    });
+  };
+
+  const claimDailyQuest = (questKey: DailyQuestItem['key']) => {
+    if (!socket.connected || claimingQuestKey) return;
+    setClaimingQuestKey(questKey);
+    socket.emit('claim_daily_quest', { key: questKey }, (res: any) => {
+      setClaimingQuestKey(null);
+      if (!res?.ok) {
+        if (res?.error) setMessage(res.error);
+        return;
+      }
+      AudioEngine.playSix();
+      triggerHaptic('success');
+      if (res.profile) setAccountProfile(res.profile);
+      if (res.stats) setMyStats(res.stats);
+      if (Array.isArray(res.achievements)) setAchievements(res.achievements);
+      if (Array.isArray(res.dailyQuests)) setDailyQuests(res.dailyQuests);
     });
   };
 
@@ -1904,13 +2334,53 @@ function App() {
 
   const rollDice = () => {
     if (!snapshot || rolling) return;
+    if (localMatchState) {
+      if (localMatchState.status !== 'playing' || localMatchState.dice !== null) return;
+      const curSeat = localMatchState.currentPlayer;
+      const activeP = localMatchState.players.find((p) => p.seat === curSeat);
+      if (activeP?.isBot) return;
+      triggerHaptic('medium');
+      AudioEngine.playDiceRoll();
+      const val = shouldTriggerPitySix(localMatchState, curSeat) ? 6 : 1 + Math.floor(Math.random() * 6);
+      setLastDice(val);
+      setRolling(true);
+      const rolled = engineRoll(localMatchState, curSeat, val, Date.now());
+      const rolledMoves = rolled.dice !== null ? legalTokens(rolled, curSeat, rolled.dice) : [];
+      window.setTimeout(() => {
+        setRolling(false);
+        if (rolledMoves.length === 1 && rolled.dice !== null) {
+          setLocalUndoStack((s) => [...s.slice(-11), localMatchState]);
+          const res = engineMoveToken(rolled, curSeat, rolledMoves[0], rolled.dice, Date.now());
+          applyLocalTurnAudioAndEffects(rolled, res.state, res);
+          setLocalMatchState(res.state);
+          setSnapshot(toLocalSnapshot(res.state));
+        } else {
+          setLocalUndoStack((s) => [...s.slice(-11), localMatchState]);
+          setLocalMatchState(rolled);
+          setSnapshot(toLocalSnapshot(rolled));
+        }
+      }, 260);
+      return;
+    }
     triggerHaptic('medium');
     setRolling(true);
+    let settled = false;
     const actionId = `roll_${snapshot.version}_${Date.now()}`;
+    const timeoutId = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      setRolling(false);
+      if (socket.connected) {
+        socket.emit('request_game_state', snapshot.roomCode);
+      }
+    }, 6000);
     socket.emit(
       'roll_dice',
       { roomCode: snapshot.roomCode, actionId, expectedVersion: snapshot.version },
       (result: any) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
         if (!result?.ok) {
           setRolling(false);
           setMessage(result?.error || 'Unable to roll');
@@ -1930,15 +2400,37 @@ function App() {
 
   const moveToken = (token: number) => {
     if (!snapshot || isMoving || !legal.includes(token)) return;
+    if (localMatchState) {
+      if (localMatchState.status !== 'playing' || localMatchState.dice === null) return;
+      const curSeat = localMatchState.currentPlayer;
+      setLocalUndoStack((s) => [...s.slice(-11), localMatchState]);
+      const res = engineMoveToken(localMatchState, curSeat, token, localMatchState.dice, Date.now());
+      applyLocalTurnAudioAndEffects(localMatchState, res.state, res);
+      setLocalMatchState(res.state);
+      setSnapshot(toLocalSnapshot(res.state));
+      return;
+    }
     setIsMoving(true);
     triggerHaptic('light');
+    let settled = false;
     const currentToken = snapshot.tokens[localSeat]?.[token];
     const isDeploy = currentToken?.kind === 'base';
     const actionId = `move_${snapshot.version}_${token}_${Date.now()}`;
+    const timeoutId = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      setIsMoving(false);
+      if (socket.connected) {
+        socket.emit('request_game_state', snapshot.roomCode);
+      }
+    }, 6000);
     socket.emit(
       'move_token',
       { roomCode: snapshot.roomCode, token, actionId, expectedVersion: snapshot.version },
       (result: any) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
         setIsMoving(false);
         if (!result?.ok) {
           setMessage(result?.error || 'That pawn cannot move');
@@ -1989,15 +2481,28 @@ function App() {
   };
 
   const localPlayer = snapshot?.players.find((p) => p.id === sessionId);
-  const localSeat = localPlayer?.seat ?? -1;
-  const isMyTurn = snapshot ? snapshot.status === 'playing' && snapshot.currentPlayer === localSeat : false;
+  const localSeat = localMatchState
+    ? snapshot?.players.find((p) => p.seat === snapshot.currentPlayer && !p.isBot)
+      ? snapshot!.currentPlayer
+      : -1
+    : isSpectating
+      ? -1
+      : (localPlayer?.seat ?? -1);
+  const actionSeat =
+    snapshot && localSeat >= 0 ? effectiveActionSeat(snapshot as any, localSeat as PlayerIndex) : localSeat;
+  const isMyTurn =
+    snapshot && localSeat >= 0
+      ? snapshot.status === 'playing' &&
+        snapshot.currentPlayer === localSeat &&
+        !snapshot.autopilotSeats?.[localSeat]
+      : false;
   /** Turn clock length in seconds, shared by the lobby picker and the turn bar. */
   const turnSeconds = Math.round((snapshot?.turnDurationMs ?? DEFAULT_TURN_DURATION_MS) / 1000);
   const activePlayer = snapshot?.players.find((p) => p.seat === snapshot.currentPlayer);
 
   const legal = useMemo(
     () =>
-      snapshot && snapshot.dice !== null && localSeat === snapshot.currentPlayer
+      snapshot && snapshot.dice !== null && localSeat >= 0 && localSeat === snapshot.currentPlayer
         ? legalTokens(snapshot as any, localSeat as any, snapshot.dice)
         : [],
     [snapshot, localSeat]
@@ -2045,7 +2550,7 @@ function App() {
       ) {
         return;
       }
-      if (settingsModalOpen || shareModalOpen || activityFeedOpen) return;
+      if (settingsModalOpen || shareModalOpen || activityFeedOpen || quickMatchSheetOpen || Boolean(queueState?.queued)) return;
       if (!snapshot || snapshot.status !== 'playing') return;
 
       const key = e.key.toLowerCase();
@@ -2242,6 +2747,107 @@ function App() {
         onToggle={() => setActivityFeedOpen((prev) => !prev)}
         onClose={() => setActivityFeedOpen(false)}
       />
+
+      <Modal
+        isOpen={quickMatchSheetOpen}
+        onClose={() => setQuickMatchSheetOpen(false)}
+        title="Quick Match Modes"
+        eyebrow="CHAKRA ARENA"
+        ariaLabel="Quick Match Modes"
+        maxWidth={540}
+        cardClassName="info-modal-card"
+      >
+        <div className="quick-match-body">
+          <div className="entry-variant-row" role="group" aria-label="AI personality">
+            <span className="lobby-ai-diff-label">AI STYLE:</span>
+            {(['casual', 'balanced', 'hunter'] as const).map((diff) => (
+              <button
+                key={diff}
+                type="button"
+                className={`entry-variant-chip ${lobbyBotDifficulty === diff ? 'is-active' : ''}`}
+                onClick={() => setLobbyBotDifficulty(diff)}
+              >
+                {diff === 'casual' ? 'Casual' : diff === 'balanced' ? 'Balanced' : 'Hunter'}
+              </button>
+            ))}
+          </div>
+
+          <div className="quick-match-grid">
+            <button
+              type="button"
+              className="quick-match-card"
+              onClick={() => joinPublicQueue('classic', 2)}
+            >
+              <strong>🌐 Public Arena (2P)</strong>
+              <span>Match live opponents fast — AI fills empty seats if needed</span>
+            </button>
+            <button
+              type="button"
+              className="quick-match-card"
+              onClick={() => startSoloMatch('classic', lobbyBotDifficulty)}
+            >
+              <strong>🤖 Solo vs Chakra AI</strong>
+              <span>Instant 4-player battle vs {lobbyBotDifficulty} AI bots</span>
+            </button>
+            <button
+              type="button"
+              className="quick-match-card"
+              onClick={() => startSoloMatch('blitz', lobbyBotDifficulty)}
+            >
+              <strong>⚡ 5-Min Royal Blitz</strong>
+              <span>Timed points battle — captures (+25) & crown (+50)</span>
+            </button>
+            <button
+              type="button"
+              className="quick-match-card"
+              onClick={() => {
+                setQuickMatchSheetOpen(false);
+                setCreateFlowMode('passplay');
+                setEntryMode('create');
+              }}
+            >
+              <strong>🛋️ Pass &amp; Play</strong>
+              <span>2–4 local players on one device with Move Undo</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="entry-variant-chip"
+            onClick={() => joinPublicQueue('team', 4)}
+          >
+            🛡️ Queue Public Team 2v2 (Red+Yellow vs Green+Blue)
+          </button>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(queueState?.queued)}
+        onClose={cancelPublicQueue}
+        title="Finding Opponents"
+        eyebrow="PUBLIC ARENA QUEUE"
+        ariaLabel="Finding Opponents"
+        maxWidth={440}
+        cardClassName="info-modal-card"
+      >
+        {queueState && (
+          <div className="quick-match-body">
+            <p className="home-modal-hint">
+              Mode: <strong>{queueState.mode.toUpperCase()}</strong> · Waiting ({queueState.waitingCount}/
+              {queueState.targetCount} players)
+            </p>
+            <p className="home-modal-hint">
+              Auto-starting with Chakra AI backfill in <strong>{queueSecondsLeft}s</strong>…
+            </p>
+            <button type="button" className="rv-entry-submit entry-palace-submit" onClick={fillQueueWithBotsNow}>
+              Start Now with AI
+            </button>
+            <button type="button" className="spectate-prompt-btn" onClick={cancelPublicQueue}>
+              Cancel Search
+            </button>
+          </div>
+        )}
+      </Modal>
     </>
   );
 
@@ -2490,7 +3096,7 @@ function App() {
               <button
                 type="button"
                 className="home-tile-card"
-                onClick={startSoloMatch}
+                onClick={() => setQuickMatchSheetOpen(true)}
               >
                 <HomeBoltSolidSvg />
                 <span>
@@ -2541,38 +3147,169 @@ function App() {
 
               <header className="entry-palace-head">
                 <span className="entry-palace-eyebrow">CHAKRA MULTIPLAYER</span>
-                <EntryTitleCartouche title={entryTitle} />
+                <EntryTitleCartouche
+                  title={
+                    entryMode === 'join'
+                      ? 'Join Room'
+                      : createFlowMode === 'passplay'
+                        ? 'Pass & Play'
+                        : createFlowMode === 'arena'
+                          ? 'Public Arena'
+                          : entryTitle
+                  }
+                />
               </header>
 
               <div className="rv-entry">
-                <label className="rv-field">
-                  <span className="entry-field-label">
-                    <EntryUserIconSvg />
-                    <span>YOUR NAME</span>
-                  </span>
-                  <div className="entry-palace-input-wrap">
-                    <input
-                      className="royal-input"
-                      value={name}
-                      onChange={(e) => {
-                        setName(e.target.value);
-                        if (message) setMessage('');
+                {entryMode === 'create' && (
+                  <div className="entry-mode-tabs" role="tablist" aria-label="Room mode">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={createFlowMode === 'online'}
+                      className={`entry-mode-tab ${createFlowMode === 'online' ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setCreateFlowMode('online');
+                        setMessage('');
                       }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && entryReady) {
-                          e.preventDefault();
-                          if (entryMode === 'join') join();
-                          else create();
-                        }
+                    >
+                      Online Table
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={createFlowMode === 'arena'}
+                      className={`entry-mode-tab ${createFlowMode === 'arena' ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setCreateFlowMode('arena');
+                        setMessage('');
                       }}
-                      maxLength={16}
-                      placeholder="Enter your name"
-                      autoFocus
-                      autoComplete="off"
-                    />
-                    <EntryInputMandalaSvg />
+                    >
+                      Public Arena
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={createFlowMode === 'passplay'}
+                      className={`entry-mode-tab ${createFlowMode === 'passplay' ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setCreateFlowMode('passplay');
+                        setMessage('');
+                      }}
+                    >
+                      Pass &amp; Play
+                    </button>
                   </div>
-                </label>
+                )}
+
+                {createFlowMode !== 'passplay' || entryMode === 'join' ? (
+                  <label className="rv-field">
+                    <span className="entry-field-label">
+                      <EntryUserIconSvg />
+                      <span>YOUR NAME</span>
+                    </span>
+                    <div className="entry-palace-input-wrap">
+                      <input
+                        className="royal-input"
+                        value={name}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          if (message) setMessage('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && entryReady) {
+                            e.preventDefault();
+                            if (entryMode === 'join') join();
+                            else create();
+                          }
+                        }}
+                        maxLength={16}
+                        placeholder="Enter your name"
+                        autoFocus
+                        autoComplete="off"
+                      />
+                      <EntryInputMandalaSvg />
+                    </div>
+                  </label>
+                ) : (
+                  <>
+                    <div className="entry-variant-row" role="group" aria-label="Pass and play player count">
+                      <span className="lobby-ai-diff-label">PLAYERS:</span>
+                      {([2, 3, 4] as const).map((cnt) => (
+                        <button
+                          key={cnt}
+                          type="button"
+                          disabled={selectedGameMode === 'team' && cnt !== 4}
+                          className={`entry-variant-chip ${(selectedGameMode === 'team' ? 4 : localPassCount) === cnt ? 'is-active' : ''}`}
+                          onClick={() => setLocalPassCount(cnt)}
+                        >
+                          {cnt}P
+                        </button>
+                      ))}
+                    </div>
+                    <div className="passplay-roster">
+                      {Array.from({ length: selectedGameMode === 'team' ? 4 : localPassCount }, (_, idx) => {
+                        const dots = ['#ED3945', '#08A66A', '#FFAA13', '#3978F6'];
+                        return (
+                          <div key={idx} className="passplay-seat-row">
+                            <span className="passplay-seat-dot" style={{ background: dots[idx] }} />
+                            <input
+                              className="passplay-seat-input"
+                              maxLength={14}
+                              value={localPassNames[idx] ?? `Player ${idx + 1}`}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setLocalPassNames((prev) => prev.map((n, i) => (i === idx ? val : n)));
+                              }}
+                              aria-label={`Player ${idx + 1} name`}
+                            />
+                            {idx > 0 && (
+                              <button
+                                type="button"
+                                className={`passplay-ai-toggle ${localPassBots[idx] ? 'is-bot' : ''}`}
+                                onClick={() =>
+                                  setLocalPassBots((prev) => prev.map((b, i) => (i === idx ? !b : b)))
+                                }
+                              >
+                                {localPassBots[idx] ? 'AI' : 'Human'}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+
+                {entryMode === 'create' && (
+                  <div className="entry-variant-row" role="group" aria-label="Game format">
+                    {(
+                      [
+                        { id: 'classic', label: 'Classic' },
+                        { id: 'team', label: 'Team 2v2' },
+                        { id: 'blitz', label: '5m Blitz' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        className={`entry-variant-chip ${selectedGameMode === m.id ? 'is-active' : ''}`}
+                        onClick={() => setSelectedGameMode(m.id)}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                    {createFlowMode === 'arena' && selectedGameMode !== 'team' && (
+                      <button
+                        type="button"
+                        className="entry-variant-chip is-active"
+                        onClick={() => setArenaSize((s) => (s === 2 ? 4 : 2))}
+                      >
+                        {arenaSize}P Queue
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {entryMode === 'join' && (
                   <label className="rv-field">
@@ -2587,6 +3324,7 @@ function App() {
                         onChange={(e) => {
                           setRoomInput(e.target.value.toUpperCase());
                           if (message) setMessage('');
+                          if (spectatePromptCode) setSpectatePromptCode(null);
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && entryReady) {
@@ -2604,14 +3342,23 @@ function App() {
                 )}
 
                 {message && <div className="table-error-banner">{message}</div>}
+                {entryMode === 'join' && spectatePromptCode && (
+                  <button
+                    type="button"
+                    className="spectate-prompt-btn"
+                    onClick={() => spectateRoom(spectatePromptCode)}
+                  >
+                    👁️ Watch Room #{spectatePromptCode} as Spectator
+                  </button>
+                )}
 
                 <div className="entry-submit-ornament-row">
                   <LobbyButtonFlourishSvg side="left" />
                   <button
                     type="button"
                     className="rv-entry-submit entry-palace-submit"
-                    disabled={!entryReady}
-                    aria-disabled={!entryReady}
+                    disabled={createFlowMode === 'passplay' ? false : !entryReady}
+                    aria-disabled={createFlowMode === 'passplay' ? false : !entryReady}
                     onClick={() => (entryMode === 'join' ? join() : create())}
                   >
                     <EntryDoubleDiceSvg />
@@ -2622,7 +3369,11 @@ function App() {
                           : 'Creating Room…'
                         : entryMode === 'join'
                           ? 'Join Room'
-                          : 'Create Room'}
+                          : createFlowMode === 'passplay'
+                            ? 'Start Pass & Play'
+                            : createFlowMode === 'arena'
+                              ? 'Find Live Match'
+                              : 'Create Room'}
                     </span>
                   </button>
                   <LobbyButtonFlourishSvg side="right" />
@@ -2886,6 +3637,47 @@ function App() {
                   })}
                 </div>
 
+                {dailyQuests.length > 0 && (
+                  <>
+                    <p className="profile-section-heading">Daily Quests</p>
+                    <div className="profile-quests-list">
+                      {dailyQuests.map((q) => {
+                        const pct = Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100));
+                        return (
+                          <div
+                            key={q.key}
+                            className={`profile-quest-card ${q.completed && !q.claimed ? 'is-ready' : ''}`}
+                          >
+                            <div className="profile-quest-meta">
+                              <strong>
+                                {q.title} ({q.progress}/{q.target})
+                              </strong>
+                              <span>{q.description}</span>
+                              <div className="profile-quest-progress-bar" aria-hidden="true">
+                                <div className="profile-quest-progress-fill" style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="profile-quest-claim-btn"
+                              disabled={!q.completed || q.claimed || claimingQuestKey === q.key}
+                              onClick={() => claimDailyQuest(q.key)}
+                            >
+                              {q.claimed
+                                ? 'Claimed ✓'
+                                : q.completed
+                                  ? claimingQuestKey === q.key
+                                    ? 'Claiming…'
+                                    : `Claim +${q.xpBonus} XP`
+                                  : `+${q.xpBonus} XP`}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+
                 {matchHistory.length > 0 && (
                   <>
                     <p className="profile-section-heading">Recent Matches</p>
@@ -2948,11 +3740,14 @@ function App() {
   // VIEW 2: PRIVATE WAITING ROOM / LOBBY
   // =========================================================================
   if (snapshot.status === 'lobby') {
+    const resolvedLobbyRules = resolveGameRules(snapshot.rules);
+    const need4ForTeam = resolvedLobbyRules.mode === 'team' && snapshot.players.length !== 4;
     const startDisabled =
       starting ||
       snapshot.host !== sessionId ||
       snapshot.players.length < 2 ||
       snapshot.players.length > 4 ||
+      need4ForTeam ||
       snapshot.players.some((p) => !p.connected);
     const rules = normalizeRules(snapshot.rules);
     const isLobbyHost = snapshot.host === sessionId;
@@ -2994,6 +3789,27 @@ function App() {
                   </div>
                 </div>
 
+                {/* Game Format Switcher (Classic / Team 2v2 / 5m Blitz) */}
+                <div className="lobby-mode-strip" role="group" aria-label="Game format">
+                  {(
+                    [
+                      { id: 'classic', label: 'Classic Ludo' },
+                      { id: 'team', label: '🛡️ Team 2v2 (R+Y vs G+B)' },
+                      { id: 'blitz', label: '⚡ 5-Min Royal Blitz' },
+                    ] as const
+                  ).map((fmt) => (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      className={`lobby-mode-pill ${resolvedLobbyRules.mode === fmt.id ? 'is-active' : ''}`}
+                      disabled={!isLobbyHost}
+                      onClick={() => updateRules({ ...rules, mode: fmt.id })}
+                    >
+                      {fmt.label}
+                    </button>
+                  ))}
+                </div>
+
                 {/* 4 Player Slots in Midnight Palace Jharokha Layout */}
                 <div className="slots-grid">
                   {[0, 1, 2, 3].map((seat) => {
@@ -3028,6 +3844,11 @@ function App() {
                               {player ? player.name : `Seat ${seat + 1} (Available)`}
                               {player?.id === sessionId ? ' (You)' : ''}
                             </span>
+                            {resolvedLobbyRules.mode === 'team' && (
+                              <span className={`lobby-team-badge team-${teamOf(seat as PlayerIndex)}`}>
+                                {teamOf(seat as PlayerIndex) === 0 ? 'Team Gold' : 'Team Emerald'}
+                              </span>
+                            )}
                             {player?.isBot && <span className="lobby-ai-badge">AI</span>}
                             {isHostSeat && <LobbyCrownSvg />}
                           </span>
@@ -3072,11 +3893,26 @@ function App() {
                   })}
                 </div>
 
-                {isLobbyHost && snapshot.players.length < 4 && (
+                {isLobbyHost && (snapshot.players.length < 4 || snapshot.players.some((p) => p.isBot)) && (
                   <div className="lobby-ai-actions">
-                    <button type="button" className="lobby-ai-pill-btn" onClick={addBot}>
-                      + Add AI Bot
-                    </button>
+                    <div className="lobby-ai-difficulty-bar" role="group" aria-label="AI difficulty">
+                      <span className="lobby-ai-diff-label">AI:</span>
+                      {(['casual', 'balanced', 'hunter'] as const).map((diff) => (
+                        <button
+                          key={diff}
+                          type="button"
+                          className={`lobby-ai-diff-btn ${lobbyBotDifficulty === diff ? 'is-active' : ''}`}
+                          onClick={() => updateLobbyBotDifficulty(diff)}
+                        >
+                          {diff === 'casual' ? 'Casual' : diff === 'balanced' ? 'Balanced' : 'Hunter'}
+                        </button>
+                      ))}
+                    </div>
+                    {snapshot.players.length < 4 && (
+                      <button type="button" className="lobby-ai-pill-btn" onClick={addBot}>
+                        + Add AI Bot
+                      </button>
+                    )}
                     {snapshot.players.length < 3 && (
                       <button type="button" className="lobby-ai-pill-btn" onClick={fillBots}>
                         Fill Seats with AI
@@ -3119,6 +3955,51 @@ function App() {
                     title="Players must capture at least one opponent pawn before entering the home lane"
                   >
                     ⚔️ Capture to Home
+                  </button>
+                  <button
+                    type="button"
+                    className={`lobby-rule-chip ${resolvedLobbyRules.deployOnOneOrSix ? 'is-active' : ''}`}
+                    aria-pressed={resolvedLobbyRules.deployOnOneOrSix}
+                    disabled={!isLobbyHost}
+                    onClick={() => updateRules({ ...rules, deployOnOneOrSix: !resolvedLobbyRules.deployOnOneOrSix })}
+                    title="Allow deploying a pawn onto the board on either 1 or 6"
+                  >
+                    1️⃣ Deploy 1 or 6
+                  </button>
+                  <button
+                    type="button"
+                    className={`lobby-rule-chip ${resolvedLobbyRules.pairFortress ? 'is-active' : ''}`}
+                    aria-pressed={resolvedLobbyRules.pairFortress}
+                    disabled={!isLobbyHost}
+                    onClick={() => updateRules({ ...rules, pairFortress: !resolvedLobbyRules.pairFortress })}
+                    title="Two allied pawns stacked on a track cell form a shield against captures"
+                  >
+                    🛡️ Pair Fortress
+                  </button>
+                  <button
+                    type="button"
+                    className={`lobby-rule-chip ${resolvedLobbyRules.homeBonusRoll ? 'is-active' : ''}`}
+                    aria-pressed={resolvedLobbyRules.homeBonusRoll}
+                    disabled={!isLobbyHost}
+                    onClick={() => updateRules({ ...rules, homeBonusRoll: !resolvedLobbyRules.homeBonusRoll })}
+                    title="Grant a bonus roll when a pawn reaches the center crown"
+                  >
+                    👑 Home Bonus
+                  </button>
+                  <button
+                    type="button"
+                    className={`lobby-rule-chip ${resolvedLobbyRules.pitySixThreshold > 0 ? 'is-active' : ''}`}
+                    aria-pressed={resolvedLobbyRules.pitySixThreshold > 0}
+                    disabled={!isLobbyHost}
+                    onClick={() =>
+                      updateRules({
+                        ...rules,
+                        pitySixThreshold: resolvedLobbyRules.pitySixThreshold > 0 ? 0 : 5,
+                      })
+                    }
+                    title="Guarantee a 6 after 5 consecutive missed rolls while all pawns are stuck in yard"
+                  >
+                    🌟 Pity 6
                   </button>
                 </div>
 
@@ -3185,10 +4066,12 @@ function App() {
                           {starting
                             ? 'Starting match…'
                             : snapshot.host === sessionId
-                            ? snapshot.players.length >= 2
-                              ? `Start game (${snapshot.players.length} Players)`
-                              : 'Start game (min 2 players)'
-                            : 'Waiting for Host to start…'}
+                              ? need4ForTeam
+                                ? `Team 2v2 needs 4 (${snapshot.players.length}/4)`
+                                : snapshot.players.length >= 2
+                                  ? `Start game (${snapshot.players.length} Players)`
+                                  : 'Start game (min 2 players)'
+                              : 'Waiting for Host to start…'}
                         </span>
                       </button>
                       <LobbyButtonFlourishSvg side="right" />
@@ -3236,6 +4119,10 @@ function App() {
           rematchReadyIds={snapshot.rematchReadyIds || []}
           message={message}
           stats={snapshot.matchStats ?? null}
+          mode={resolveGameRules(snapshot.rules).mode}
+          winningTeam={snapshot.winningTeam ?? null}
+          scores={snapshot.scores}
+          awards={snapshot.awards}
           onRematch={rematch}
           onToggleReady={toggleRematchReady}
           onLeave={leave}
@@ -3274,7 +4161,9 @@ function App() {
     (recentNotice.type === 'timeout' ||
       recentNotice.type === 'auto_pass' ||
       recentNotice.type === 'three_sixes' ||
-      recentNotice.type === 'auto_move')
+      recentNotice.type === 'auto_move' ||
+      recentNotice.type === 'pity_six' ||
+      recentNotice.type === 'blitz_end')
   ) {
     turnPhase = 'notice';
     turnNoticeMessage = recentNotice.message;
@@ -3365,12 +4254,60 @@ function App() {
                 />
               )}
 
+              {isSpectating && (
+                <div className="match-spectator-pill" role="status">
+                  <span>👁️ Spectating Live Match</span>
+                  {typeof snapshot.spectatorCount === 'number' && snapshot.spectatorCount > 1 && (
+                    <span>· {snapshot.spectatorCount} watching</span>
+                  )}
+                </div>
+              )}
+
+              {localSeat >= 0 && snapshot.autopilotSeats?.[localSeat] && (
+                <div className="match-afk-banner" role="alert">
+                  <span>🤖 AI Autopilot active due to AFK timeouts</span>
+                  <button type="button" className="match-afk-resume-btn" onClick={resumeFromAfk}>
+                    I&apos;m Back
+                  </button>
+                </div>
+              )}
+
+              {resolveGameRules(snapshot.rules).mode === 'blitz' && (
+                <div className="match-mode-hud-strip" role="status" aria-label="Royal Blitz scoreboard">
+                  <span className="match-blitz-timer">
+                    ⚡ BLITZ ⏱ {Math.floor(blitzSecondsLeft / 60)}:{String(blitzSecondsLeft % 60).padStart(2, '0')}
+                  </span>
+                  <div className="match-blitz-scores">
+                    {snapshot.players.map((p) => (
+                      <span key={p.id} className="match-blitz-score-chip">
+                        <span
+                          className="passplay-seat-dot"
+                          style={{ background: colorHex[p.color] || '#f4bf37' }}
+                        />
+                        <span>{p.name}:</span>
+                        <strong>{snapshot.scores?.[p.seat] ?? 0}</strong>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {resolveGameRules(snapshot.rules).mode === 'team' && (
+                <div className="match-mode-hud-strip" role="status" aria-label="Team 2v2 status">
+                  <span>🛡️ Team 2v2 · Gold (Red+Yellow) vs Emerald (Green+Blue)</span>
+                  {isMyTurn && actionSeat !== localSeat && actionSeat >= 0 && (
+                    <strong>· Partner Assist Active!</strong>
+                  )}
+                </div>
+              )}
+
               <div className="game-board-container">
                 <Board2D
                   players={snapshot.players}
                   tokens={snapshot.tokens}
                   currentPlayer={snapshot.currentPlayer}
                   localSeat={localSeat}
+                  actionSeat={isMyTurn ? actionSeat : localSeat}
                   dice={snapshot.dice}
                   diceDisplay={displayDiceValue}
                   legal={legal}
@@ -3378,6 +4315,8 @@ function App() {
                   onTokenClick={handleTokenClick}
                   reducedMotion={reducedMotion}
                   showCaptureHints={captureHints}
+                  rules={snapshot.rules}
+                  capturedSeats={snapshot.capturedSeats}
                 />
               </div>
 
@@ -3419,7 +4358,11 @@ function App() {
                     diceValue={snapshot.dice}
                     hasLegalMoves={legal.length > 0}
                     phase={turnPhase}
-                    noticeMessage={turnNoticeMessage}
+                    noticeMessage={
+                      isMyTurn && actionSeat !== localSeat && actionSeat >= 0
+                        ? "Partner Assist — tap your teammate's glowing pawn!"
+                        : turnNoticeMessage
+                    }
                   />
 
                   <MobileBottomDock
@@ -3529,6 +4472,18 @@ function App() {
                         </div>
                       )}
                     </div>
+
+                    {localMatchState && localUndoStack.length > 0 && localSeat >= 0 && (
+                      <button
+                        type="button"
+                        className="match-palace-icon-btn"
+                        onClick={undoLocalMove}
+                        title="Undo last local move"
+                        aria-label="Undo move"
+                      >
+                        ↩
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -3648,7 +4603,11 @@ function App() {
                   diceValue={snapshot.dice}
                   hasLegalMoves={legal.length > 0}
                   phase={turnPhase}
-                  noticeMessage={turnNoticeMessage}
+                  noticeMessage={
+                    isMyTurn && actionSeat !== localSeat && actionSeat >= 0
+                      ? "Partner Assist — tap your teammate's glowing pawn!"
+                      : turnNoticeMessage
+                  }
                 />
 
                 <div className="dice-tray-card match-right-dice-card">
@@ -3667,6 +4626,11 @@ function App() {
                 </div>
 
                 <div className="match-right-secondary-actions">
+                  {localMatchState && localUndoStack.length > 0 && localSeat >= 0 && (
+                    <button type="button" className="match-pill-action" onClick={undoLocalMove}>
+                      <span>↩ Undo</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={`match-pill-action ${captureHints ? 'is-active' : ''}`}

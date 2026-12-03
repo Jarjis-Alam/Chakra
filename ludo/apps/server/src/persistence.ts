@@ -67,6 +67,22 @@ export type AchievementRecord = {
   unlockedAt: number;
 };
 
+export type DailyQuestKey = 'daily_skirmish' | 'daily_hunter' | 'daily_victor';
+
+export type DailyQuestRecord = {
+  questDate: string;
+  key: DailyQuestKey;
+  title: string;
+  description: string;
+  progress: number;
+  target: number;
+  xpBonus: number;
+  completed: boolean;
+  completedAt?: number | null;
+  claimed: boolean;
+  claimedAt?: number | null;
+};
+
 export type MatchParticipantResult = {
   playerId: string;
   seat: number;
@@ -174,6 +190,57 @@ export const ACHIEVEMENT_CATALOG: ReadonlyArray<{
   },
 ];
 
+export const DAILY_QUEST_CATALOG: ReadonlyArray<{
+  key: DailyQuestKey;
+  title: string;
+  description: string;
+  target: number;
+  xpBonus: number;
+  increment: (part: MatchParticipantResult) => number;
+}> = [
+  {
+    key: 'daily_skirmish',
+    title: 'Daily Skirmish',
+    description: 'Complete 2 Chakra matches today',
+    target: 2,
+    xpBonus: 60,
+    increment: () => 1,
+  },
+  {
+    key: 'daily_hunter',
+    title: 'Arena Hunter',
+    description: 'Capture 2 opponent pawns today',
+    target: 2,
+    xpBonus: 75,
+    increment: (part) => Math.max(0, part.captures),
+  },
+  {
+    key: 'daily_victor',
+    title: 'Royal Crown',
+    description: 'Win 1 Chakra match today',
+    target: 1,
+    xpBonus: 100,
+    increment: (part) => (part.isWinner ? 1 : 0),
+  },
+];
+
+export const todayUtcDateKey = (now = Date.now()): string => new Date(now).toISOString().slice(0, 10);
+
+export const buildDefaultDailyQuests = (questDate = todayUtcDateKey()): DailyQuestRecord[] =>
+  DAILY_QUEST_CATALOG.map((def) => ({
+    questDate,
+    key: def.key,
+    title: def.title,
+    description: def.description,
+    progress: 0,
+    target: def.target,
+    xpBonus: def.xpBonus,
+    completed: false,
+    completedAt: null,
+    claimed: false,
+    claimedAt: null,
+  }));
+
 export const computeLevel = (xp: number): number => 1 + Math.floor(Math.max(0, xp) / 150);
 
 export const computeWinRate = (wins: number, totalGames: number): number =>
@@ -226,6 +293,11 @@ export interface Persistence {
   getProfileByAuthUserId?(authUserId: string): Promise<PlayerProfile | null>;
   updateProfileDetails?(playerId: string, updates: { username?: string; avatarId?: string }): Promise<PlayerProfile | null>;
   getAchievements?(playerId: string): Promise<AchievementRecord[]>;
+  getDailyQuests?(playerId: string): Promise<DailyQuestRecord[]>;
+  claimDailyQuest?(
+    playerId: string,
+    key: DailyQuestKey
+  ): Promise<{ ok: boolean; xpBonus: number; profile: PlayerProfile | null; quests: DailyQuestRecord[]; error?: string }>;
   getMatchHistory?(playerId: string, limit?: number): Promise<MatchHistoryRecord[]>;
   recordMatchOutcome?(input: MatchOutcomeInput): Promise<void>;
   linkGuestToGoogleAccount?(input: LinkAccountInput): Promise<LinkAccountResponse>;
@@ -241,6 +313,7 @@ export class MemoryPersistence implements Persistence {
   private sessionsById = new Map<string, PersistedSession>();
   private profiles = new Map<string, PlayerProfile>();
   private achievements = new Map<string, AchievementRecord[]>();
+  private dailyQuests = new Map<string, DailyQuestRecord[]>();
   private matchResults = new Map<string, MatchOutcomeInput>();
   private matchHistoryByPlayer = new Map<string, MatchHistoryRecord[]>();
 
@@ -382,6 +455,65 @@ export class MemoryPersistence implements Persistence {
     return structuredClone(this.achievements.get(playerId) || []);
   }
 
+  async getDailyQuests(playerId: string): Promise<DailyQuestRecord[]> {
+    const today = todayUtcDateKey();
+    const existing = this.dailyQuests.get(playerId);
+    if (!existing || existing.length === 0 || existing[0]?.questDate !== today) {
+      const fresh = buildDefaultDailyQuests(today);
+      this.dailyQuests.set(playerId, fresh);
+      return structuredClone(fresh);
+    }
+    return structuredClone(existing);
+  }
+
+  private advanceDailyQuestsSync(playerId: string, part: MatchParticipantResult, now: number): void {
+    const today = todayUtcDateKey(now);
+    const current = this.dailyQuests.get(playerId);
+    const list =
+      !current || current.length === 0 || current[0]?.questDate !== today
+        ? buildDefaultDailyQuests(today)
+        : current.map((q) => ({ ...q }));
+
+    for (const def of DAILY_QUEST_CATALOG) {
+      const quest = list.find((q) => q.key === def.key);
+      if (!quest) continue;
+      const delta = def.increment(part);
+      if (delta > 0 && !quest.completed) {
+        quest.progress = Math.min(quest.target, quest.progress + delta);
+        if (quest.progress >= quest.target) {
+          quest.completed = true;
+          quest.completedAt = now;
+        }
+      }
+    }
+    this.dailyQuests.set(playerId, list);
+  }
+
+  async claimDailyQuest(
+    playerId: string,
+    key: DailyQuestKey
+  ): Promise<{ ok: boolean; xpBonus: number; profile: PlayerProfile | null; quests: DailyQuestRecord[]; error?: string }> {
+    const quests = await this.getDailyQuests(playerId);
+    const quest = quests.find((q) => q.key === key);
+    if (!quest) return { ok: false, xpBonus: 0, profile: this.profiles.get(playerId) ?? null, quests, error: 'Quest not found' };
+    if (!quest.completed) return { ok: false, xpBonus: 0, profile: this.profiles.get(playerId) ?? null, quests, error: 'Quest not yet completed' };
+    if (quest.claimed) return { ok: false, xpBonus: 0, profile: this.profiles.get(playerId) ?? null, quests, error: 'Reward already claimed' };
+
+    const now = Date.now();
+    quest.claimed = true;
+    quest.claimedAt = now;
+    this.dailyQuests.set(playerId, quests);
+
+    const prof = await this.ensureProfile({ id: playerId, username: 'Guest' });
+    prof.xp += quest.xpBonus;
+    prof.level = computeLevel(prof.xp);
+    prof.lastActiveAt = now;
+    this.evaluateAchievementsSync(prof);
+    this.profiles.set(prof.id, prof);
+
+    return { ok: true, xpBonus: quest.xpBonus, profile: structuredClone(prof), quests: structuredClone(quests) };
+  }
+
   async getMatchHistory(playerId: string, limit = 20): Promise<MatchHistoryRecord[]> {
     const rows = this.matchHistoryByPlayer.get(playerId) || [];
     return structuredClone([...rows].sort((a, b) => b.finishedAt - a.finishedAt).slice(0, limit));
@@ -436,7 +568,8 @@ export class MemoryPersistence implements Persistence {
       prof.lastActiveAt = finishedAt;
       this.profiles.set(prof.id, prof);
 
-      const achBonus = this.evaluateAchievementsSync(prof);
+      this.advanceDailyQuestsSync(prof.id, part, finishedAt);
+      let achBonus = this.evaluateAchievementsSync(prof);
       if (achBonus > 0) {
         prof.xp += achBonus;
         prof.level = computeLevel(prof.xp);
@@ -445,6 +578,7 @@ export class MemoryPersistence implements Persistence {
         if (secondBonus > 0) {
           prof.xp += secondBonus;
           prof.level = computeLevel(prof.xp);
+          achBonus += secondBonus;
         }
       }
 
@@ -553,6 +687,7 @@ export class MemoryPersistence implements Persistence {
 
           this.profiles.delete(guest.id);
           this.achievements.delete(guest.id);
+          this.dailyQuests.delete(guest.id);
           this.matchHistoryByPlayer.delete(guest.id);
           this.repointRoomsInMemory(guest.id, stored);
           for (const s of this.sessionsById.values()) {
@@ -574,6 +709,7 @@ export class MemoryPersistence implements Persistence {
         if (!hasProgress) {
           this.profiles.delete(guest.id);
           this.achievements.delete(guest.id);
+          this.dailyQuests.delete(guest.id);
           this.matchHistoryByPlayer.delete(guest.id);
         }
         this.repointRoomsInMemory(guest.id, stored);
@@ -619,6 +755,11 @@ export class MemoryPersistence implements Persistence {
       if (gAchs) {
         this.achievements.set(upgraded.id, gAchs);
         this.achievements.delete(guest.id);
+      }
+      const gQuests = this.dailyQuests.get(guest.id);
+      if (gQuests) {
+        this.dailyQuests.set(upgraded.id, gQuests);
+        this.dailyQuests.delete(guest.id);
       }
       const gHist = this.matchHistoryByPlayer.get(guest.id);
       if (gHist) {
@@ -830,6 +971,25 @@ export class PostgresPersistence implements Persistence {
       await client.query(`CREATE INDEX IF NOT EXISTS player_achievements_player_idx ON player_achievements(player_id, unlocked_at DESC);`);
 
       await client.query(`
+        CREATE TABLE IF NOT EXISTS player_daily_quests (
+          player_id TEXT NOT NULL,
+          quest_date VARCHAR(10) NOT NULL,
+          quest_key VARCHAR(40) NOT NULL,
+          progress INT NOT NULL DEFAULT 0,
+          target INT NOT NULL,
+          xp_bonus INT NOT NULL,
+          completed BOOLEAN NOT NULL DEFAULT false,
+          completed_at TIMESTAMPTZ,
+          claimed BOOLEAN NOT NULL DEFAULT false,
+          claimed_at TIMESTAMPTZ,
+          PRIMARY KEY (player_id, quest_date, quest_key)
+        );
+      `);
+      await client.query(`ALTER TABLE player_daily_quests ADD COLUMN IF NOT EXISTS claimed BOOLEAN NOT NULL DEFAULT false;`);
+      await client.query(`ALTER TABLE player_daily_quests ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ;`);
+      await client.query(`CREATE INDEX IF NOT EXISTS player_daily_quests_date_idx ON player_daily_quests(player_id, quest_date DESC);`);
+
+      await client.query(`
         CREATE TABLE IF NOT EXISTS match_results (
           match_id TEXT PRIMARY KEY,
           room_code VARCHAR(6) NOT NULL,
@@ -888,6 +1048,7 @@ export class PostgresPersistence implements Persistence {
           ALTER TABLE player_sessions ENABLE ROW LEVEL SECURITY;
           ALTER TABLE player_stats ENABLE ROW LEVEL SECURITY;
           ALTER TABLE player_achievements ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE player_daily_quests ENABLE ROW LEVEL SECURITY;
           ALTER TABLE match_results ENABLE ROW LEVEL SECURITY;
           ALTER TABLE match_participants ENABLE ROW LEVEL SECURITY;
           ALTER TABLE game_rooms ENABLE ROW LEVEL SECURITY;
@@ -1140,6 +1301,118 @@ export class PostgresPersistence implements Persistence {
     }));
   }
 
+  async getDailyQuests(playerId: string): Promise<DailyQuestRecord[]> {
+    const today = todayUtcDateKey();
+    const res = await this.pool.query(
+      `SELECT quest_key, progress, target, xp_bonus, completed, claimed,
+              EXTRACT(EPOCH FROM completed_at) * 1000 AS completed_at_ms,
+              EXTRACT(EPOCH FROM claimed_at) * 1000 AS claimed_at_ms
+       FROM player_daily_quests
+       WHERE player_id = $1 AND quest_date = $2`,
+      [playerId, today]
+    );
+    const byKey = new Map<string, any>();
+    for (const row of res.rows) byKey.set(String(row.quest_key), row);
+    return DAILY_QUEST_CATALOG.map((def) => {
+      const row = byKey.get(def.key);
+      return {
+        questDate: today,
+        key: def.key,
+        title: def.title,
+        description: def.description,
+        progress: row ? Math.min(def.target, Number(row.progress || 0)) : 0,
+        target: def.target,
+        xpBonus: def.xpBonus,
+        completed: Boolean(row?.completed),
+        completedAt: row?.completed_at_ms ? Number(row.completed_at_ms) : null,
+        claimed: Boolean(row?.claimed),
+        claimedAt: row?.claimed_at_ms ? Number(row.claimed_at_ms) : null,
+      };
+    });
+  }
+
+  private async advanceAndInsertDailyQuests(
+    client: any,
+    playerId: string,
+    part: MatchParticipantResult
+  ): Promise<void> {
+    const today = todayUtcDateKey();
+    for (const def of DAILY_QUEST_CATALOG) {
+      const delta = def.increment(part);
+      await client.query(
+        `INSERT INTO player_daily_quests (player_id, quest_date, quest_key, progress, target, xp_bonus, completed, completed_at)
+         VALUES ($1, $2, $3, LEAST($4::int, $5::int), $5::int, $6::int, $4::int >= $5::int, CASE WHEN $4::int >= $5::int THEN now() ELSE NULL END)
+         ON CONFLICT (player_id, quest_date, quest_key) DO UPDATE
+         SET progress = LEAST(player_daily_quests.target, player_daily_quests.progress + $4::int),
+             completed = player_daily_quests.completed OR (player_daily_quests.progress + $4::int) >= player_daily_quests.target,
+             completed_at = COALESCE(
+               player_daily_quests.completed_at,
+               CASE WHEN (player_daily_quests.progress + $4::int) >= player_daily_quests.target THEN now() ELSE NULL END
+             )`,
+        [playerId, today, def.key, delta, def.target, def.xpBonus]
+      );
+    }
+  }
+
+  async claimDailyQuest(
+    playerId: string,
+    key: DailyQuestKey
+  ): Promise<{ ok: boolean; xpBonus: number; profile: PlayerProfile | null; quests: DailyQuestRecord[]; error?: string }> {
+    const def = DAILY_QUEST_CATALOG.find((q) => q.key === key);
+    if (!def) {
+      return { ok: false, xpBonus: 0, profile: await this.getProfile(playerId), quests: await this.getDailyQuests(playerId), error: 'Unknown quest' };
+    }
+    const today = todayUtcDateKey();
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const curRes = await client.query(
+        `SELECT completed, claimed FROM player_daily_quests WHERE player_id = $1 AND quest_date = $2 AND quest_key = $3 FOR UPDATE`,
+        [playerId, today, key]
+      );
+      const row = curRes.rows[0];
+      if (!row || !row.completed) {
+        await client.query('COMMIT');
+        return { ok: false, xpBonus: 0, profile: await this.getProfile(playerId), quests: await this.getDailyQuests(playerId), error: 'Quest not yet completed' };
+      }
+      if (row.claimed) {
+        await client.query('COMMIT');
+        return { ok: false, xpBonus: 0, profile: await this.getProfile(playerId), quests: await this.getDailyQuests(playerId), error: 'Reward already claimed' };
+      }
+
+      await client.query(
+        `UPDATE player_daily_quests SET claimed = true, claimed_at = now() WHERE player_id = $1 AND quest_date = $2 AND quest_key = $3`,
+        [playerId, today, key]
+      );
+      const profRes = await client.query(
+        `UPDATE player_profiles
+         SET xp = xp + $2, last_active_at = now()
+         WHERE id = $1
+         RETURNING *, EXTRACT(EPOCH FROM created_at) * 1000 AS created_at_ms, EXTRACT(EPOCH FROM last_active_at) * 1000 AS last_active_at_ms`,
+        [playerId, def.xpBonus]
+      );
+      let prof = profRes.rows[0] ? this.mapProfileRow(profRes.rows[0]) : null;
+      if (prof) {
+        const achBonus = await this.evaluateAndInsertAchievements(client, prof);
+        const totalXp = prof.xp + achBonus;
+        const nextLevel = computeLevel(totalXp);
+        await client.query(`UPDATE player_profiles SET xp = $2, level = $3 WHERE id = $1`, [playerId, totalXp, nextLevel]);
+        prof = { ...prof, xp: totalXp, level: nextLevel };
+        await client.query(
+          `UPDATE player_stats SET xp = $2, updated_at = now() WHERE player_id = $1`,
+          [playerId, totalXp]
+        );
+      }
+      await client.query('COMMIT');
+      return { ok: true, xpBonus: def.xpBonus, profile: prof, quests: await this.getDailyQuests(playerId) };
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   async getMatchHistory(playerId: string, limit = 20): Promise<MatchHistoryRecord[]> {
     const result = await this.pool.query(
       `SELECT mp.match_id, COALESCE(mr.room_code, '') AS room_code, mp.seat, mp.color, mp.is_winner, mp.rank, mp.captures, mp.xp_awarded,
@@ -1271,13 +1544,17 @@ export class PostgresPersistence implements Persistence {
         let prof = this.mapProfileRow(updRes.rows[0]);
         prof.level = computeLevel(prof.xp);
 
+        await this.advanceAndInsertDailyQuests(client, prof.id, part);
         let achBonus = await this.evaluateAndInsertAchievements(client, prof);
         if (achBonus > 0) {
           const nextXp = prof.xp + achBonus;
-          const nextLvl = computeLevel(nextXp);
-          prof = { ...prof, xp: nextXp, level: nextLvl };
+          prof = { ...prof, xp: nextXp, level: computeLevel(nextXp) };
           const secondBonus = await this.evaluateAndInsertAchievements(client, prof);
-          if (secondBonus > 0) achBonus += secondBonus;
+          if (secondBonus > 0) {
+            achBonus += secondBonus;
+            const afterSecond = prof.xp + secondBonus;
+            prof = { ...prof, xp: afterSecond, level: computeLevel(afterSecond) };
+          }
         }
 
         const finalXp = prof.xp;
@@ -1474,6 +1751,7 @@ export class PostgresPersistence implements Persistence {
               mergedProf.id,
             ]);
             await client.query(`DELETE FROM player_achievements WHERE player_id = $1`, [guest.id]);
+            await client.query(`DELETE FROM player_daily_quests WHERE player_id = $1`, [guest.id]);
             await client.query(`DELETE FROM player_stats WHERE player_id = $1`, [guest.id]);
             await client.query(`DELETE FROM player_profiles WHERE id = $1`, [guest.id]);
 
@@ -1560,6 +1838,10 @@ export class PostgresPersistence implements Persistence {
         const upgraded = this.mapProfileRow(ins.rows[0]);
 
         await client.query(`UPDATE player_achievements SET player_id = $2 WHERE player_id = $1`, [
+          guest.id,
+          upgraded.id,
+        ]);
+        await client.query(`UPDATE player_daily_quests SET player_id = $2 WHERE player_id = $1`, [
           guest.id,
           upgraded.id,
         ]);

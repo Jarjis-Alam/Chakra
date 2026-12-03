@@ -1099,3 +1099,77 @@ dialog.palace-menu-modal-card::backdrop {
     align-items: stretch;
   }
 }
+
+.profile-quests-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-quest-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(10, 27, 56, 0.84);
+  border: 1px solid rgba(242, 196, 90, 0.25);
+}
+
+.profile-quest-card.is-ready {
+  border-color: rgba(244, 191, 55, 0.88);
+  background: linear-gradient(135deg, rgba(24, 52, 92, 0.92), rgba(45, 34, 12, 0.45));
+}
+
+.profile-quest-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.profile-quest-meta strong {
+  font-size: 0.82rem;
+  color: #f8ecd1;
+}
+
+.profile-quest-meta span {
+  font-size: 0.72rem;
+  color: #b7c8e2;
+}
+
+.profile-quest-progress-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.profile-quest-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f5c342, #fde68a);
+}
+
+.profile-quest-claim-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 191, 55, 0.72);
+  background: linear-gradient(135deg, #f5c342, #d99818);
+  color: #10203a;
+  font-size: 0.73rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.profile-quest-claim-btn:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(180, 198, 224, 0.2);
+  color: #94a3b8;
+  cursor: default;
+}

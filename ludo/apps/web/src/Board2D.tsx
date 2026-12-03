@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { GameRules } from '@ludo/game-engine';
 import { BoardScene, type BoardSceneState } from './board/BoardScene';
 import type { BoardPlayer, BoardToken } from './board/types';
 import { BoardBezelOrnaments } from './BoardOrnamentFrame';
@@ -10,6 +11,7 @@ export interface Board2DProps {
   tokens: BoardToken[][];
   currentPlayer: number;
   localSeat: number;
+  actionSeat?: number;
   dice?: number | null;
   diceDisplay: number | null;
   legal: number[];
@@ -18,6 +20,8 @@ export interface Board2DProps {
   showCaptureHints?: boolean;
   /* The landing-page showcase keeps the original, smaller pawn scale. */
   compactPawns?: boolean;
+  rules?: GameRules;
+  capturedSeats?: boolean[];
   onTokenClick: (tokenIdx: number) => void;
 }
 
@@ -26,12 +30,15 @@ const toSceneState = (props: Board2DProps): BoardSceneState => ({
   tokens: props.tokens,
   currentPlayer: props.currentPlayer,
   localSeat: props.localSeat,
+  actionSeat: props.actionSeat,
   dice: props.dice ?? null,
   legal: props.legal,
   isMoving: Boolean(props.isMoving),
   reducedMotion: Boolean(props.reducedMotion),
   showCaptureHints: Boolean(props.showCaptureHints),
   compactPawns: Boolean(props.compactPawns),
+  rules: props.rules,
+  capturedSeats: props.capturedSeats,
 });
 
 /**
@@ -91,12 +98,15 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
     props.tokens,
     props.currentPlayer,
     props.localSeat,
+    props.actionSeat,
     props.dice,
     props.legal,
     props.isMoving,
     props.reducedMotion,
     props.showCaptureHints,
     props.compactPawns,
+    props.rules,
+    props.capturedSeats,
   ]);
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
