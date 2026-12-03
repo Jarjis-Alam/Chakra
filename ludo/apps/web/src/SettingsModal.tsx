@@ -3,6 +3,14 @@ import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Modal } from './Modal';
 import {
+  BOARD_THEME_OPTIONS,
+  PAWN_SKIN_OPTIONS,
+  resolveBoardTheme,
+  resolvePawnSkin,
+  type BoardThemeId,
+  type PawnSkinId,
+} from './board/palette';
+import {
   PalaceHapticIcon,
   PalaceMedallionBadge,
   PalaceMusicIcon,
@@ -27,6 +35,10 @@ interface SettingsModalProps {
   onToggleHaptic: () => void;
   reducedMotion: boolean;
   onToggleReducedMotion: () => void;
+  boardTheme?: BoardThemeId;
+  onChangeBoardTheme?: (theme: BoardThemeId) => void;
+  pawnSkin?: PawnSkinId;
+  onChangePawnSkin?: (skin: PawnSkinId) => void;
   inRoom?: boolean;
   onLeaveMatch: () => void;
   triggerHaptic?: (type?: 'light' | 'medium' | 'success') => void;
@@ -47,6 +59,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleHaptic,
   reducedMotion,
   onToggleReducedMotion,
+  boardTheme = 'ivory',
+  onChangeBoardTheme,
+  pawnSkin = 'lacquer',
+  onChangePawnSkin,
   inRoom = true,
   onLeaveMatch,
   triggerHaptic,
@@ -209,6 +225,64 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Setting 7: Palace Vault — Board Material & Pawn Finish */}
+        {(onChangeBoardTheme || onChangePawnSkin) && (
+          <div className="setting-row setting-row-stacked palace-cosmetic-row">
+            {onChangeBoardTheme && (
+              <div className="palace-cosmetic-group">
+                <span className="setting-label">Board Material</span>
+                <div className="palace-cosmetic-swatches" role="radiogroup" aria-label="Board theme">
+                  {BOARD_THEME_OPTIONS.map((opt) => {
+                    const active = resolveBoardTheme(boardTheme).id === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`palace-swatch-btn ${active ? 'is-active' : ''}`}
+                        onClick={() => {
+                          triggerHaptic?.('light');
+                          onChangeBoardTheme(opt.id);
+                        }}
+                      >
+                        <i className="palace-swatch-dot" style={{ background: opt.swatch }} aria-hidden="true" />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {onChangePawnSkin && (
+              <div className="palace-cosmetic-group">
+                <span className="setting-label">Pawn Finish</span>
+                <div className="palace-cosmetic-swatches" role="radiogroup" aria-label="Pawn finish">
+                  {PAWN_SKIN_OPTIONS.map((opt) => {
+                    const active = resolvePawnSkin(pawnSkin) === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`palace-swatch-btn ${active ? 'is-active' : ''}`}
+                        onClick={() => {
+                          triggerHaptic?.('light');
+                          onChangePawnSkin(opt.id);
+                        }}
+                      >
+                        <i className="palace-swatch-dot" style={{ background: opt.swatch }} aria-hidden="true" />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Setting 6: Leave Match Table (only shown while inside a room) */}
         {inRoom && (

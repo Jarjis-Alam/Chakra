@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GameRules } from '@ludo/game-engine';
 import { BoardScene, type BoardSceneState } from './board/BoardScene';
+import type { BoardThemeId, PawnSkinId } from './board/palette';
 import type { BoardPlayer, BoardToken } from './board/types';
 import { BoardBezelOrnaments } from './BoardOrnamentFrame';
 
@@ -22,6 +23,9 @@ export interface Board2DProps {
   compactPawns?: boolean;
   rules?: GameRules;
   capturedSeats?: boolean[];
+  boardTheme?: BoardThemeId;
+  pawnSkin?: PawnSkinId;
+  impactShake?: boolean;
   onTokenClick: (tokenIdx: number) => void;
 }
 
@@ -39,6 +43,8 @@ const toSceneState = (props: Board2DProps): BoardSceneState => ({
   compactPawns: Boolean(props.compactPawns),
   rules: props.rules,
   capturedSeats: props.capturedSeats,
+  boardTheme: props.boardTheme,
+  pawnSkin: props.pawnSkin,
 });
 
 /**
@@ -107,6 +113,8 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
     props.compactPawns,
     props.rules,
     props.capturedSeats,
+    props.boardTheme,
+    props.pawnSkin,
   ]);
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -132,7 +140,12 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
 
   return (
     <div className="ludo-arena-container board-v2-container">
-      <div className={`ludo-arena-frame board-v2-frame ${!props.compactPawns ? 'palace-board-frame' : ''}`}>
+      <div
+        data-board-theme={props.boardTheme || 'ivory'}
+        className={`ludo-arena-frame board-v2-frame ${!props.compactPawns ? 'palace-board-frame' : ''} ${
+          props.impactShake && !props.reducedMotion ? 'arena-impact-shake' : ''
+        }`}
+      >
         {!props.compactPawns && <BoardBezelOrnaments />}
         <div
           className="ludo-grid board-v2-grid board-pixi-grid"

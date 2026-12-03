@@ -1472,3 +1472,178 @@
   font-weight: 700;
   margin-bottom: 6px;
 }
+
+/* ==========================================================================
+   VISUAL UPGRADES: 3D Tumbling Die Cube, Felt Spotlight, Impact Shake & Streak Pips
+   ========================================================================== */
+
+.match-palace-screen .dice-cube-3d-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 360px;
+  pointer-events: none;
+}
+
+.match-palace-screen .dice-cube-3d {
+  position: relative;
+  display: block;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.match-palace-screen .dice-cube-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  pointer-events: none;
+  border-radius: 14px;
+}
+
+.match-palace-screen .dice-cube-3d-wrap.is-tumbling .dice-cube-face svg {
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+}
+
+.match-palace-screen .dice-cube-3d-wrap.is-six-settled .dice-cube-face svg {
+  filter: drop-shadow(0 0 14px rgba(255, 212, 74, 0.88));
+}
+
+.match-palace-screen .dice-pedestal-shadow {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  width: 52px;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(3, 8, 18, 0.62) 0%, rgba(3, 8, 18, 0) 74%);
+  pointer-events: none;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.match-palace-screen .dice-pedestal-shadow.is-airborne {
+  transform: translateX(-50%) scale(0.72);
+  opacity: 0.42;
+}
+
+/* Six-Streak / Pity-6 Pip Meter */
+.dice-streak-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(11, 27, 50, 0.88);
+  border: 1px solid rgba(244, 191, 55, 0.52);
+  color: #fde68a;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.dice-streak-pips.is-hot-six {
+  border-color: rgba(249, 115, 22, 0.78);
+  color: #fed7aa;
+}
+
+.dice-streak-pips.mobile-streak-pips {
+  margin-top: 2px;
+  font-size: 0.65rem;
+  padding: 3px 8px;
+}
+
+.streak-pip-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.streak-pip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 225, 138, 0.4);
+}
+
+.streak-pip-dot.is-lit {
+  background: #fbbf24;
+  border-color: #fffbeb;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.85);
+}
+
+.dice-streak-pips.is-hot-six .streak-pip-dot.is-lit {
+  background: #fb7185;
+  box-shadow: 0 0 6px rgba(251, 113, 133, 0.85);
+}
+
+/* Active-Seat Felt Spotlight Halo */
+.match-palace-screen::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.24;
+  transition: background 0.45s ease;
+  background: radial-gradient(circle 520px at 50% 48%, rgba(247, 188, 42, 0.26), transparent 72%);
+}
+
+.match-palace-screen[data-active-seat='red']::after {
+  background: radial-gradient(circle 540px at 50% 48%, rgba(240, 90, 70, 0.28), transparent 72%);
+}
+
+.match-palace-screen[data-active-seat='green']::after {
+  background: radial-gradient(circle 540px at 50% 48%, rgba(36, 163, 109, 0.28), transparent 72%);
+}
+
+.match-palace-screen[data-active-seat='yellow']::after {
+  background: radial-gradient(circle 540px at 50% 48%, rgba(247, 188, 42, 0.3), transparent 72%);
+}
+
+.match-palace-screen[data-active-seat='blue']::after {
+  background: radial-gradient(circle 540px at 50% 48%, rgba(46, 120, 207, 0.3), transparent 72%);
+}
+
+/* Urgency Pulse when <= 5 seconds remain */
+.match-palace-screen .dice-elevated-stage.stage-urgent-pulse {
+  border-color: rgba(248, 113, 113, 0.92);
+  box-shadow:
+    0 0 0 4px rgba(248, 113, 113, 0.26),
+    0 0 32px rgba(245, 158, 11, 0.45);
+}
+
+/* Capture Screen Micro-Shake (transform-only, zero layout shift) */
+@keyframes arenaImpactShake {
+  0% { transform: translate3d(0, 0, 0); }
+  22% { transform: translate3d(-3px, 2px, 0); }
+  48% { transform: translate3d(3px, -2px, 0); }
+  74% { transform: translate3d(-2px, 1px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+.ludo-arena-frame.arena-impact-shake {
+  animation: arenaImpactShake 0.24s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.match-palace-screen.reduced-motion .ludo-arena-frame.arena-impact-shake {
+  animation: none;
+}
+
+/* Board Material Frame Backing Sync */
+.ludo-arena-frame.palace-board-frame[data-board-theme='midnight'] .ludo-grid {
+  background: #0c1c33;
+}
+
+.ludo-arena-frame.palace-board-frame[data-board-theme='sandstone'] .ludo-grid {
+  background: #f2d9c9;
+}
+
+.ludo-arena-frame.palace-board-frame[data-board-theme='jade'] .ludo-grid {
+  background: #d6ecdf;
+}

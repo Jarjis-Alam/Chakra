@@ -230,14 +230,14 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
       <LobbyPalaceBackdrop />
 
       <div className="victory-confetti-layer" aria-hidden="true">
-        {[...Array(18)].map((_, i) => (
+        {[...Array(24)].map((_, i) => (
           <span
             key={i}
-            className={`confetti-particle particle-${i % 5}`}
+            className={`confetti-particle particle-${i % 5} ${i % 3 === 0 ? 'particle-petal' : ''}`}
             style={{
-              left: `${(i * 5.4 + 3) % 100}%`,
-              animationDelay: `${(i * 0.28) % 4}s`,
-              animationDuration: `${3 + ((i * 0.35) % 2.4)}s`,
+              left: `${(i * 4.3 + 2) % 100}%`,
+              animationDelay: `${(i * 0.24) % 4}s`,
+              animationDuration: `${2.8 + ((i * 0.31) % 2.2)}s`,
             }}
           />
         ))}

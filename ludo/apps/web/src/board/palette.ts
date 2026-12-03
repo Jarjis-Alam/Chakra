@@ -1,4 +1,39 @@
-/** Palace board palette — rich jewel tones over warm parchment ivory. */
+/** Palace board & cosmetic material palettes over warm ivory, onyx, sandstone, and jade. */
+export type BoardThemeId = 'ivory' | 'midnight' | 'sandstone' | 'jade';
+export type PawnSkinId = 'lacquer' | 'gemstone' | 'brass' | 'pearl';
+
+export type BoardThemePalette = {
+  id: BoardThemeId;
+  label: string;
+  swatch: string;
+  grout: string;
+  ivory: string;
+  ivoryWarm: string;
+  ivoryTop: string;
+  seam: string;
+  seamAlpha: number;
+  safe: string;
+  safeCore: string;
+  safeStar: string;
+  safeStarStroke: string;
+  gold: string;
+  goldDark: string;
+  goldSoft: string;
+  ink: string;
+  inkDeep: string;
+  badge: string;
+  badgeBorder: string;
+  crownDark: string;
+  vacantOuter: string;
+  vacantInner: string;
+  vacantRing: string;
+  vacantPill: string;
+  frameBg: string;
+  chevronBg: number;
+  chevronStroke: number;
+  chevronFill: string;
+};
+
 export const BOARD_COLORS = {
   grout: '#152b47',
   ivory: '#fbf2df',
@@ -20,6 +55,144 @@ export const BOARD_COLORS = {
   vacantRing: '#998268',
   vacantPill: '#776553',
 } as const;
+
+export const BOARD_THEMES: Record<BoardThemeId, BoardThemePalette> = {
+  ivory: {
+    id: 'ivory',
+    label: 'Ivory Durbar',
+    swatch: '#fbf2df',
+    ...BOARD_COLORS,
+    seam: '#162b46',
+    seamAlpha: 0.48,
+    safeStar: '#ffc62e',
+    safeStarStroke: '#0e2744',
+    frameBg: '#fbf2df',
+    chevronBg: 0x102845,
+    chevronStroke: 0xfbf2df,
+    chevronFill: '#fff9ec',
+  },
+  midnight: {
+    id: 'midnight',
+    label: 'Midnight Onyx',
+    swatch: '#132641',
+    grout: '#07111f',
+    ivory: '#132641',
+    ivoryWarm: '#0d1b31',
+    ivoryTop: '#1c375d',
+    seam: '#c99730',
+    seamAlpha: 0.56,
+    safe: '#183052',
+    safeCore: '#203f6a',
+    safeStar: '#ffd452',
+    safeStarStroke: '#091628',
+    gold: '#f7bc2a',
+    goldDark: '#b87c09',
+    goldSoft: 'rgba(247, 188, 42, 0.92)',
+    ink: '#091628',
+    inkDeep: '#050d18',
+    badge: '#102542',
+    badgeBorder: '#f4bf37',
+    crownDark: '#f4bf37',
+    vacantOuter: '#273449',
+    vacantInner: '#1b2638',
+    vacantRing: '#495a78',
+    vacantPill: '#3d4c66',
+    frameBg: '#0c1c33',
+    chevronBg: 0x071222,
+    chevronStroke: 0xffd56b,
+    chevronFill: '#fff4d4',
+  },
+  sandstone: {
+    id: 'sandstone',
+    label: 'Jaipur Rose',
+    swatch: '#f2d9c9',
+    grout: '#47211c',
+    ivory: '#f4dfd2',
+    ivoryWarm: '#e6c6b3',
+    ivoryTop: '#fbf0e8',
+    seam: '#6c352c',
+    seamAlpha: 0.5,
+    safe: '#d7efe9',
+    safeCore: '#e8f7f3',
+    safeStar: '#f29f33',
+    safeStarStroke: '#3c1b17',
+    gold: '#f4b538',
+    goldDark: '#ba7a0f',
+    goldSoft: 'rgba(244, 181, 56, 0.92)',
+    ink: '#3a1a16',
+    inkDeep: '#240f0c',
+    badge: '#fff5ec',
+    badgeBorder: '#3a1a16',
+    crownDark: '#3a1a16',
+    vacantOuter: '#c49d8a',
+    vacantInner: '#e3c7b9',
+    vacantRing: '#8c6554',
+    vacantPill: '#735042',
+    frameBg: '#f2d9c9',
+    chevronBg: 0x3f1b16,
+    chevronStroke: 0xfff0e4,
+    chevronFill: '#fff7ee',
+  },
+  jade: {
+    id: 'jade',
+    label: 'Royal Jade',
+    swatch: '#d6ecdf',
+    grout: '#0d3126',
+    ivory: '#dcf0e5',
+    ivoryWarm: '#c2e2d2',
+    ivoryTop: '#edf8f2',
+    seam: '#1a5643',
+    seamAlpha: 0.48,
+    safe: '#f8f0d8',
+    safeCore: '#fffaf0',
+    safeStar: '#f4b82e',
+    safeStarStroke: '#0d3126',
+    gold: '#f5be35',
+    goldDark: '#b87f0c',
+    goldSoft: 'rgba(245, 190, 53, 0.92)',
+    ink: '#0d3126',
+    inkDeep: '#071f17',
+    badge: '#f5fcf8',
+    badgeBorder: '#0d3126',
+    crownDark: '#0d3126',
+    vacantOuter: '#9cbca9',
+    vacantInner: '#c8dfd1',
+    vacantRing: '#638874',
+    vacantPill: '#4c6f5c',
+    frameBg: '#d6ecdf',
+    chevronBg: 0x0b2c22,
+    chevronStroke: 0xfbf4df,
+    chevronFill: '#fff8ea',
+  },
+};
+
+export const BOARD_THEME_OPTIONS: Array<{ id: BoardThemeId; label: string; swatch: string }> = [
+  { id: 'ivory', label: 'Ivory Durbar', swatch: '#fbf2df' },
+  { id: 'midnight', label: 'Midnight Onyx', swatch: '#132641' },
+  { id: 'sandstone', label: 'Jaipur Rose', swatch: '#f2d9c9' },
+  { id: 'jade', label: 'Royal Jade', swatch: '#d6ecdf' },
+];
+
+export const PAWN_SKIN_OPTIONS: Array<{ id: PawnSkinId; label: string; swatch: string }> = [
+  { id: 'lacquer', label: 'Mughal Lacquer', swatch: '#d83328' },
+  { id: 'gemstone', label: 'Cut Gemstone', swatch: '#38bdf8' },
+  { id: 'brass', label: 'Royal Brass', swatch: '#f3be34' },
+  { id: 'pearl', label: 'Mother of Pearl', swatch: '#f8f3e8' },
+];
+
+export function resolveBoardTheme(id?: string | null): BoardThemePalette {
+  if (id === 'midnight' || id === 'sandstone' || id === 'jade' || id === 'ivory') {
+    return BOARD_THEMES[id];
+  }
+  return BOARD_THEMES.ivory;
+}
+
+export function resolvePawnSkin(id?: string | null): PawnSkinId {
+  if (id === 'gemstone' || id === 'brass' || id === 'pearl' || id === 'lacquer') {
+    return id;
+  }
+  return 'lacquer';
+}
 
 export type SeatStyle = {
   key: 'red' | 'green' | 'yellow' | 'blue';

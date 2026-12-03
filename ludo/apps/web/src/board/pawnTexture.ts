@@ -1,6 +1,6 @@
 import { Texture } from 'pixi.js';
 import type { Renderer } from 'pixi.js';
-import type { SeatStyle } from './palette';
+import type { PawnSkinId, SeatStyle } from './palette';
 
 /**
  * Mughal gold-inlaid lacquerware pawn artwork drawn in a 40x54 logical space
@@ -77,6 +77,147 @@ export const PAWN_PALETTES: readonly PawnPalette[] = [
     goldMid: '#f3be34',
     goldDeep: '#a66806',
     goldEdge: '#08336e',
+  },
+];
+
+const GEMSTONE_PALETTES: readonly PawnPalette[] = [
+  {
+    lacquerHi: '#ff7b6b',
+    lacquerMid: '#e12d39',
+    lacquerDeep: '#6e0b1a',
+    enamelDark: '#470610',
+    ink: '#24050c',
+    goldHi: '#ffffff',
+    goldMid: '#e2e8f0',
+    goldDeep: '#94a3b8',
+    goldEdge: '#475569',
+  },
+  {
+    lacquerHi: '#5ae6a9',
+    lacquerMid: '#109964',
+    lacquerDeep: '#06472e',
+    enamelDark: '#042f1e',
+    ink: '#041f14',
+    goldHi: '#ffffff',
+    goldMid: '#e2e8f0',
+    goldDeep: '#94a3b8',
+    goldEdge: '#064e3b',
+  },
+  {
+    lacquerHi: '#ffe57f',
+    lacquerMid: '#f59e0b',
+    lacquerDeep: '#8c4403',
+    enamelDark: '#5b2803',
+    ink: '#2d1302',
+    goldHi: '#ffffff',
+    goldMid: '#fef3c7',
+    goldDeep: '#d97706',
+    goldEdge: '#78350f',
+  },
+  {
+    lacquerHi: '#7dd3fc',
+    lacquerMid: '#1d6ce0',
+    lacquerDeep: '#092d6e',
+    enamelDark: '#061d4a',
+    ink: '#051433',
+    goldHi: '#ffffff',
+    goldMid: '#e0f2fe',
+    goldDeep: '#93c5fd',
+    goldEdge: '#1e3a8a',
+  },
+];
+
+const BRASS_PALETTES: readonly PawnPalette[] = [
+  {
+    lacquerHi: '#fff0aa',
+    lacquerMid: '#d99b26',
+    lacquerDeep: '#784806',
+    enamelDark: '#5b1312',
+    ink: '#2c1704',
+    goldHi: '#ff6f5e',
+    goldMid: '#d92820',
+    goldDeep: '#85100c',
+    goldEdge: '#470907',
+  },
+  {
+    lacquerHi: '#fff0aa',
+    lacquerMid: '#d99b26',
+    lacquerDeep: '#784806',
+    enamelDark: '#08452d',
+    ink: '#2c1704',
+    goldHi: '#42d392',
+    goldMid: '#138252',
+    goldDeep: '#094b2e',
+    goldEdge: '#052b1a',
+  },
+  {
+    lacquerHi: '#fff5bf',
+    lacquerMid: '#e3a62b',
+    lacquerDeep: '#875106',
+    enamelDark: '#1a2740',
+    ink: '#2c1704',
+    goldHi: '#ffd966',
+    goldMid: '#e07a16',
+    goldDeep: '#944306',
+    goldEdge: '#4f2102',
+  },
+  {
+    lacquerHi: '#fff0aa',
+    lacquerMid: '#d99b26',
+    lacquerDeep: '#784806',
+    enamelDark: '#0b2554',
+    ink: '#2c1704',
+    goldHi: '#6cb2ff',
+    goldMid: '#1d66c2',
+    goldDeep: '#0b3878',
+    goldEdge: '#062047',
+  },
+];
+
+const PEARL_PALETTES: readonly PawnPalette[] = [
+  {
+    lacquerHi: '#ffffff',
+    lacquerMid: '#f4e6dc',
+    lacquerDeep: '#cfb4aa',
+    enamelDark: '#7a1914',
+    ink: '#3a1414',
+    goldHi: '#ff7d6b',
+    goldMid: '#d62d24',
+    goldDeep: '#8a140f',
+    goldEdge: '#590b08',
+  },
+  {
+    lacquerHi: '#ffffff',
+    lacquerMid: '#e2f2eb',
+    lacquerDeep: '#a7cabd',
+    enamelDark: '#0c4d34',
+    ink: '#0f2f24',
+    goldHi: '#46d395',
+    goldMid: '#137c51',
+    goldDeep: '#094b30',
+    goldEdge: '#052e1d',
+  },
+  {
+    lacquerHi: '#ffffff',
+    lacquerMid: '#faf0d6',
+    lacquerDeep: '#d4bd8a',
+    enamelDark: '#694004',
+    ink: '#362105',
+    goldHi: '#ffe066',
+    goldMid: '#e39612',
+    goldDeep: '#9c5b04',
+    goldEdge: '#5e3502',
+  },
+  {
+    lacquerHi: '#ffffff',
+    lacquerMid: '#e2edf9',
+    lacquerDeep: '#a4bddb',
+    enamelDark: '#0e336b',
+    ink: '#102347',
+    goldHi: '#74b7ff',
+    goldMid: '#1c63c4',
+    goldDeep: '#0c397d',
+    goldEdge: '#07224d',
   },
 ];
 
@@ -234,7 +375,7 @@ function fillCurvedBand(
   ctx.stroke();
 }
 
-function drawPawnCanvas(pal: PawnPalette): HTMLCanvasElement {
+function drawPawnCanvas(pal: PawnPalette, skin: PawnSkinId = 'lacquer'): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = PAWN_W * CANVAS_SCALE;
   canvas.height = PAWN_H * CANVAS_SCALE;
@@ -342,7 +483,7 @@ function drawPawnCanvas(pal: PawnPalette): HTMLCanvasElement {
 
   // Subtle vertical lacquer gloss down left side of skirt
   const skirtGloss = ctx.createLinearGradient(9.2, 26, 15.2, 38);
-  skirtGloss.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+  skirtGloss.addColorStop(0, skin === 'pearl' ? 'rgba(224, 248, 255, 0.56)' : 'rgba(255, 255, 255, 0.38)');
   skirtGloss.addColorStop(0.65, 'rgba(255, 255, 255, 0.12)');
   skirtGloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = skirtGloss;
@@ -353,6 +494,36 @@ function drawPawnCanvas(pal: PawnPalette): HTMLCanvasElement {
   ctx.bezierCurveTo(12.2, 38.0, 14.7, 30.8, 16.4, 24.8);
   ctx.closePath();
   ctx.fill();
+
+  if (skin === 'gemstone') {
+    // Prismatic crystal facet planes across the skirt
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(15.2, 23.0);
+    ctx.lineTo(20.0, 23.0);
+    ctx.lineTo(17.5, 42.0);
+    ctx.lineTo(8.2, 41.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(20.0, 23.0);
+    ctx.lineTo(25.5, 23.0);
+    ctx.lineTo(31.8, 41.5);
+    ctx.lineTo(21.8, 42.0);
+    ctx.closePath();
+    ctx.fill();
+  } else if (skin === 'brass') {
+    // Horizontal lathe sheen striations for hammered royal brass
+    ctx.strokeStyle = 'rgba(255, 245, 200, 0.22)';
+    ctx.lineWidth = 0.45;
+    for (const ry of [27.5, 31.2, 35.0, 38.8]) {
+      ctx.beginPath();
+      ctx.moveTo(6, ry);
+      ctx.quadraticCurveTo(20, ry + 2.2, 34, ry);
+      ctx.stroke();
+    }
+  }
 
   ctx.restore();
 
@@ -447,10 +618,18 @@ function drawPawnCanvas(pal: PawnPalette): HTMLCanvasElement {
   return canvas;
 }
 
-/** One high-DPI Mughal lacquer pawn texture per seat, cached on the renderer. */
-export function createPawnTextures(_renderer: Renderer): Texture[] {
-  return PAWN_PALETTES.map((pal) => {
-    const canvas = drawPawnCanvas(pal);
+/** One high-DPI Mughal pawn texture per seat and skin finish, cached on the renderer. */
+export function createPawnTextures(_renderer: Renderer, skin: PawnSkinId = 'lacquer'): Texture[] {
+  const palettes =
+    skin === 'gemstone'
+      ? GEMSTONE_PALETTES
+      : skin === 'brass'
+        ? BRASS_PALETTES
+        : skin === 'pearl'
+          ? PEARL_PALETTES
+          : PAWN_PALETTES;
+  return palettes.map((pal) => {
+    const canvas = drawPawnCanvas(pal, skin);
     const texture = Texture.from(canvas);
     texture.source.scaleMode = 'linear';
     texture.source.autoGenerateMipmaps = true;

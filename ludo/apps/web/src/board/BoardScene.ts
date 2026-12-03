@@ -39,7 +39,15 @@ import {
   trackCellForProgress,
   type UnitPoint,
 } from './geometry';
-import { BOARD_COLORS, seatStyle } from './palette';
+import {
+  BOARD_COLORS,
+  resolveBoardTheme,
+  resolvePawnSkin,
+  seatStyle,
+  type BoardThemeId,
+  type BoardThemePalette,
+  type PawnSkinId,
+} from './palette';
 import { PAWN_TEXTURE_ASPECT, createGlowTexture, createPawnTextures } from './pawnTexture';
 import type { BoardPlayer, BoardToken, PawnSizes } from './types';
 
@@ -57,6 +65,8 @@ export type BoardSceneState = {
   compactPawns: boolean;
   rules?: GameRules;
   capturedSeats?: boolean[];
+  boardTheme?: BoardThemeId;
+  pawnSkin?: PawnSkinId;
 };
 
 type PawnKind = 'track' | 'cluster' | 'base' | 'goal';
@@ -66,6 +76,7 @@ type PawnView = {
   token: number;
   sprite: Sprite;
   glow: Sprite;
+  shadow: Graphics;
   /** Current resting position in board design units. */
   restX: number;
   restY: number;
@@ -175,6 +186,7 @@ export class BoardScene {
   private pawnLayer = new Container();
   private fxLayer = new Container();
   private previewGraphic = new Graphics();
+  private trailGraphic = new Graphics();
   private stackBadges: Array<{ container: Container; bg: Graphics; label: Text }> = [];
   private badges: Array<{ container: Container; bg: Graphics; label: Text; seat: number }> = [];
   private inactiveVeils: Graphics[] = [];
@@ -182,6 +194,8 @@ export class BoardScene {
   private deployGlows: Sprite[] = [];
   private deployGlowScale: number[] = [];
 
+  private currentBoardTheme: BoardThemeId = 'ivory';
+  private currentPawnSkin: PawnSkinId = 'lacquer';
   private pawnTextures: Texture[] = [];
   private glowTexture: Texture | null = null;
   private pawns: PawnView[] = [];
@@ -192,6 +206,7 @@ export class BoardScene {
   private threatened = new Set<string>();
 
   private flight: Flight | null = null;
+  private lastMoveTrail: { points: UnitPoint[]; color: number; ageMs: number; durationMs: number } | null = null;
   private effects: Effect[] = [];
   private particles: Particle[] = [];
   private pulse = 0;
@@ -251,7 +266,7 @@ export class BoardScene {
     this.app.stage.addChild(this.root);
     this.pawnLayer.sortableChildren = true;
 
-    this.pawnTextures = createPawnTextures(this.app.renderer);
+    this.pawnTextures = createPawnTextures(this.app.renderer, this.currentPawnSkin);
     this.glowTexture = createGlowTexture();
 
     this.buildBoard();
@@ -284,6 +299,20 @@ export class BoardScene {
       return;
     }
 
+    const nextTheme = resolveBoardTheme(next.boardTheme).id;
+    const nextSkin = resolvePawnSkin(next.pawnSkin);
+    let visualsChanged = false;
+    if (nextTheme !== this.currentBoardTheme) {
+      this.currentBoardTheme = nextTheme;
+      this.rebuildBoardThemeVisuals();
+      visualsChanged = true;
+    }
+    if (nextSkin !== this.currentPawnSkin) {
+      this.currentPawnSkin = nextSkin;
+      this.rebuildPawnSkinTextures();
+      visualsChanged = true;
+    }
+
     const previous = this.state;
     this.state = next;
     this.threatened = this.computeThreatened();
@@ -304,7 +333,9 @@ export class BoardScene {
     if (changes.length === 0) {
       // An unrelated React update (timer tick, chat, player panel): update
       // appearance only. No animation is restarted, no pawn is repositioned.
-      this.layoutResting();
+      if (visualsChanged || !this.flight) {
+        this.layoutResting();
+      }
       this.renderNow();
       return;
     }
@@ -392,6 +423,7 @@ export class BoardScene {
     this.effects = [];
     this.particles = [];
     this.stackBadges = [];
+    this.lastMoveTrail = null;
     this.flight = null;
   }
 
@@ -399,11 +431,32 @@ export class BoardScene {
   /* Board art                                                           */
   /* ------------------------------------------------------------------ */
 
+  private boardTheme(): BoardThemePalette {
+    return resolveBoardTheme(this.currentBoardTheme);
+  }
+
+  private rebuildBoardThemeVisuals(): void {
+    const oldChildren = this.boardLayer.removeChildren();
+    oldChildren.forEach((child) => child.destroy({ children: true }));
+    this.buildBoard();
+    this.paintInactiveVeils();
+  }
+
+  private rebuildPawnSkinTextures(): void {
+    const oldTextures = this.pawnTextures;
+    this.pawnTextures = createPawnTextures(this.app.renderer, this.currentPawnSkin);
+    this.pawns.forEach((pawn) => {
+      pawn.sprite.texture = this.pawnTextures[pawn.seat] ?? this.pawnTextures[0];
+    });
+    oldTextures.forEach((tex) => tex.destroy(true));
+  }
+
   private buildBoard(): void {
     const g = new Graphics();
+    const theme = this.boardTheme();
 
-    // Base warm cream tile field + crisp navy outer rim
-    g.roundRect(0, 0, BOARD_DESIGN, BOARD_DESIGN, 36).fill(BOARD_COLORS.ivory);
+    // Base jewel-parchment or obsidian/jade/sandstone field
+    g.roundRect(0, 0, BOARD_DESIGN, BOARD_DESIGN, 36).fill(theme.ivory);
 
     // 72 playable cells: 52 outer-track cells + 4x5 home lanes.
     for (let abs = 0; abs < 52; abs += 1) {
@@ -439,9 +492,10 @@ export class BoardScene {
     ribbon: readonly [string, string, string] | null,
     isStart: boolean
   ): void {
+    const theme = this.boardTheme();
     const x = cell.col * 100;
     const y = cell.row * 100;
-    const base = ribbon ? ribbon[1] : BOARD_COLORS.ivory;
+    const base = ribbon ? ribbon[1] : theme.ivory;
 
     g.rect(x, y, 100, 100).fill(base);
 
@@ -449,21 +503,22 @@ export class BoardScene {
       g.rect(x + 2, y + 2, 96, 56).fill({ color: ribbon[0], alpha: isStart ? 0.55 : 0.45 });
       g.rect(x + 2, y + 72, 96, 26).fill({ color: ribbon[2], alpha: isStart ? 0.35 : 0.28 });
     } else {
-      g.rect(x + 2, y + 2, 96, 54).fill({ color: BOARD_COLORS.ivoryTop, alpha: 0.58 });
-      g.rect(x + 2, y + 74, 96, 24).fill({ color: BOARD_COLORS.ivoryWarm, alpha: 0.42 });
+      g.rect(x + 2, y + 2, 96, 54).fill({ color: theme.ivoryTop, alpha: 0.58 });
+      g.rect(x + 2, y + 74, 96, 24).fill({ color: theme.ivoryWarm, alpha: 0.42 });
     }
 
-    g.rect(x, y, 100, 100).stroke({ width: 2.2, color: 0x162b46, alpha: ribbon ? 0.65 : 0.48 });
+    g.rect(x, y, 100, 100).stroke({ width: 2.2, color: theme.seam, alpha: ribbon ? 0.65 : theme.seamAlpha });
   }
 
   private paintSafeCell(g: Graphics, cell: { col: number; row: number }): void {
+    const theme = this.boardTheme();
     const x = cell.col * 100;
     const y = cell.row * 100;
-    g.rect(x, y, 100, 100).fill(BOARD_COLORS.safe);
-    g.rect(x + 2, y + 2, 96, 96).fill({ color: BOARD_COLORS.safeCore, alpha: 0.78 });
-    g.rect(x, y, 100, 100).stroke({ width: 2.2, color: 0x162b46, alpha: 0.5 });
+    g.rect(x, y, 100, 100).fill(theme.safe);
+    g.rect(x + 2, y + 2, 96, 96).fill({ color: theme.safeCore, alpha: 0.78 });
+    g.rect(x, y, 100, 100).stroke({ width: 2.2, color: theme.seam, alpha: 0.55 });
 
-    // Classic golden 5-point safe star with bold navy ink outline
+    // Classic golden 5-point safe star with crisp contour
     const cx = x + 50;
     const cy = y + 51;
     const points: number[] = [];
@@ -474,7 +529,7 @@ export class BoardScene {
       const angle = (Math.PI / 5) * i - Math.PI / 2;
       points.push(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
     }
-    g.poly(points).fill('#ffc62e').stroke({ width: 4.5, color: '#0e2744', join: 'round' });
+    g.poly(points).fill(theme.safeStar).stroke({ width: 4.5, color: theme.safeStarStroke, join: 'round' });
     g.circle(cx - 5, cy - 7, 3.6).fill({ color: '#ffffff', alpha: 0.6 });
   }
 
@@ -483,12 +538,13 @@ export class BoardScene {
     cell: { col: number; row: number },
     direction: 'right' | 'down' | 'left' | 'up'
   ): void {
+    const theme = this.boardTheme();
     const cx = cell.col * 100 + 50;
     const cy = cell.row * 100 + 50;
     g.circle(cx, cy, 34).fill({ color: 0x0e2744, alpha: 0.25 });
-    g.circle(cx, cy, 31).fill({ color: 0x102845, alpha: 0.85 }).stroke({
+    g.circle(cx, cy, 31).fill({ color: theme.chevronBg, alpha: 0.88 }).stroke({
       width: 4.5,
-      color: 0xfbf2df,
+      color: theme.chevronStroke,
       alpha: 0.96,
     });
 
@@ -500,7 +556,7 @@ export class BoardScene {
       left: [cx + a, cy - b, cx - b - 2, cy, cx + a, cy + b],
       up: [cx - b, cy + a, cx, cy - b - 2, cx + b, cy + a],
     };
-    g.poly(shape[direction]).fill('#fff9ec');
+    g.poly(shape[direction]).fill(theme.chevronFill);
   }
 
   private paintYard(g: Graphics, seat: number): void {
@@ -579,11 +635,12 @@ export class BoardScene {
   }
 
   private paintCentre(g: Graphics): void {
+    const theme = this.boardTheme();
     const x = CENTRE_RECT.x * 100;
     const y = CENTRE_RECT.y * 100;
     const size = CENTRE_RECT.w * 100;
 
-    g.rect(x, y, size, size).fill(BOARD_COLORS.ink);
+    g.rect(x, y, size, size).fill(theme.ink);
 
     const cx = x + size / 2;
     const cy = y + size / 2;
@@ -640,30 +697,16 @@ export class BoardScene {
     this.inactiveVeils = [];
     for (let seat = 0; seat < 4; seat += 1) {
       const veil = new Graphics();
-      const rect = YARD_RECTS[seat];
-      const vx = rect.x * 100;
-      const vy = rect.y * 100;
-      const vs = rect.w * 100;
-      // Warm muted stone-parchment yard overlay for empty seats matching the reference
-      veil.roundRect(vx, vy, vs, vs, 28).fill(BOARD_COLORS.vacantOuter).stroke({ width: 4.5, color: 0x0e2744 });
-      const pad = vs * 0.085;
-      veil.roundRect(vx + pad, vy + pad, vs - pad * 2, vs - pad * 2, 42).fill(BOARD_COLORS.vacantInner);
-      veil.roundRect(vx + pad, vy + pad, vs - pad * 2, vs - pad * 2, 42).stroke({
-        width: 4,
-        color: BOARD_COLORS.vacantRing,
-        alpha: 0.55,
-      });
-      const radius = (SOCKET_UNITS * 100) * 0.27;
-      BASE_SOCKETS[seat].forEach((socket) => {
-        const sx = socket.x * 100;
-        const sy = socket.y * 100;
-        veil.circle(sx, sy, radius).fill('#ddd0bb');
-        veil.circle(sx, sy, radius).stroke({ width: 4, color: BOARD_COLORS.vacantRing, alpha: 0.72 });
-      });
       veil.visible = false;
       this.overlayLayer.addChild(veil);
       this.inactiveVeils.push(veil);
     }
+    this.paintInactiveVeils();
+
+    this.trailGraphic = new Graphics();
+    this.trailGraphic.visible = false;
+    this.trailGraphic.eventMode = 'none';
+    this.overlayLayer.addChild(this.trailGraphic);
 
     this.activeYardRings = [];
     for (let seat = 0; seat < 4; seat += 1) {
@@ -723,6 +766,32 @@ export class BoardScene {
     }
   }
 
+  private paintInactiveVeils(): void {
+    const theme = this.boardTheme();
+    this.inactiveVeils.forEach((veil, seat) => {
+      const rect = YARD_RECTS[seat];
+      const vx = rect.x * 100;
+      const vy = rect.y * 100;
+      const vs = rect.w * 100;
+      veil.clear();
+      veil.roundRect(vx, vy, vs, vs, 28).fill(theme.vacantOuter).stroke({ width: 4.5, color: 0x0e2744 });
+      const pad = vs * 0.085;
+      veil.roundRect(vx + pad, vy + pad, vs - pad * 2, vs - pad * 2, 42).fill(theme.vacantInner);
+      veil.roundRect(vx + pad, vy + pad, vs - pad * 2, vs - pad * 2, 42).stroke({
+        width: 4,
+        color: theme.vacantRing,
+        alpha: 0.55,
+      });
+      const radius = SOCKET_UNITS * 100 * 0.27;
+      BASE_SOCKETS[seat].forEach((socket) => {
+        const sx = socket.x * 100;
+        const sy = socket.y * 100;
+        veil.circle(sx, sy, radius).fill(this.currentBoardTheme === 'midnight' ? '#25334a' : '#ddd0bb');
+        veil.circle(sx, sy, radius).stroke({ width: 4, color: theme.vacantRing, alpha: 0.72 });
+      });
+    });
+  }
+
   private buildPawns(): void {
     this.pawns = [];
     for (let seat = 0; seat < 4; seat += 1) {
@@ -739,11 +808,16 @@ export class BoardScene {
         glow.visible = false;
         glow.eventMode = 'none';
 
+        const shadow = new Graphics();
+        shadow.eventMode = 'none';
+        shadow.visible = false;
+
         const view: PawnView = {
           seat,
           token,
           sprite,
           glow,
+          shadow,
           restX: 0,
           restY: 0,
           baseScaleX: 1,
@@ -792,7 +866,7 @@ export class BoardScene {
           this.renderNow();
         });
 
-        this.pawnLayer.addChild(glow, sprite);
+        this.pawnLayer.addChild(shadow, glow, sprite);
         this.pawns.push(view);
       }
     }
@@ -898,6 +972,7 @@ export class BoardScene {
       pawn.threatened = state.showCaptureHints && this.threatened.has(`${pawn.seat}-${pawn.token}`);
       pawn.selected = pawn.legal && this.keyboardIndex === pawn.token;
       pawn.sprite.visible = isActive || pawn.flying;
+      pawn.shadow.visible = isActive || pawn.flying;
       pawn.sprite.eventMode = pawn.legal && !pawn.flying ? 'static' : 'none';
       pawn.sprite.cursor = pawn.legal ? 'pointer' : 'default';
       this.syncPawnPointerBox(pawn);
@@ -1061,11 +1136,12 @@ export class BoardScene {
     name: string,
     active: boolean
   ): void {
+    const theme = this.boardTheme();
     const text = active ? name : 'VACANT';
     if (badge.label.text !== text) badge.label.text = text;
     badge.label.style.fontSize = active ? 27 : 22;
     badge.label.style.letterSpacing = active ? 0.4 : 1.5;
-    badge.label.style.fill = active ? '#0e2744' : '#ffffff';
+    badge.label.style.fill = active ? (this.currentBoardTheme === 'midnight' ? '#fff4d6' : theme.crownDark) : '#ffffff';
 
     const width = Math.min(260, Math.max(114, badge.label.width + 40));
     const height = active ? 48 : 40;
@@ -1073,13 +1149,13 @@ export class BoardScene {
     if (active) {
       badge.bg
         .roundRect(0, 0, width, height, height / 2)
-        .fill('#fff9ec')
-        .stroke({ width: 3, color: 0x0e2744, alpha: 0.94 });
+        .fill(theme.badge)
+        .stroke({ width: 3, color: theme.badgeBorder, alpha: 0.94 });
     } else {
       badge.bg
         .roundRect(0, 0, width, height, height / 2)
-        .fill(BOARD_COLORS.vacantPill)
-        .stroke({ width: 2, color: 0x5c4c3d, alpha: 0.9 });
+        .fill(theme.vacantPill)
+        .stroke({ width: 2, color: theme.vacantRing, alpha: 0.9 });
     }
     badge.label.position.set((width - badge.label.width) / 2, (height - badge.label.height) / 2 - 1);
 
@@ -1191,6 +1267,13 @@ export class BoardScene {
     pawn.sprite.scale.set(pawn.baseScaleX, pawn.baseScaleY);
     this.syncPawnPointerBox(pawn);
 
+    pawn.shadow.clear().ellipse(0, 0, width * 0.36, width * 0.11).fill({ color: 0x050e1c, alpha: 0.28 });
+    pawn.shadow.position.set(pawn.restX, pawn.restY + width * 0.34);
+    pawn.shadow.scale.set(1, 1);
+    pawn.shadow.alpha = 1;
+    pawn.shadow.zIndex = Math.round(pawn.restY * 10) - 2;
+    pawn.shadow.visible = pawn.sprite.visible;
+
     pawn.glow.width = width * 1.9;
     pawn.glow.height = width * 1.9;
     pawn.glow.position.set(pawn.restX, pawn.restY);
@@ -1294,6 +1377,19 @@ export class BoardScene {
     const settleMs = 80;
     const captureEnd = capture ? capture.startAt + capture.duration + 60 : 0;
 
+    if (!this.state?.reducedMotion && !prefersReducedMotion()) {
+      this.lastMoveTrail = {
+        points: designPoints,
+        color: seatStyle(mover.seat).glow,
+        ageMs: 0,
+        durationMs: moveDuration + 1500,
+      };
+    } else {
+      this.lastMoveTrail = null;
+      this.trailGraphic.clear();
+      this.trailGraphic.visible = false;
+    }
+
     this.flight = {
       seat: mover.seat,
       token: mover.token,
@@ -1342,6 +1438,11 @@ export class BoardScene {
         sample.x,
         sample.y - arc * flight.hop
       );
+      view.shadow.position.set(sample.x, sample.y + flight.targetSize * 0.34);
+      const shadowScale = Math.max(0.55, 1 - 0.38 * arc);
+      view.shadow.scale.set(shadowScale, shadowScale);
+      view.shadow.alpha = Math.max(0.18, 1 - 0.65 * arc);
+      view.shadow.visible = true;
       view.sprite.scale.set(
         view.baseScaleX * (1 + 0.05 * squash + 0.02 * arc) * launchScale,
         view.baseScaleY * (1 - 0.07 * squash + 0.03 * arc) * launchScale
@@ -1349,12 +1450,19 @@ export class BoardScene {
       if (sample.segment > flight.lastSegment) {
         flight.lastSegment = sample.segment;
         AudioEngine.playHop();
+        const stepPt = flight.points[sample.segment];
+        if (stepPt) {
+          this.spawnStepRipple(stepPt.x, stepPt.y, seatStyle(flight.seat).glow);
+        }
       }
     } else if (!flight.landed) {
       flight.landed = true;
       const end = flight.points[flight.points.length - 1];
       view.sprite.position.set(end.x, end.y);
       view.sprite.scale.set(view.baseScaleX, view.baseScaleY);
+      view.shadow.position.set(end.x, end.y + flight.targetSize * 0.34);
+      view.shadow.scale.set(1, 1);
+      view.shadow.alpha = 1;
 
       if (flight.capture) {
         AudioEngine.playStrike();
@@ -1364,6 +1472,7 @@ export class BoardScene {
         this.spawnParticles(end.x, end.y, 0xffd34e, 10, 145);
       } else if (flight.goalFx) {
         this.spawnRing(end.x, end.y, 0xffd76a, 760, 2.2);
+        this.spawnGoalLotusBurst(end.x, end.y, seatStyle(flight.seat).glow);
         this.spawnParticles(end.x, end.y, 0xffd76a, 14, 155);
       } else if (flight.mode === 'deploy') {
         this.spawnRing(end.x, end.y, seatStyle(flight.seat).glow, 520, 1.85);
@@ -1388,6 +1497,10 @@ export class BoardScene {
         const sample = samplePath(capture.points, capture.lengths, capture.total, eased);
         const knockArc = Math.sin(Math.PI * progress) * 145;
         capturedView.sprite.position.set(sample.x, sample.y - knockArc);
+        capturedView.shadow.position.set(sample.x, sample.y + flight.targetSize * 0.34);
+        const capShadowScale = Math.max(0.5, 1 - 0.45 * Math.sin(Math.PI * progress));
+        capturedView.shadow.scale.set(capShadowScale, capShadowScale);
+        capturedView.shadow.alpha = Math.max(0.15, 1 - 0.72 * Math.sin(Math.PI * progress));
         capturedView.sprite.rotation = capture.spin * eased;
         const scale = 0.88 + 0.24 * Math.sin(Math.PI * progress);
         capturedView.sprite.scale.set(capturedView.baseScaleX * scale, capturedView.baseScaleY * scale);
@@ -1516,6 +1629,9 @@ export class BoardScene {
         pawn.baseScaleX * lift * pulseScale,
         pawn.baseScaleY * lift * pulseScale
       );
+      const bobScale = Math.max(0.78, 1 + bob / 75);
+      pawn.shadow.scale.set(bobScale, bobScale);
+      pawn.shadow.alpha = Math.max(0.55, 1 + bob / 45);
       pawn.glow.visible = true;
       pawn.glow.position.set(pawn.restX, pawn.restY + bob * 0.5);
       pawn.glow.alpha = pawn.legal || pawn.selected ? 0.34 + 0.24 * (0.5 + 0.5 * pulseSin) : 0.3;
@@ -1530,10 +1646,80 @@ export class BoardScene {
       glow.scale.set(base * pulse, base * pulse);
     });
 
-    if (!this.flight && this.effects.length === 0 && this.particles.length === 0 && !this.needsPulse()) {
+    if (this.lastMoveTrail) {
+      this.lastMoveTrail.ageMs += delta;
+      const trail = this.lastMoveTrail;
+      if (trail.ageMs >= trail.durationMs) {
+        this.lastMoveTrail = null;
+        this.trailGraphic.clear();
+        this.trailGraphic.visible = false;
+      } else {
+        this.paintLastMoveTrail(trail);
+      }
+    }
+
+    if (!this.flight && this.effects.length === 0 && this.particles.length === 0 && !this.lastMoveTrail && !this.needsPulse()) {
       this.app.ticker.stop();
     }
   };
+
+  private paintLastMoveTrail(trail: { points: UnitPoint[]; color: number; ageMs: number; durationMs: number }): void {
+    const g = this.trailGraphic;
+    g.clear();
+    const fadeStart = trail.durationMs - 650;
+    const alpha = trail.ageMs > fadeStart ? Math.max(0, 1 - (trail.ageMs - fadeStart) / 650) : 1;
+    if (alpha <= 0.02 || trail.points.length < 2) {
+      g.visible = false;
+      return;
+    }
+    const pts = trail.points;
+    g.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i += 1) {
+      g.lineTo(pts[i].x, pts[i].y);
+    }
+    g.stroke({ width: 6, color: trail.color, alpha: 0.22 * alpha, cap: 'round', join: 'round' });
+    g.stroke({ width: 2.5, color: 0xffdf84, alpha: 0.48 * alpha, cap: 'round', join: 'round' });
+    for (let i = 0; i < pts.length; i += 1) {
+      const pt = pts[i];
+      const isEnd = i === pts.length - 1;
+      g.circle(pt.x, pt.y, isEnd ? 11 : 4.5).fill({
+        color: isEnd ? 0xffe285 : trail.color,
+        alpha: (isEnd ? 0.55 : 0.42) * alpha,
+      });
+    }
+    g.visible = true;
+  }
+
+  private spawnStepRipple(x: number, y: number, color: number): void {
+    if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    const ripple = new Graphics();
+    ripple.circle(0, 0, 22).stroke({ width: 4, color, alpha: 0.7 });
+    ripple.position.set(x, y);
+    this.fxLayer.addChild(ripple);
+    this.effects.push({ graphic: ripple, elapsed: 0, duration: 280, scaleTo: 1.65 });
+    this.ensureTicker();
+  }
+
+  private spawnGoalLotusBurst(x: number, y: number, color: number): void {
+    if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    const bloom = new Graphics();
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i * Math.PI) / 4;
+      const tipX = Math.cos(a) * 56;
+      const tipY = Math.sin(a) * 56;
+      const leftX = Math.cos(a - 0.28) * 24;
+      const leftY = Math.sin(a - 0.28) * 24;
+      const rightX = Math.cos(a + 0.28) * 24;
+      const rightY = Math.sin(a + 0.28) * 24;
+      bloom.moveTo(0, 0).lineTo(leftX, leftY).lineTo(tipX, tipY).lineTo(rightX, rightY).closePath();
+      bloom.fill({ color: i % 2 === 0 ? 0xffd54f : color, alpha: 0.88 }).stroke({ width: 2, color: 0xfff7dc, alpha: 0.85 });
+    }
+    bloom.circle(0, 0, 14).fill(0xfff6d2);
+    bloom.position.set(x, y);
+    this.fxLayer.addChild(bloom);
+    this.effects.push({ graphic: bloom, elapsed: 0, duration: 620, scaleTo: 2.35 });
+    this.ensureTicker();
+  }
 
   private needsPulse(): boolean {
     return this.pawns.some((pawn) => !pawn.flying && (pawn.legal || pawn.threatened || pawn.selected));
@@ -1606,7 +1792,7 @@ export class BoardScene {
       if (this.flight) this.finishFlight();
       return;
     }
-    if (this.flight || this.effects.length > 0 || this.particles.length > 0 || this.needsPulse()) this.ensureTicker();
+    if (this.flight || this.effects.length > 0 || this.particles.length > 0 || this.lastMoveTrail || this.needsPulse()) this.ensureTicker();
     else if (this.app.ticker.started) this.app.ticker.stop();
     this.renderNow();
   }
@@ -1678,6 +1864,8 @@ export class BoardScene {
       animating: !!this.flight,
       // True only while the ticker is driving frames (a move or a legal pulse).
       tickerRunning: this.app.ticker.started,
+      boardTheme: this.currentBoardTheme,
+      pawnSkin: this.currentPawnSkin,
       seat: state.localSeat,
       currentPlayer: state.currentPlayer,
       legal: state.legal.slice(),

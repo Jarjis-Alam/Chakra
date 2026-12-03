@@ -26,7 +26,8 @@ import {
 } from '@ludo/game-engine';
 import { AudioEngine } from './AudioEngine';
 import { Board2D } from './Board2D';
-import { DiceFaceSVG, DiceRoller } from './DiceRoller';
+import { resolveBoardTheme, resolvePawnSkin, type BoardThemeId, type PawnSkinId } from './board/palette';
+import { DiceCube3D, DiceRoller } from './DiceRoller';
 import { ShareModal } from './ShareModal';
 import { SettingsModal } from './SettingsModal';
 import { ActivityFeed, ActivityItem } from './ActivityFeed';
@@ -214,6 +215,7 @@ type Snapshot = {
   players: ClientPlayer[];
   currentPlayer: number;
   dice: number | null;
+  consecutiveSixes?: number;
   turnExpiresAt: number | null;
   /** Server clock at snapshot time; absent on legacy/mock snapshots. */
   serverNow?: number;
@@ -606,6 +608,8 @@ interface MobileBottomDockProps {
   activePlayer?: ClientPlayer;
   activityNotice?: string | null;
   lastNotice?: LastNotice | null;
+  reducedMotion?: boolean;
+  streakCue?: { mode: 'sixes' | 'pity'; count: number; max: number } | null;
   onRoll: () => void;
   onMoveToken: (tokenIdx: number) => void;
 }
@@ -620,6 +624,8 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
   legal = [],
   activePlayer,
   lastNotice,
+  reducedMotion = false,
+  streakCue = null,
   onRoll,
 }) => {
   const isUrgent = turnTimeLeft <= 5 && turnTimeLeft > 0;
@@ -680,9 +686,11 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
             </div>
           )}
 
+          <span className={`dice-pedestal-shadow ${rolling ? 'is-airborne' : ''}`} aria-hidden="true" />
+
           <button
             type="button"
-            className={`master-tactile-dice-btn ${rolling ? 'rolling-tumbling' : ''} ${
+            className={`master-tactile-dice-btn ${rolling && !reducedMotion ? 'rolling-tumbling' : ''} ${
               canRoll ? 'can-roll-pulse' : 'disabled'
             }`}
             onClick={() => {
@@ -692,9 +700,23 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
             aria-label={canRoll ? 'Tap to roll dice' : `Dice value ${currentDiceValue}`}
             title={canRoll ? 'Tap to roll dice' : `Dice: ${currentDiceValue}`}
           >
-            <DiceFaceSVG value={currentDiceValue} size={64} />
+            <DiceCube3D value={currentDiceValue} size={58} rolling={rolling} reducedMotion={reducedMotion} />
           </button>
         </div>
+
+        {streakCue && streakCue.count > 0 && (
+          <div
+            className={`dice-streak-pips mobile-streak-pips ${streakCue.mode === 'sixes' ? 'is-hot-six' : 'is-pity-charge'}`}
+            role="status"
+          >
+            <span>{streakCue.mode === 'sixes' ? '🔥 Streak' : '🌟 Pity 6'}</span>
+            <span className="streak-pip-dots">
+              {Array.from({ length: streakCue.max }).map((_, i) => (
+                <i key={i} className={`streak-pip-dot ${i < streakCue.count ? 'is-lit' : ''}`} />
+              ))}
+            </span>
+          </div>
+        )}
 
         {/* Golden-Yellow TAP TO ROLL Pill Button */}
         <button
@@ -817,6 +839,13 @@ function App() {
   const [captureHints, setCaptureHints] = useState(
     () => localStorage.getItem('ludo_capture_hints') === 'true'
   );
+  const [boardTheme, setBoardTheme] = useState<BoardThemeId>(() =>
+    resolveBoardTheme(typeof window !== 'undefined' ? localStorage.getItem('ludo_board_theme') : null).id
+  );
+  const [pawnSkin, setPawnSkin] = useState<PawnSkinId>(() =>
+    resolvePawnSkin(typeof window !== 'undefined' ? localStorage.getItem('ludo_pawn_skin') : null)
+  );
+  const [impactShake, setImpactShake] = useState(false);
   // Names are always shown by default; phones hide the collapse control because
   // the ribbon already stacks into two rows there.
   const [ribbonExpanded, setRibbonExpanded] = useState(true);
@@ -913,6 +942,28 @@ function App() {
     setReducedMotion(next);
     localStorage.setItem('ludo_reduced_motion', String(next));
   };
+
+  const changeBoardTheme = (theme: BoardThemeId) => {
+    const resolved = resolveBoardTheme(theme).id;
+    setBoardTheme(resolved);
+    localStorage.setItem('ludo_board_theme', resolved);
+  };
+
+  const changePawnSkin = (skin: PawnSkinId) => {
+    const resolved = resolvePawnSkin(skin);
+    setPawnSkin(resolved);
+    localStorage.setItem('ludo_pawn_skin', resolved);
+  };
+
+  useEffect(() => {
+    if (!elimination || reducedMotion) {
+      setImpactShake(false);
+      return;
+    }
+    setImpactShake(true);
+    const id = window.setTimeout(() => setImpactShake(false), 260);
+    return () => window.clearTimeout(id);
+  }, [elimination, reducedMotion]);
 
   /**
    * Adds one timeline entry. Movement/capture events inherit the current roll so the
@@ -2734,6 +2785,10 @@ function App() {
         onToggleHaptic={toggleHaptic}
         reducedMotion={reducedMotion}
         onToggleReducedMotion={toggleReducedMotion}
+        boardTheme={boardTheme}
+        onChangeBoardTheme={changeBoardTheme}
+        pawnSkin={pawnSkin}
+        onChangePawnSkin={changePawnSkin}
         inRoom={Boolean(snapshot)}
         onLeaveMatch={() => {
           setSettingsModalOpen(false);
@@ -4172,10 +4227,29 @@ function App() {
   // Empty seats are surfaced once on the room bar, and that pill opens the
   // invite sheet that fills them.
   const seatsLeft = Math.max(0, 4 - snapshot.players.length);
+  const resolvedMatchRules = resolveGameRules(snapshot.rules);
+  const activeSeatTokens = snapshot.tokens[snapshot.currentPlayer] || [];
+  const streakCue: { mode: 'sixes' | 'pity'; count: number; max: number } | null =
+    resolvedMatchRules.strictThreeSixes && (snapshot.consecutiveSixes ?? 0) > 0
+      ? { mode: 'sixes', count: Math.min(3, snapshot.consecutiveSixes ?? 0), max: 3 }
+      : resolvedMatchRules.pitySixThreshold > 0 &&
+          (snapshot.deadRolls?.[snapshot.currentPlayer] ?? 0) > 0 &&
+          activeSeatTokens.every((t) => t.kind === 'base')
+        ? {
+            mode: 'pity',
+            count: Math.min(resolvedMatchRules.pitySixThreshold, snapshot.deadRolls?.[snapshot.currentPlayer] ?? 0),
+            max: resolvedMatchRules.pitySixThreshold,
+          }
+        : null;
+  const isUrgentTurn = turnTimeLeft > 0 && turnTimeLeft <= 5;
 
   return (
     <GameBackground dimmed>
-      <main className={`game-screen-main match-palace-screen ${reducedMotion ? 'reduced-motion' : ''}`}>
+      <main
+        data-active-seat={activePlayer?.color || 'gold'}
+        data-urgent-turn={isUrgentTurn ? 'true' : 'false'}
+        className={`game-screen-main match-palace-screen ${reducedMotion ? 'reduced-motion' : ''}`}
+      >
         <MatchPalaceBackdrop />
         {renderStatusBanners()}
 
@@ -4317,6 +4391,9 @@ function App() {
                   showCaptureHints={captureHints}
                   rules={snapshot.rules}
                   capturedSeats={snapshot.capturedSeats}
+                  boardTheme={boardTheme}
+                  pawnSkin={pawnSkin}
+                  impactShake={impactShake}
                 />
               </div>
 
@@ -4378,6 +4455,8 @@ function App() {
                     activePlayer={activePlayer}
                     activityNotice={activityNotice}
                     lastNotice={snapshot.lastNotice}
+                    reducedMotion={reducedMotion}
+                    streakCue={streakCue}
                     onRoll={rollDice}
                     onMoveToken={moveToken}
                   />
@@ -4622,6 +4701,8 @@ function App() {
                     playerName={activePlayer?.name}
                     timeLeft={turnTimeLeft}
                     maxTime={turnSeconds}
+                    reducedMotion={reducedMotion}
+                    streakCue={streakCue}
                   />
                 </div>
 

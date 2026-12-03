@@ -376,9 +376,10 @@ async function testVictoryAwardsAndDailyQuestClaim(browser: Browser) {
       }
     }
 
-    // Verify Victory Podium renders End-of-Match Awards
+    // Verify Victory Podium renders End-of-Match Awards & petal confetti
     await p1.waitForSelector('.victory-awards-grid', { timeout: 10000 });
     assert.ok((await p1.locator('.victory-award-chip').count()) >= 1, 'Expected at least 1 match award chip');
+    assert.ok((await p1.locator('.confetti-particle.particle-petal').count()) >= 1, 'Expected golden lotus petal confetti');
 
     // Return home and open Profile modal to claim Daily Victor (+100 XP)
     await p1.locator('button', { hasText: 'Back to Lobby' }).click();
@@ -405,6 +406,85 @@ async function testVictoryAwardsAndDailyQuestClaim(browser: Browser) {
   }
 }
 
+async function testVisualUpgradesLive(browser: Browser) {
+  console.log('\n--- Flow 6: 3D Dice Cube, Felt Halo, Six-Streak Pips & Live Board/Pawn Themes ---');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 850 } });
+  const page = await ctx.newPage();
+
+  try {
+    await page.goto(`http://localhost:${WEB_PORT}`);
+    const code = await createTable(page, 'CosmeticRoy');
+    await page.locator('button', { hasText: 'Add AI Bot' }).click();
+    await page.waitForFunction(() => (window as any).__GET_SNAPSHOT__()?.players?.length === 2, null, {
+      timeout: 5000,
+    });
+    await page.locator('button:has-text("Start game"):not([aria-disabled="true"])').click();
+    await waitForBoard(page);
+
+    // 1. 3D 6-sided tumbling cube + pedestal shadow + active seat spotlight attribute
+    assert.equal(await page.locator('.dice-cube-btn .dice-cube-3d .dice-cube-face').count(), 6);
+    assert.equal(await page.locator('.dice-elevated-stage .dice-pedestal-shadow').count(), 1);
+    const activeSeat = await page.locator('.match-palace-screen').getAttribute('data-active-seat');
+    assert.equal(activeSeat, 'red', `Expected felt spotlight for active seat red, got ${activeSeat}`);
+
+    // 2. Roll 6 under default Strict 3 Sixes -> Streak pip meter appears (1/3), move & roll 6 again -> (2/3)
+    const r1 = await emitRoll(page, code, 6);
+    assert.equal(r1.ok, true);
+    await page.waitForSelector('.dice-streak-pips.is-hot-six', { timeout: 5000 });
+    assert.equal(await page.locator('.dice-streak-pips .streak-pip-dot.is-lit').count(), 1);
+
+    if (r1.state?.dice !== null) {
+      await emitMove(page, code, 0);
+    }
+    const r2 = await emitRoll(page, code, 6);
+    assert.equal(r2.ok, true);
+    await page.waitForFunction(
+      () => document.querySelectorAll('.dice-streak-pips .streak-pip-dot.is-lit').length === 2,
+      null,
+      { timeout: 5000 }
+    );
+
+    // 3. Open Settings -> switch Board Material & Pawn Finish live
+    await page.locator('button.btn-settings:visible').first().click();
+    await page.waitForSelector('.settings-modal-card', { timeout: 5000 });
+    await page.locator('.palace-swatch-btn', { hasText: 'Midnight Onyx' }).click();
+    await page.locator('.palace-swatch-btn', { hasText: 'Cut Gemstone' }).click();
+
+    await page.waitForFunction(
+      () => {
+        const frameTheme = document.querySelector('.ludo-arena-frame')?.getAttribute('data-board-theme');
+        const bState = (window as any).__LUDO_BOARD__?.state();
+        return frameTheme === 'midnight' && bState?.boardTheme === 'midnight' && bState?.pawnSkin === 'gemstone';
+      },
+      null,
+      { timeout: 5000 }
+    );
+
+    await page.locator('.palace-swatch-btn', { hasText: 'Jaipur Rose' }).click();
+    await page.locator('.palace-swatch-btn', { hasText: 'Royal Brass' }).click();
+    await page.waitForFunction(
+      () => {
+        const bState = (window as any).__LUDO_BOARD__?.state();
+        return bState?.boardTheme === 'sandstone' && bState?.pawnSkin === 'brass';
+      },
+      null,
+      { timeout: 5000 }
+    );
+
+    await page.locator('.settings-modal-card button[aria-label="Close"]').click();
+    await assertNoHorizontalOverflow(page, 'Visual upgrades desktop');
+
+    // Mobile check: 3D dice cube visible inside mobile dock without horizontal overflow
+    await page.setViewportSize({ width: 390, height: 844 });
+    await sleep(250);
+    assert.equal(await page.locator('.master-tactile-dice-btn .dice-cube-3d .dice-cube-face').count(), 6);
+    await assertNoHorizontalOverflow(page, 'Visual upgrades mobile 390x844');
+    console.log('✅ Flow 6 passed');
+  } finally {
+    await ctx.close();
+  }
+}
+
 async function run() {
   const ludoServer = await createLudoServer();
   await new Promise((resolve) => ludoServer.httpServer.listen(SERVER_PORT, resolve as () => void));
@@ -417,7 +497,8 @@ async function run() {
     await testSpectatorFromFullRoom(browser);
     await testPublicQueueInstantAi(browser);
     await testVictoryAwardsAndDailyQuestClaim(browser);
-    console.log('\n🎉 All 5 Playwright gameplay enhancement E2E flows passed!');
+    await testVisualUpgradesLive(browser);
+    console.log('\n🎉 All 6 Playwright gameplay & visual upgrade E2E flows passed!');
   } finally {
     await browser.close().catch(() => undefined);
     webServer.close();
