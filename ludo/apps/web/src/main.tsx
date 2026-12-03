@@ -2953,9 +2953,11 @@ function App() {
     };
     const infoTitle = infoSheet ? infoTitleMap[infoSheet] : 'How to Play';
 
+    const hasClaimableQuest = dailyQuests.some((q) => q.completed && !q.claimed);
+
     return (
       <GameBackground>
-        <main className={`rv-home ${reducedMotion ? 'reduced-motion' : ''}`}>
+        <main className={`rv-home ${reducedMotion ? 'reduced-motion' : ''}`} data-board-theme={boardTheme}>
           <HomeScenicBackdrop />
 
           {/* Header Bar: Profile Chip (left) + Framed Utility Icons (right) */}
@@ -2976,6 +2978,7 @@ function App() {
                   showSeatBadge={false}
                   className="home-avatar-svg"
                 />
+                {hasClaimableQuest && <span className="home-quest-dot" title="Daily quest reward ready to claim!" />}
               </span>
               <span className="home-profile-meta">
                 <span className="home-profile-name-row">
@@ -3114,7 +3117,7 @@ function App() {
           <section className="home-stage">
             <HomeHeroHeader />
 
-            <HomeCenterpieceIllustration />
+            <HomeCenterpieceIllustration boardTheme={boardTheme} pawnSkin={pawnSkin} reducedMotion={reducedMotion} />
 
             <div className="home-cta-row rv-cta-row">
               <button

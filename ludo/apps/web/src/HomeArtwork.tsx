@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { AudioEngine } from './AudioEngine';
+import type { BoardThemeId, PawnSkinId } from './board/palette';
 
 /**
  * Shallow corner mandala tailored for top corners so it frames the circular avatar
@@ -49,10 +51,12 @@ const TopCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '' 
       strokeWidth="2.5"
     />
     <path
+      className="home-corner-star"
       d="M156 16 L159 10 L162 16 L168 19 L162 22 L159 28 L156 22 L150 19 Z"
       fill="#F8C23B"
     />
     <path
+      className="home-corner-star star-alt"
       d="M92 66 L94 61 L96 66 L101 68 L96 70 L94 75 L92 70 L87 68 Z"
       fill="#FAF0DA"
     />
@@ -140,9 +144,9 @@ const BottomCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = 
     <circle cx="15" cy="15" r="20" fill="#F6B92B" stroke="#0E2744" strokeWidth="3.2" />
 
     {/* Gold 4-point decorative stars nested in navy */}
-    <path d="M184 33 L188 24 L192 33 L201 37 L192 41 L188 50 L184 41 L175 37 Z" fill="#F8C23B" />
-    <path d="M114 141 L117 133 L120 141 L128 144 L120 147 L117 155 L114 147 L106 144 Z" fill="#FAF0DA" />
-    <path d="M35 204 L38 196 L41 204 L49 207 L41 210 L38 218 L35 210 L27 207 Z" fill="#F8C23B" />
+    <path className="home-corner-star" d="M184 33 L188 24 L192 33 L201 37 L192 41 L188 50 L184 41 L175 37 Z" fill="#F8C23B" />
+    <path className="home-corner-star star-alt" d="M114 141 L117 133 L120 141 L128 144 L120 147 L117 155 L114 147 L106 144 Z" fill="#FAF0DA" />
+    <path className="home-corner-star" d="M35 204 L38 196 L41 204 L49 207 L41 210 L38 218 L35 210 L27 207 Z" fill="#F8C23B" />
   </svg>
 );
 
@@ -227,8 +231,8 @@ export const HomeScenicBackdrop: React.FC = () => (
 
       {/* Soft cream clouds */}
       <g fill="#F5DFBE" opacity="0.72">
-        <path d="M128 242 H286 C294 242 298 232 291 226 C284 220 272 221 264 223 C257 206 238 197 220 202 C208 205 198 214 192 222 C182 217 167 219 158 228 C149 225 135 228 128 242 Z" />
-        <path d="M1125 224 H1310 C1319 224 1323 212 1315 206 C1306 199 1292 201 1283 204 C1274 185 1252 176 1231 182 C1217 186 1207 195 1200 205 C1189 199 1173 202 1164 211 C1153 208 1134 212 1125 224 Z" />
+        <path className="home-cloud-left" d="M128 242 H286 C294 242 298 232 291 226 C284 220 272 221 264 223 C257 206 238 197 220 202 C208 205 198 214 192 222 C182 217 167 219 158 228 C149 225 135 228 128 242 Z" />
+        <path className="home-cloud-right" d="M1125 224 H1310 C1319 224 1323 212 1315 206 C1306 199 1292 201 1283 204 C1274 185 1252 176 1231 182 C1217 186 1207 195 1200 205 C1189 199 1173 202 1164 211 C1153 208 1134 212 1125 224 Z" />
       </g>
 
       {/* Left Palace Cluster */}
@@ -322,8 +326,8 @@ export const HomeScenicBackdrop: React.FC = () => (
 
       {/* Soft portrait clouds */}
       <g fill="#F5DFBE" opacity="0.72">
-        <path d="M18 202 H98 C102 202 104 196 100 193 C96 190 90 191 86 192 C82 183 72 179 62 182 C55 184 50 189 47 193 C41 190 33 192 29 196 C24 195 20 197 18 202 Z" />
-        <path d="M330 210 H416 C420 210 422 204 418 201 C414 198 407 199 402 200 C398 190 387 185 376 188 C369 190 364 195 360 200 C354 197 346 199 342 203 C337 202 332 205 330 210 Z" />
+        <path className="home-cloud-left" d="M18 202 H98 C102 202 104 196 100 193 C96 190 90 191 86 192 C82 183 72 179 62 182 C55 184 50 189 47 193 C41 190 33 192 29 196 C24 195 20 197 18 202 Z" />
+        <path className="home-cloud-right" d="M330 210 H416 C420 210 422 204 418 201 C414 198 407 199 402 200 C398 190 387 185 376 188 C369 190 364 195 360 200 C354 197 346 199 342 203 C337 202 332 205 330 210 Z" />
       </g>
 
       {/* Symmetrical Left Palace peeking behind Red/Blue pawns */}
@@ -479,7 +483,7 @@ export const HomeHeroHeader: React.FC = () => (
         <path d="M9 1 L11 7 L17 9 L11 11 L9 17 L7 11 L1 9 L7 7 Z" fill="#F5A623" />
       </svg>
       <span>Multiplayer Board Game</span>
-      <svg className="home-sparkle-star" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <svg className="home-sparkle-star star-alt" viewBox="0 0 18 18" fill="none" aria-hidden="true">
         <path d="M9 1 L11 7 L17 9 L11 11 L9 17 L7 11 L1 9 L7 7 Z" fill="#F5A623" />
       </svg>
     </p>
@@ -500,10 +504,88 @@ export const HomeHeroHeader: React.FC = () => (
 /**
  * Centerpiece 2.5D Illustrated Scene:
  * Wide foreshortened octagonal Ludo star mosaic court anchored under 4 sculpted
- * 3D pawns and the central cream die.
+ * 3D pawns and the central cream die, reflecting Palace Vault cosmetics & playful tap hops.
  */
-export const HomeCenterpieceIllustration: React.FC = () => (
-  <div className="home-centerpiece" aria-hidden="true">
+const CENTERPIECE_COURT_PALETTES: Record<
+  BoardThemeId,
+  { outer: string; mid: string; hub: string; rim: string; hubStroke: string }
+> = {
+  ivory: { outer: '#FBF0D7', mid: '#FAF0DA', hub: '#F4DFB8', rim: '#E5BA7A', hubStroke: '#E6523A' },
+  midnight: { outer: '#132641', mid: '#193154', hub: '#0E1F38', rim: '#F4BF37', hubStroke: '#F4BF37' },
+  sandstone: { outer: '#F4DFD2', mid: '#FAF0E8', hub: '#E6C6B3', rim: '#6C352C', hubStroke: '#D85A3A' },
+  jade: { outer: '#DCF0E5', mid: '#EDF8F2', hub: '#C2E2D2', rim: '#1A5643', hubStroke: '#F4B82E' },
+};
+
+const CENTERPIECE_PAWN_COLORS: Record<
+  PawnSkinId,
+  {
+    red: readonly [string, string, string];
+    blue: readonly [string, string, string];
+    yellow: readonly [string, string, string];
+    green: readonly [string, string, string];
+  }
+> = {
+  lacquer: {
+    red: ['#FF7A63', '#CE2317', '#6C0907'],
+    blue: ['#5AA6FC', '#145CB4', '#05265B'],
+    yellow: ['#FFE680', '#E49210', '#8E4604'],
+    green: ['#4BD098', '#0F7B4D', '#053620'],
+  },
+  gemstone: {
+    red: ['#FFA399', '#E12D39', '#6E0B1A'],
+    blue: ['#9EE2FF', '#1D6CE0', '#092D6E'],
+    yellow: ['#FFF0A6', '#F59E0B', '#8C4403'],
+    green: ['#8FF0C4', '#109964', '#06472E'],
+  },
+  brass: {
+    red: ['#FFF2B8', '#D99B26', '#784806'],
+    blue: ['#FFF2B8', '#D99B26', '#784806'],
+    yellow: ['#FFF8CC', '#E3A62B', '#875106'],
+    green: ['#FFF2B8', '#D99B26', '#784806'],
+  },
+  pearl: {
+    red: ['#FFFFFF', '#F4E6DC', '#CFB4AA'],
+    blue: ['#FFFFFF', '#E2EDF9', '#A4BDDB'],
+    yellow: ['#FFFFFF', '#FAF0D6', '#D4BD8A'],
+    green: ['#FFFFFF', '#E2F2EB', '#A7CABD'],
+  },
+};
+
+export const HomeCenterpieceIllustration: React.FC<{
+  boardTheme?: BoardThemeId;
+  pawnSkin?: PawnSkinId;
+  reducedMotion?: boolean;
+}> = ({ boardTheme = 'ivory', pawnSkin = 'lacquer', reducedMotion = false }) => {
+  const [hoppedPiece, setHoppedPiece] = useState<string | null>(null);
+  const court = CENTERPIECE_COURT_PALETTES[boardTheme] ?? CENTERPIECE_COURT_PALETTES.ivory;
+  const pawnPal = CENTERPIECE_PAWN_COLORS[pawnSkin] ?? CENTERPIECE_PAWN_COLORS.lacquer;
+
+  useEffect(() => {
+    if (!hoppedPiece) return;
+    const timer = window.setTimeout(() => setHoppedPiece(null), 460);
+    return () => window.clearTimeout(timer);
+  }, [hoppedPiece]);
+
+  const triggerPieceHop = (key: string) => {
+    setHoppedPiece(key);
+    AudioEngine.playHop();
+  };
+
+  return (
+  <div
+    className={`home-centerpiece ${reducedMotion ? 'is-reduced-motion' : ''}`}
+    data-board-theme={boardTheme}
+    data-pawn-skin={pawnSkin}
+    aria-hidden="true"
+  >
+    <div className="home-hero-sunhalo" />
+    <div className="home-floating-motes">
+      <span className="home-mote mote-1" />
+      <span className="home-mote mote-2" />
+      <span className="home-mote mote-3" />
+      <span className="home-mote mote-4" />
+      <span className="home-mote mote-5" />
+    </div>
     <svg
       className="home-centerpiece-svg"
       viewBox="0 0 640 314"
@@ -519,47 +601,47 @@ export const HomeCenterpieceIllustration: React.FC = () => (
         </linearGradient>
 
         <radialGradient id="hcRedBall" cx="35%" cy="32%" r="65%">
-          <stop offset="0%" stopColor="#FF7A63" />
-          <stop offset="52%" stopColor="#CE2317" />
-          <stop offset="100%" stopColor="#6C0907" />
+          <stop offset="0%" stopColor={pawnPal.red[0]} />
+          <stop offset="52%" stopColor={pawnPal.red[1]} />
+          <stop offset="100%" stopColor={pawnPal.red[2]} />
         </radialGradient>
         <linearGradient id="hcRedBody" x1="15%" y1="0%" x2="88%" y2="0%">
-          <stop offset="0%" stopColor="#F64F3C" />
-          <stop offset="52%" stopColor="#C71C15" />
-          <stop offset="100%" stopColor="#6C0907" />
+          <stop offset="0%" stopColor={pawnPal.red[0]} />
+          <stop offset="52%" stopColor={pawnPal.red[1]} />
+          <stop offset="100%" stopColor={pawnPal.red[2]} />
         </linearGradient>
 
         <radialGradient id="hcBlueBall" cx="35%" cy="32%" r="65%">
-          <stop offset="0%" stopColor="#5AA6FC" />
-          <stop offset="52%" stopColor="#145CB4" />
-          <stop offset="100%" stopColor="#05265B" />
+          <stop offset="0%" stopColor={pawnPal.blue[0]} />
+          <stop offset="52%" stopColor={pawnPal.blue[1]} />
+          <stop offset="100%" stopColor={pawnPal.blue[2]} />
         </radialGradient>
         <linearGradient id="hcBlueBody" x1="15%" y1="0%" x2="88%" y2="0%">
-          <stop offset="0%" stopColor="#2F82E6" />
-          <stop offset="52%" stopColor="#0E52A4" />
-          <stop offset="100%" stopColor="#05265B" />
+          <stop offset="0%" stopColor={pawnPal.blue[0]} />
+          <stop offset="52%" stopColor={pawnPal.blue[1]} />
+          <stop offset="100%" stopColor={pawnPal.blue[2]} />
         </linearGradient>
 
         <radialGradient id="hcGoldBall" cx="35%" cy="32%" r="65%">
-          <stop offset="0%" stopColor="#FFE680" />
-          <stop offset="52%" stopColor="#E49210" />
-          <stop offset="100%" stopColor="#8E4604" />
+          <stop offset="0%" stopColor={pawnPal.yellow[0]} />
+          <stop offset="52%" stopColor={pawnPal.yellow[1]} />
+          <stop offset="100%" stopColor={pawnPal.yellow[2]} />
         </radialGradient>
         <linearGradient id="hcGoldBody" x1="15%" y1="0%" x2="88%" y2="0%">
-          <stop offset="0%" stopColor="#FFC73B" />
-          <stop offset="52%" stopColor="#DF870F" />
-          <stop offset="100%" stopColor="#8E4604" />
+          <stop offset="0%" stopColor={pawnPal.yellow[0]} />
+          <stop offset="52%" stopColor={pawnPal.yellow[1]} />
+          <stop offset="100%" stopColor={pawnPal.yellow[2]} />
         </linearGradient>
 
         <radialGradient id="hcGreenBall" cx="35%" cy="32%" r="65%">
-          <stop offset="0%" stopColor="#4BD098" />
-          <stop offset="52%" stopColor="#0F7B4D" />
-          <stop offset="100%" stopColor="#053620" />
+          <stop offset="0%" stopColor={pawnPal.green[0]} />
+          <stop offset="52%" stopColor={pawnPal.green[1]} />
+          <stop offset="100%" stopColor={pawnPal.green[2]} />
         </radialGradient>
         <linearGradient id="hcGreenBody" x1="15%" y1="0%" x2="88%" y2="0%">
-          <stop offset="0%" stopColor="#27A56E" />
-          <stop offset="52%" stopColor="#0D6E44" />
-          <stop offset="100%" stopColor="#053620" />
+          <stop offset="0%" stopColor={pawnPal.green[0]} />
+          <stop offset="52%" stopColor={pawnPal.green[1]} />
+          <stop offset="100%" stopColor={pawnPal.green[2]} />
         </linearGradient>
 
         <radialGradient id="pieceShadow" cx="50%" cy="50%" r="50%">
@@ -570,7 +652,7 @@ export const HomeCenterpieceIllustration: React.FC = () => (
 
       {/* --- Wide Perspective Geometric Octagonal Star Court Floor --- */}
       <g transform="translate(320, 228) scale(1, 0.31)">
-        <circle r="306" fill="#FBF0D7" stroke="#E5BA7A" strokeWidth="6" />
+        <circle r="306" fill={court.outer} stroke={court.rim} strokeWidth="6" />
         {Array.from({ length: 16 }).map((_, idx) => {
           const colors = ['#E6523A', '#F6B92B', '#185DA9', '#1E8663'];
           return (
@@ -578,13 +660,13 @@ export const HomeCenterpieceIllustration: React.FC = () => (
               key={idx}
               points="0,-302 28,-178 0,-148 -28,-178"
               fill={colors[idx % 4]}
-              stroke="#FBF0D9"
+              stroke={court.outer}
               strokeWidth="4"
               transform={`rotate(${idx * 22.5})`}
             />
           );
         })}
-        <circle r="190" fill="#FAF0DA" stroke="#E5BA7A" strokeWidth="6" />
+        <circle r="190" fill={court.mid} stroke={court.rim} strokeWidth="6" />
         {Array.from({ length: 8 }).map((_, idx) => {
           const colors = ['#1E8663', '#E6523A', '#185DA9', '#F6B92B'];
           return (
@@ -592,23 +674,27 @@ export const HomeCenterpieceIllustration: React.FC = () => (
               key={idx}
               points="0,-182 32,-92 0,-64 -32,-92"
               fill={colors[idx % 4]}
-              stroke="#FAF0DA"
+              stroke={court.mid}
               strokeWidth="4"
               transform={`rotate(${idx * 45})`}
             />
           );
         })}
-        <circle r="80" fill="#F4DFB8" stroke="#E6523A" strokeWidth="5" />
+        <circle r="80" fill={court.hub} stroke={court.hubStroke} strokeWidth="5" />
       </g>
 
       {/* Contact Ground Shadows */}
-      <ellipse cx="258" cy="214" rx="44" ry="12" fill="url(#pieceShadow)" />
-      <ellipse cx="382" cy="214" rx="44" ry="12" fill="url(#pieceShadow)" />
-      <ellipse cx="172" cy="240" rx="54" ry="15" fill="url(#pieceShadow)" />
-      <ellipse cx="468" cy="240" rx="54" ry="15" fill="url(#pieceShadow)" />
-      <ellipse cx="320" cy="272" rx="68" ry="19" fill="url(#pieceShadow)" />
+      <ellipse className="hc-shadow hc-shadow-blue" cx="258" cy="214" rx="44" ry="12" fill="url(#pieceShadow)" />
+      <ellipse className="hc-shadow hc-shadow-yellow" cx="382" cy="214" rx="44" ry="12" fill="url(#pieceShadow)" />
+      <ellipse className="hc-shadow hc-shadow-red" cx="172" cy="240" rx="54" ry="15" fill="url(#pieceShadow)" />
+      <ellipse className="hc-shadow hc-shadow-green" cx="468" cy="240" rx="54" ry="15" fill="url(#pieceShadow)" />
+      <ellipse className="hc-shadow hc-shadow-die" cx="320" cy="272" rx="68" ry="19" fill="url(#pieceShadow)" />
 
       {/* === 1. Back-Left: BLUE MUGHAL PAWN === */}
+      <g
+        className={`hc-piece hc-pawn hc-pawn-blue ${hoppedPiece === 'blue' ? 'is-hopping' : ''}`}
+        onClick={() => triggerPieceHop('blue')}
+      >
       <g transform="translate(198, 22) scale(1.02)">
         <path d="M40 81 C32 104 20 128 16 154 C30 166 90 166 104 154 C100 128 88 104 80 81 Z" fill="url(#hcBlueBody)" stroke="#0D1E38" strokeWidth="3.2" strokeLinejoin="round" />
         <path d="M18 143 Q60 156 102 143 L103 148 Q60 161 17 148 Z" fill="url(#hcGold)" />
@@ -628,8 +714,13 @@ export const HomeCenterpieceIllustration: React.FC = () => (
         </g>
         <ellipse cx="47" cy="33" rx="7.5" ry="3.4" transform="rotate(-26 47 33)" fill="#FFFFFF" fillOpacity="0.72" />
       </g>
+      </g>
 
       {/* === 2. Back-Right: YELLOW MUGHAL PAWN === */}
+      <g
+        className={`hc-piece hc-pawn hc-pawn-yellow ${hoppedPiece === 'yellow' ? 'is-hopping' : ''}`}
+        onClick={() => triggerPieceHop('yellow')}
+      >
       <g transform="translate(322, 22) scale(1.02)">
         <path d="M40 81 C32 104 20 128 16 154 C30 166 90 166 104 154 C100 128 88 104 80 81 Z" fill="url(#hcGoldBody)" stroke="#0D1E38" strokeWidth="3.2" strokeLinejoin="round" />
         <path d="M18 143 Q60 156 102 143 L103 148 Q60 161 17 148 Z" fill="url(#hcGold)" />
@@ -649,8 +740,13 @@ export const HomeCenterpieceIllustration: React.FC = () => (
         </g>
         <ellipse cx="47" cy="33" rx="7.5" ry="3.4" transform="rotate(-26 47 33)" fill="#FFFFFF" fillOpacity="0.76" />
       </g>
+      </g>
 
       {/* === 3. Front-Left: RED MUGHAL PAWN === */}
+      <g
+        className={`hc-piece hc-pawn hc-pawn-red ${hoppedPiece === 'red' ? 'is-hopping' : ''}`}
+        onClick={() => triggerPieceHop('red')}
+      >
       <g transform="translate(100, 32) scale(1.18)">
         <path d="M40 81 C32 104 20 128 16 154 C30 166 90 166 104 154 C100 128 88 104 80 81 Z" fill="url(#hcRedBody)" stroke="#0D1E38" strokeWidth="3" strokeLinejoin="round" />
         <path d="M18 143 Q60 156 102 143 L103 148 Q60 161 17 148 Z" fill="url(#hcGold)" />
@@ -672,8 +768,13 @@ export const HomeCenterpieceIllustration: React.FC = () => (
         </g>
         <ellipse cx="47" cy="32" rx="8" ry="3.6" transform="rotate(-26 47 32)" fill="#FFFFFF" fillOpacity="0.76" />
       </g>
+      </g>
 
       {/* === 4. Front-Right: GREEN MUGHAL PAWN === */}
+      <g
+        className={`hc-piece hc-pawn hc-pawn-green ${hoppedPiece === 'green' ? 'is-hopping' : ''}`}
+        onClick={() => triggerPieceHop('green')}
+      >
       <g transform="translate(398, 32) scale(1.18)">
         <path d="M40 81 C32 104 20 128 16 154 C30 166 90 166 104 154 C100 128 88 104 80 81 Z" fill="url(#hcGreenBody)" stroke="#0D1E38" strokeWidth="3" strokeLinejoin="round" />
         <path d="M18 143 Q60 156 102 143 L103 148 Q60 161 17 148 Z" fill="url(#hcGold)" />
@@ -695,9 +796,13 @@ export const HomeCenterpieceIllustration: React.FC = () => (
         </g>
         <ellipse cx="47" cy="32" rx="8" ry="3.6" transform="rotate(-26 47 32)" fill="#FFFFFF" fillOpacity="0.76" />
       </g>
+      </g>
 
       {/* === 5. Front-Center: WARM CREAM 3D ROUNDED DIE === */}
-      <g>
+      <g
+        className={`hc-piece hc-die ${hoppedPiece === 'die' ? 'is-hopping' : ''}`}
+        onClick={() => triggerPieceHop('die')}
+      >
         <path
           d="M317 151 L371 165 Q381 168 381 178 V238 Q381 247 371 252 L322 276 Q315 279 307 275 L259 250 Q251 246 251 236 V178 Q251 168 261 165 Z"
           fill="#F9E8C6"
@@ -737,7 +842,8 @@ export const HomeCenterpieceIllustration: React.FC = () => (
       </g>
     </svg>
   </div>
-);
+  );
+};
 
 /** Crisp solid navy/white icons matching the reference controls */
 export const HomeTrophySvg: React.FC = () => (

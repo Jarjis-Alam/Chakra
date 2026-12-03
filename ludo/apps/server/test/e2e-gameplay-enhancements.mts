@@ -381,9 +381,10 @@ async function testVictoryAwardsAndDailyQuestClaim(browser: Browser) {
     assert.ok((await p1.locator('.victory-award-chip').count()) >= 1, 'Expected at least 1 match award chip');
     assert.ok((await p1.locator('.confetti-particle.particle-petal').count()) >= 1, 'Expected golden lotus petal confetti');
 
-    // Return home and open Profile modal to claim Daily Victor (+100 XP)
+    // Return home and verify Daily Quest beacon appears until claimed
     await p1.locator('button', { hasText: 'Back to Lobby' }).click();
     await p1.waitForSelector('.home-profile-chip', { timeout: 10000 });
+    await p1.waitForSelector('.home-profile-chip .home-quest-dot', { timeout: 5000 });
     await p1.locator('.home-profile-chip').click();
     await p1.waitForSelector('.profile-quest-card', { timeout: 5000 });
 
@@ -399,6 +400,10 @@ async function testVictoryAwardsAndDailyQuestClaim(browser: Browser) {
       { timeout: 5000 }
     );
     assert.equal(await p1.locator('.profile-achievement-card').count(), 6, 'Preserve exact 6 achievement cards');
+    await p1.locator('.info-modal-card[open] button[aria-label="Close"]').click();
+    await p1.waitForFunction(() => document.querySelectorAll('.home-profile-chip .home-quest-dot').length === 0, null, {
+      timeout: 5000,
+    });
     console.log('✅ Flow 5 passed');
   } finally {
     await ctx1.close();
@@ -413,6 +418,12 @@ async function testVisualUpgradesLive(browser: Browser) {
 
   try {
     await page.goto(`http://localhost:${WEB_PORT}`);
+    await page.waitForSelector('.home-centerpiece', { timeout: 15000 });
+    assert.equal(await page.locator('.home-centerpiece .home-hero-sunhalo').count(), 1);
+    assert.equal(await page.locator('.home-centerpiece .home-mote').count(), 5);
+    await page.locator('.home-centerpiece-svg .hc-pawn-red').click({ force: true });
+    await page.waitForSelector('.home-centerpiece-svg .hc-pawn-red.is-hopping', { timeout: 3000 });
+
     const code = await createTable(page, 'CosmeticRoy');
     await page.locator('button', { hasText: 'Add AI Bot' }).click();
     await page.waitForFunction(() => (window as any).__GET_SNAPSHOT__()?.players?.length === 2, null, {
@@ -479,6 +490,18 @@ async function testVisualUpgradesLive(browser: Browser) {
     await sleep(250);
     assert.equal(await page.locator('.master-tactile-dice-btn .dice-cube-3d .dice-cube-face').count(), 6);
     await assertNoHorizontalOverflow(page, 'Visual upgrades mobile 390x844');
+
+    // Return home via Settings -> Leave and confirm Homepage reflects chosen Palace Vault theme
+    await page.locator('button.btn-settings:visible').first().click();
+    await page.waitForSelector('.settings-modal-card', { timeout: 5000 });
+    await page.locator('.settings-modal-card button', { hasText: 'Leave match table' }).click();
+    await page.locator('.settings-modal-card button', { hasText: 'Yes, leave' }).click();
+    await page.waitForSelector('.home-centerpiece', { timeout: 10000 });
+    const homeTheme = await page.locator('.home-centerpiece').getAttribute('data-board-theme');
+    const homeSkin = await page.locator('.home-centerpiece').getAttribute('data-pawn-skin');
+    assert.equal(homeTheme, 'sandstone', 'Homepage centerpiece reflects selected board theme');
+    assert.equal(homeSkin, 'brass', 'Homepage centerpiece reflects selected pawn skin');
+    await assertNoHorizontalOverflow(page, 'Homepage visual upgrades mobile 390x844');
     console.log('✅ Flow 6 passed');
   } finally {
     await ctx.close();

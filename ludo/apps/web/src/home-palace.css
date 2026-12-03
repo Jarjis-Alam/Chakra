@@ -690,6 +690,12 @@ main.rv-home::after {
   .home-tile-card {
     transition: none;
   }
+
+  main.rv-home *,
+  main.rv-home *::before,
+  main.rv-home *::after {
+    animation: none !important;
+  }
 }
 
 /* ---------- Header Account Pill & Match Recovery Strip ---------- */
@@ -781,4 +787,281 @@ main.rv-home::after {
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+/* ==========================================================================
+   HOMEPAGE VISUAL UPGRADES: Scenic Motion, Living Centerpiece & Foil Polish
+   ========================================================================== */
+
+@keyframes homeCloudDriftL {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(18px); }
+}
+
+@keyframes homeCloudDriftR {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-18px); }
+}
+
+@keyframes homeLeafSwayL {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(2.2deg); }
+}
+
+@keyframes homeLeafSwayR {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-2.2deg); }
+}
+
+@keyframes homeStarTwinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.48; transform: scale(0.84); }
+}
+
+@keyframes homeSunHaloPulse {
+  0%, 100% { opacity: 0.66; transform: translate(-50%, -50%) scale(0.98); }
+  50% { opacity: 0.92; transform: translate(-50%, -50%) scale(1.04); }
+}
+
+@keyframes homeMoteRise {
+  0% { opacity: 0; transform: translateY(10px) scale(0.6) rotate(0deg); }
+  25% { opacity: 0.78; }
+  80% { opacity: 0.45; }
+  100% { opacity: 0; transform: translateY(-44px) scale(1.05) rotate(45deg); }
+}
+
+@keyframes hcFloatPawn {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes hcFloatDie {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(1.2deg); }
+}
+
+@keyframes hcShadowPulse {
+  0%, 100% { transform: scale(1); opacity: 0.48; }
+  50% { transform: scale(0.93); opacity: 0.36; }
+}
+
+@keyframes hcTapHop {
+  0% { transform: translateY(0) scale(1); }
+  38% { transform: translateY(-18px) scale(1.06, 0.96); }
+  72% { transform: translateY(2px) scale(0.97, 1.03); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes homeCtaSheen {
+  0%, 72% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+  78% { opacity: 0.55; }
+  94%, 100% { transform: translateX(260%) skewX(-22deg); opacity: 0; }
+}
+
+@keyframes homeQuestDotPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(229, 79, 56, 0.5); }
+  50% { transform: scale(1.14); box-shadow: 0 0 0 5px rgba(229, 79, 56, 0); }
+}
+
+.home-cloud-left {
+  animation: homeCloudDriftL 38s ease-in-out infinite alternate;
+}
+
+.home-cloud-right {
+  animation: homeCloudDriftR 44s ease-in-out infinite alternate;
+}
+
+.home-leaf-left {
+  transform-origin: 0% 90%;
+  animation: homeLeafSwayL 7.5s ease-in-out infinite;
+}
+
+.home-leaf-right {
+  transform-origin: 100% 90%;
+  animation: homeLeafSwayR 8.2s ease-in-out infinite;
+}
+
+.home-corner-star,
+.home-sparkle-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: homeStarTwinkle 3.8s ease-in-out infinite;
+}
+
+.home-corner-star.star-alt,
+.home-sparkle-star.star-alt {
+  animation-delay: 1.9s;
+}
+
+/* Living Hero Halo & Dust Motes */
+.home-centerpiece {
+  position: relative;
+}
+
+.home-hero-sunhalo {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 92%;
+  height: 92%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 224, 130, 0.48) 0%,
+    rgba(255, 212, 92, 0.16) 52%,
+    rgba(255, 212, 92, 0) 76%
+  );
+  pointer-events: none;
+  z-index: 0;
+  animation: homeSunHaloPulse 5.4s ease-in-out infinite;
+}
+
+.home-floating-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.home-mote {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: #f5b935;
+  border-radius: 1.5px;
+  opacity: 0;
+  animation: homeMoteRise 5.6s ease-in-out infinite;
+}
+
+.home-mote.mote-1 { left: 16%; top: 72%; animation-delay: 0s; }
+.home-mote.mote-2 { left: 32%; top: 58%; animation-delay: 1.3s; width: 5px; height: 5px; }
+.home-mote.mote-3 { left: 52%; top: 66%; animation-delay: 2.5s; }
+.home-mote.mote-4 { left: 70%; top: 56%; animation-delay: 0.8s; width: 5px; height: 5px; }
+.home-mote.mote-5 { left: 84%; top: 70%; animation-delay: 3.4s; }
+
+.home-centerpiece-svg {
+  position: relative;
+  z-index: 2;
+}
+
+.home-centerpiece-svg .hc-piece {
+  cursor: pointer;
+  pointer-events: auto;
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+  transition: filter 0.16s ease;
+}
+
+.home-centerpiece-svg .hc-piece:hover {
+  filter: drop-shadow(0 6px 10px rgba(14, 39, 68, 0.25));
+}
+
+.home-centerpiece-svg .hc-pawn-blue {
+  animation: hcFloatPawn 4.2s ease-in-out infinite;
+}
+
+.home-centerpiece-svg .hc-pawn-yellow {
+  animation: hcFloatPawn 4.2s ease-in-out 1.1s infinite;
+}
+
+.home-centerpiece-svg .hc-pawn-red {
+  animation: hcFloatPawn 3.9s ease-in-out 0.55s infinite;
+}
+
+.home-centerpiece-svg .hc-pawn-green {
+  animation: hcFloatPawn 3.9s ease-in-out 1.65s infinite;
+}
+
+.home-centerpiece-svg .hc-die {
+  animation: hcFloatDie 3.6s ease-in-out 0.3s infinite;
+}
+
+.home-centerpiece-svg .hc-shadow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hcShadowPulse 4s ease-in-out infinite;
+}
+
+.home-centerpiece-svg .hc-piece.is-hopping {
+  animation: hcTapHop 0.45s cubic-bezier(0.22, 1.15, 0.36, 1) !important;
+}
+
+/* Primary CTA Foil Sheen & Tile Card Jewelry Trim */
+.home-cta-create {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.home-cta-create > * {
+  position: relative;
+  z-index: 1;
+}
+
+.home-cta-create::after {
+  content: '';
+  position: absolute;
+  top: -15%;
+  bottom: -15%;
+  left: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.56) 50%, transparent 100%);
+  pointer-events: none;
+  z-index: 0;
+  animation: homeCtaSheen 6.2s ease-in-out infinite;
+}
+
+.home-tile-card {
+  box-shadow:
+    0 4px 0 #0e2744,
+    inset 0 0 0 2px rgba(223, 176, 116, 0.36);
+}
+
+.home-tile-card:hover {
+  box-shadow:
+    0 5px 0 #0e2744,
+    inset 0 0 0 2px rgba(223, 176, 116, 0.55);
+}
+
+.home-tile-card svg {
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.home-tile-card:hover svg {
+  transform: translateY(-2px) scale(1.08);
+}
+
+.home-tile-card:nth-child(1):hover svg { color: #d83328; }
+.home-tile-card:nth-child(2):hover svg { color: #13704f; }
+.home-tile-card:nth-child(3):hover svg { color: #d9820b; }
+.home-tile-card:nth-child(4):hover svg { color: #1357a8; }
+
+/* Profile Ring Polish, XP Shimmer & Daily Quest Ready Beacon */
+.home-avatar-ring {
+  position: relative;
+  box-shadow: 0 3px 0 rgba(14, 39, 68, 0.16), 0 0 0 2.5px rgba(244, 191, 55, 0.45);
+}
+
+.home-quest-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #e54f38;
+  border: 2px solid #fff8ea;
+  animation: homeQuestDotPulse 2.2s ease-in-out infinite;
+}
+
+.home-xp-fill {
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+main.rv-home.reduced-motion *,
+main.rv-home.reduced-motion *::before,
+main.rv-home.reduced-motion *::after {
+  animation: none !important;
+  transition: none !important;
 }
