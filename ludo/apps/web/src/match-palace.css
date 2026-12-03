@@ -538,6 +538,7 @@
 /* Jewel-Mosaic Ornate Board Frame matching both Desktop & Mobile mockups */
 .ludo-arena-frame.palace-board-frame {
   position: relative;
+  z-index: 1;
   border-radius: 26px;
   padding: clamp(9px, 1.4vw, 14px);
   border: 2.5px solid #0e2744;
@@ -1490,6 +1491,9 @@
   position: relative;
   display: block;
   transform-style: preserve-3d;
+}
+
+.match-palace-screen .dice-cube-3d-wrap.is-tumbling .dice-cube-3d {
   will-change: transform;
 }
 
@@ -1582,32 +1586,37 @@
   box-shadow: 0 0 6px rgba(251, 113, 133, 0.85);
 }
 
-/* Active-Seat Felt Spotlight Halo */
-.match-palace-screen::after {
+/* Active-Seat Felt Spotlight Halo scoped efficiently behind board without full-screen fixed overdraw */
+.match-palace-screen .ludo-arena-container {
+  position: relative;
+}
+
+.match-palace-screen .ludo-arena-container::before {
   content: '';
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  inset: -14px;
+  border-radius: 34px;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.24;
-  transition: background 0.45s ease;
-  background: radial-gradient(circle 520px at 50% 48%, rgba(247, 188, 42, 0.26), transparent 72%);
+  opacity: 0.42;
+  transition: background 0.35s ease;
+  background: radial-gradient(circle at 50% 50%, rgba(247, 188, 42, 0.24), transparent 72%);
 }
 
-.match-palace-screen[data-active-seat='red']::after {
-  background: radial-gradient(circle 540px at 50% 48%, rgba(240, 90, 70, 0.28), transparent 72%);
+.match-palace-screen[data-active-seat='red'] .ludo-arena-container::before {
+  background: radial-gradient(circle at 50% 50%, rgba(240, 90, 70, 0.28), transparent 72%);
 }
 
-.match-palace-screen[data-active-seat='green']::after {
-  background: radial-gradient(circle 540px at 50% 48%, rgba(36, 163, 109, 0.28), transparent 72%);
+.match-palace-screen[data-active-seat='green'] .ludo-arena-container::before {
+  background: radial-gradient(circle at 50% 50%, rgba(36, 163, 109, 0.28), transparent 72%);
 }
 
-.match-palace-screen[data-active-seat='yellow']::after {
-  background: radial-gradient(circle 540px at 50% 48%, rgba(247, 188, 42, 0.3), transparent 72%);
+.match-palace-screen[data-active-seat='yellow'] .ludo-arena-container::before {
+  background: radial-gradient(circle at 50% 50%, rgba(247, 188, 42, 0.28), transparent 72%);
 }
 
-.match-palace-screen[data-active-seat='blue']::after {
-  background: radial-gradient(circle 540px at 50% 48%, rgba(46, 120, 207, 0.3), transparent 72%);
+.match-palace-screen[data-active-seat='blue'] .ludo-arena-container::before {
+  background: radial-gradient(circle at 50% 50%, rgba(46, 120, 207, 0.28), transparent 72%);
 }
 
 /* Urgency Pulse when <= 5 seconds remain */

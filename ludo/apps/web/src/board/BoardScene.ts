@@ -48,7 +48,7 @@ import {
   type BoardThemePalette,
   type PawnSkinId,
 } from './palette';
-import { PAWN_TEXTURE_ASPECT, createGlowTexture, createPawnTextures } from './pawnTexture';
+import { PAWN_TEXTURE_ASPECT, createGlowTexture, createPawnTextures, createShadowTexture } from './pawnTexture';
 import type { BoardPlayer, BoardToken, PawnSizes } from './types';
 
 export type BoardSceneState = {
@@ -76,12 +76,14 @@ type PawnView = {
   token: number;
   sprite: Sprite;
   glow: Sprite;
-  shadow: Graphics;
+  shadow: Sprite;
   /** Current resting position in board design units. */
   restX: number;
   restY: number;
   baseScaleX: number;
   baseScaleY: number;
+  shadowScaleX: number;
+  shadowScaleY: number;
   kind: PawnKind;
   legal: boolean;
   threatened: boolean;
@@ -125,10 +127,11 @@ type Flight = {
 };
 
 type Effect = {
-  graphic: Graphics;
+  graphic: Container;
   elapsed: number;
   duration: number;
   scaleTo: number;
+  baseScale?: number;
 };
 
 type Particle = {
@@ -198,6 +201,7 @@ export class BoardScene {
   private currentPawnSkin: PawnSkinId = 'lacquer';
   private pawnTextures: Texture[] = [];
   private glowTexture: Texture | null = null;
+  private shadowTexture: Texture | null = null;
   private pawns: PawnView[] = [];
 
   private state: BoardSceneState | null = null;
@@ -268,6 +272,7 @@ export class BoardScene {
 
     this.pawnTextures = createPawnTextures(this.app.renderer, this.currentPawnSkin);
     this.glowTexture = createGlowTexture();
+    this.shadowTexture = createShadowTexture();
 
     this.buildBoard();
     this.buildOverlays();
@@ -419,6 +424,8 @@ export class BoardScene {
     this.pawnTextures = [];
     this.glowTexture?.destroy(true);
     this.glowTexture = null;
+    this.shadowTexture?.destroy(true);
+    this.shadowTexture = null;
     this.pawns = [];
     this.effects = [];
     this.particles = [];
@@ -808,7 +815,8 @@ export class BoardScene {
         glow.visible = false;
         glow.eventMode = 'none';
 
-        const shadow = new Graphics();
+        const shadow = new Sprite(this.shadowTexture!);
+        shadow.anchor.set(0.5);
         shadow.eventMode = 'none';
         shadow.visible = false;
 
@@ -822,6 +830,8 @@ export class BoardScene {
           restY: 0,
           baseScaleX: 1,
           baseScaleY: 1,
+          shadowScaleX: 1,
+          shadowScaleY: 1,
           kind: 'track',
           legal: false,
           threatened: false,
@@ -1267,9 +1277,11 @@ export class BoardScene {
     pawn.sprite.scale.set(pawn.baseScaleX, pawn.baseScaleY);
     this.syncPawnPointerBox(pawn);
 
-    pawn.shadow.clear().ellipse(0, 0, width * 0.36, width * 0.11).fill({ color: 0x050e1c, alpha: 0.28 });
+    const shadowTex = pawn.shadow.texture;
+    pawn.shadowScaleX = (width * 0.92) / Math.max(1, shadowTex.width);
+    pawn.shadowScaleY = (width * 0.65) / Math.max(1, shadowTex.height);
     pawn.shadow.position.set(pawn.restX, pawn.restY + width * 0.34);
-    pawn.shadow.scale.set(1, 1);
+    pawn.shadow.scale.set(pawn.shadowScaleX, pawn.shadowScaleY);
     pawn.shadow.alpha = 1;
     pawn.shadow.zIndex = Math.round(pawn.restY * 10) - 2;
     pawn.shadow.visible = pawn.sprite.visible;
@@ -1319,11 +1331,21 @@ export class BoardScene {
           : mover.to.kind === 'home'
             ? 'home'
             : 'move';
-    const stepMs = mode === 'deploy' ? 240 : mode === 'goal' ? 210 : 170;
+    const rawSegmentCount = Math.max(1, waypoints.length - 1);
+    // Keep normal single-turn hop cadence unchanged (170/210/240ms), while compressing
+    // long queued catch-up flights (>12 hops) so multi-turn bursts stay snappy.
+    const stepMs =
+      rawSegmentCount > 12
+        ? Math.max(48, Math.round(1400 / rawSegmentCount))
+        : mode === 'deploy'
+          ? 240
+          : mode === 'goal'
+            ? 210
+            : 170;
 
     const designPoints = waypoints.map((p) => ({ x: p.x * 100, y: p.y * 100 }));
     const { lengths, total } = measurePath(designPoints);
-    const segmentCount = Math.max(1, designPoints.length - 1);
+    const segmentCount = rawSegmentCount;
     const targetSize = mode === 'goal' ? sizes.goal : sizes.track;
 
     const capture: CaptureFlight | null = (() => {
@@ -1378,11 +1400,13 @@ export class BoardScene {
     const captureEnd = capture ? capture.startAt + capture.duration + 60 : 0;
 
     if (!this.state?.reducedMotion && !prefersReducedMotion()) {
+      const trailColor = seatStyle(mover.seat).glow;
+      this.buildLastMoveTrail(designPoints, trailColor);
       this.lastMoveTrail = {
         points: designPoints,
-        color: seatStyle(mover.seat).glow,
+        color: trailColor,
         ageMs: 0,
-        durationMs: moveDuration + 1500,
+        durationMs: moveDuration + 1400,
       };
     } else {
       this.lastMoveTrail = null;
@@ -1439,8 +1463,8 @@ export class BoardScene {
         sample.y - arc * flight.hop
       );
       view.shadow.position.set(sample.x, sample.y + flight.targetSize * 0.34);
-      const shadowScale = Math.max(0.55, 1 - 0.38 * arc);
-      view.shadow.scale.set(shadowScale, shadowScale);
+      const shadowFactor = Math.max(0.55, 1 - 0.38 * arc);
+      view.shadow.scale.set(view.shadowScaleX * shadowFactor, view.shadowScaleY * shadowFactor);
       view.shadow.alpha = Math.max(0.18, 1 - 0.65 * arc);
       view.shadow.visible = true;
       view.sprite.scale.set(
@@ -1450,9 +1474,11 @@ export class BoardScene {
       if (sample.segment > flight.lastSegment) {
         flight.lastSegment = sample.segment;
         AudioEngine.playHop();
-        const stepPt = flight.points[sample.segment];
-        if (stepPt) {
-          this.spawnStepRipple(stepPt.x, stepPt.y, seatStyle(flight.seat).glow);
+        if (flight.points.length <= 13) {
+          const stepPt = flight.points[sample.segment];
+          if (stepPt) {
+            this.spawnStepRipple(stepPt.x, stepPt.y, seatStyle(flight.seat).glow);
+          }
         }
       }
     } else if (!flight.landed) {
@@ -1461,7 +1487,7 @@ export class BoardScene {
       view.sprite.position.set(end.x, end.y);
       view.sprite.scale.set(view.baseScaleX, view.baseScaleY);
       view.shadow.position.set(end.x, end.y + flight.targetSize * 0.34);
-      view.shadow.scale.set(1, 1);
+      view.shadow.scale.set(view.shadowScaleX, view.shadowScaleY);
       view.shadow.alpha = 1;
 
       if (flight.capture) {
@@ -1498,8 +1524,11 @@ export class BoardScene {
         const knockArc = Math.sin(Math.PI * progress) * 145;
         capturedView.sprite.position.set(sample.x, sample.y - knockArc);
         capturedView.shadow.position.set(sample.x, sample.y + flight.targetSize * 0.34);
-        const capShadowScale = Math.max(0.5, 1 - 0.45 * Math.sin(Math.PI * progress));
-        capturedView.shadow.scale.set(capShadowScale, capShadowScale);
+        const capShadowFactor = Math.max(0.5, 1 - 0.45 * Math.sin(Math.PI * progress));
+        capturedView.shadow.scale.set(
+          capturedView.shadowScaleX * capShadowFactor,
+          capturedView.shadowScaleY * capShadowFactor
+        );
         capturedView.shadow.alpha = Math.max(0.15, 1 - 0.72 * Math.sin(Math.PI * progress));
         capturedView.sprite.rotation = capture.spin * eased;
         const scale = 0.88 + 0.24 * Math.sin(Math.PI * progress);
@@ -1574,7 +1603,7 @@ export class BoardScene {
 
   private tick = (ticker: Ticker): void => {
     if (this.disposed) return;
-    const delta = Math.min(48, ticker.deltaMS || 16.67);
+    const delta = Math.min(120, ticker.deltaMS || 16.67);
     this.pulse += delta / 1000;
 
     if (this.flight) this.advanceFlight(delta);
@@ -1584,7 +1613,9 @@ export class BoardScene {
         effect.elapsed += delta;
         const progress = Math.min(1, effect.elapsed / effect.duration);
         const eased = 1 - Math.pow(1 - progress, 3);
-        effect.graphic.scale.set(1 + (effect.scaleTo - 1) * eased);
+        const base = effect.baseScale ?? 1;
+        const s = base * (1 + (effect.scaleTo - 1) * eased);
+        effect.graphic.scale.set(s, s);
         effect.graphic.alpha = 1 - progress;
         if (progress >= 1) {
           effect.graphic.destroy();
@@ -1629,8 +1660,8 @@ export class BoardScene {
         pawn.baseScaleX * lift * pulseScale,
         pawn.baseScaleY * lift * pulseScale
       );
-      const bobScale = Math.max(0.78, 1 + bob / 75);
-      pawn.shadow.scale.set(bobScale, bobScale);
+      const bobFactor = Math.max(0.78, 1 + bob / 75);
+      pawn.shadow.scale.set(pawn.shadowScaleX * bobFactor, pawn.shadowScaleY * bobFactor);
       pawn.shadow.alpha = Math.max(0.55, 1 + bob / 45);
       pawn.glow.visible = true;
       pawn.glow.position.set(pawn.restX, pawn.restY + bob * 0.5);
@@ -1654,7 +1685,9 @@ export class BoardScene {
         this.trailGraphic.clear();
         this.trailGraphic.visible = false;
       } else {
-        this.paintLastMoveTrail(trail);
+        const fadeStart = trail.durationMs - 650;
+        const alpha = trail.ageMs > fadeStart ? Math.max(0, 1 - (trail.ageMs - fadeStart) / 650) : 1;
+        this.trailGraphic.alpha = alpha;
       }
     }
 
@@ -1663,40 +1696,43 @@ export class BoardScene {
     }
   };
 
-  private paintLastMoveTrail(trail: { points: UnitPoint[]; color: number; ageMs: number; durationMs: number }): void {
+  /** Draw the static move-trail geometry once per flight; tick() updates only alpha. */
+  private buildLastMoveTrail(pts: UnitPoint[], color: number): void {
     const g = this.trailGraphic;
     g.clear();
-    const fadeStart = trail.durationMs - 650;
-    const alpha = trail.ageMs > fadeStart ? Math.max(0, 1 - (trail.ageMs - fadeStart) / 650) : 1;
-    if (alpha <= 0.02 || trail.points.length < 2) {
+    if (pts.length < 2) {
       g.visible = false;
       return;
     }
-    const pts = trail.points;
     g.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i += 1) {
       g.lineTo(pts[i].x, pts[i].y);
     }
-    g.stroke({ width: 6, color: trail.color, alpha: 0.22 * alpha, cap: 'round', join: 'round' });
-    g.stroke({ width: 2.5, color: 0xffdf84, alpha: 0.48 * alpha, cap: 'round', join: 'round' });
+    g.stroke({ width: 6, color, alpha: 0.22, cap: 'round', join: 'round' });
+    g.stroke({ width: 2.5, color: 0xffdf84, alpha: 0.48, cap: 'round', join: 'round' });
     for (let i = 0; i < pts.length; i += 1) {
       const pt = pts[i];
       const isEnd = i === pts.length - 1;
       g.circle(pt.x, pt.y, isEnd ? 11 : 4.5).fill({
-        color: isEnd ? 0xffe285 : trail.color,
-        alpha: (isEnd ? 0.55 : 0.42) * alpha,
+        color: isEnd ? 0xffe285 : color,
+        alpha: isEnd ? 0.55 : 0.42,
       });
     }
+    g.alpha = 1;
     g.visible = true;
   }
 
   private spawnStepRipple(x: number, y: number, color: number): void {
-    if (this.state?.reducedMotion || prefersReducedMotion()) return;
-    const ripple = new Graphics();
-    ripple.circle(0, 0, 22).stroke({ width: 4, color, alpha: 0.7 });
+    if (this.state?.reducedMotion || prefersReducedMotion() || !this.glowTexture) return;
+    const ripple = new Sprite(this.glowTexture);
+    ripple.anchor.set(0.5);
+    ripple.tint = color;
+    ripple.width = 48;
+    ripple.height = 48;
     ripple.position.set(x, y);
+    const baseScale = ripple.scale.x;
     this.fxLayer.addChild(ripple);
-    this.effects.push({ graphic: ripple, elapsed: 0, duration: 280, scaleTo: 1.65 });
+    this.effects.push({ graphic: ripple, elapsed: 0, duration: 240, scaleTo: 1.55, baseScale });
     this.ensureTicker();
   }
 

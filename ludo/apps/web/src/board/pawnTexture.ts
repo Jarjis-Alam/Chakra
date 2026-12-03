@@ -661,4 +661,27 @@ export function createGlowTexture(): Texture {
   return Texture.from(canvas);
 }
 
+/** Pre-baked soft oval contact shadow shared across all pawn sprites for single-batch rendering. */
+export function createShadowTexture(): Texture {
+  const w = 64;
+  const h = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(1, 0.45);
+    const gradient = ctx.createRadialGradient(0, 0, 2, 0, 0, w / 2);
+    gradient.addColorStop(0, 'rgba(5, 14, 28, 0.36)');
+    gradient.addColorStop(0.65, 'rgba(5, 14, 28, 0.18)');
+    gradient.addColorStop(1, 'rgba(5, 14, 28, 0)');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(0, 0, w / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return Texture.from(canvas);
+}
+
 export type { SeatStyle };
