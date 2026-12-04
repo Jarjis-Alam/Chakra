@@ -26,7 +26,14 @@ import {
 } from '@ludo/game-engine';
 import { AudioEngine } from './AudioEngine';
 import { Board2D } from './Board2D';
-import { resolveBoardTheme, resolvePawnSkin, type BoardThemeId, type PawnSkinId } from './board/palette';
+import {
+  BOARD_THEME_OPTIONS,
+  PAWN_SKIN_OPTIONS,
+  resolveBoardTheme,
+  resolvePawnSkin,
+  type BoardThemeId,
+  type PawnSkinId,
+} from './board/palette';
 import { DiceCube3D, DiceRoller } from './DiceRoller';
 import { ShareModal } from './ShareModal';
 import { SettingsModal } from './SettingsModal';
@@ -393,69 +400,95 @@ const PlayerTelemetryCard: React.FC<{
   dice: number | null;
   tokens: Token[];
   turnTimeLeft: number;
+  turnMaxSeconds: number;
   reaction?: TableReaction | null;
-}> = ({ player, isLocal, isHost, isActiveTurn, tokens, turnTimeLeft, reaction }) => {
-  const finishedCount = tokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
-  const isUrgent = isActiveTurn && turnTimeLeft <= 5 && turnTimeLeft > 0;
+}> = ({
+  player,
+  isLocal,
+  isHost,
+  isActiveTurn,
+  tokens,
+  turnTimeLeft,
+  turnMaxSeconds,
+  reaction,
+}) => {
+    const finishedCount = tokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
+    const isUrgent = isActiveTurn && turnTimeLeft <= 5 && turnTimeLeft > 0;
+    const turnProgress = turnTimeLeft / Math.max(1, turnMaxSeconds);
 
-  return (
-    <div
-      data-seat-color={player.color}
-      className={`player-hud-card ${isActiveTurn ? 'active-turn' : ''} ${
-        isUrgent ? 'urgent-border' : ''
-      } ${!player.connected ? 'player-disconnected' : ''}`}
-    >
-      {reaction && (
-        <span className="player-reaction-bubble" key={reaction.id}>
-          <span>{reaction.emoji}</span>
-          <span>{reaction.label}</span>
-        </span>
-      )}
-      <div className="hud-card-top-row">
-        <PlayerAvatar
-          seat={player.seat}
-          name={player.name}
-          avatarId={player.avatarId}
-          size={38}
-          isHost={isHost}
-        />
-
-        <div className="hud-identity">
-          <div className="hud-name-row">
-            <span className="hud-player-name">
-              {player.name}
-              {isLocal ? ' (You)' : ''}
-            </span>
-            {player.isBot && <span className="hud-ai-tag">AI</span>}
-            {isHost && <span className="hud-host-crown" aria-hidden="true">👑</span>}
-          </div>
-          <div className="hud-sub-row">
-            <span className="hud-home-pill">
-              <span aria-hidden="true">♟</span>
-              <span>{finishedCount}/4</span>
-            </span>
-            {!player.connected && (
-              <span className="conn-status-reconnecting">OFFLINE</span>
-            )}
-          </div>
-        </div>
-
-        {isActiveTurn && player.connected && (
-          <div className="turn-timer-chip-yellow">
-            <span>{turnTimeLeft}s</span>
-          </div>
+    return (
+      <div
+        data-seat-color={player.color}
+        className={`player-hud-card ${isActiveTurn ? 'active-turn' : ''} ${isUrgent ? 'urgent-border' : ''
+          } ${!player.connected ? 'player-disconnected' : ''}`}
+      >
+        {reaction && (
+          <span className="player-reaction-bubble" key={reaction.id}>
+            <span>{reaction.emoji}</span>
+            <span>{reaction.label}</span>
+          </span>
         )}
-      </div>
+        <div className="hud-card-top-row">
+          <PlayerAvatar
+            seat={player.seat}
+            name={player.name}
+            avatarId={player.avatarId}
+            size={38}
+            isHost={isHost}
+            isActiveTurn={isActiveTurn && player.connected}
+            turnProgress={turnProgress}
+            isUrgent={isUrgent}
+          />
 
-      {/* Kept minimal for token progress consistency */}
-      <div className="token-pips-row">
-        <div className="hud-tokens-summary">
-          <span>{finishedCount}/4 HOME</span>
+          <div className="hud-identity">
+            <div className="hud-name-row">
+              <span className="hud-player-name">
+                {player.name}
+                {isLocal ? ' (You)' : ''}
+              </span>
+              {player.isBot && <span className="hud-ai-tag">AI</span>}
+              {isHost && <span className="hud-host-crown" aria-hidden="true">👑</span>}
+            </div>
+            <div className="hud-sub-row">
+              <span className="hud-home-pill">
+                <span aria-hidden="true">♟</span>
+                <span>{finishedCount}/4</span>
+              </span>
+              <span className="hud-mini-pips" aria-hidden="true">
+                {[0, 1, 2, 3].map((idx) => {
+                  const tok = tokens[idx];
+                  const isHome = !!tok && tok.kind === 'home' && tok.progress >= 6;
+                  const isInPlay = !!tok && !isHome && (tok.kind === 'path' || tok.kind === 'home');
+                  return (
+                    <span
+                      key={idx}
+                      className={`hud-mini-pip ${isHome ? 'is-home' : isInPlay ? 'is-inplay' : ''}`}
+                    />
+                  );
+                })}
+              </span>
+              {!player.connected && (
+                <span className="conn-status-reconnecting">OFFLINE</span>
+              )}
+            </div>
+          </div>
+
+          {isActiveTurn && player.connected && (
+            <div className="turn-timer-chip-yellow">
+              <span>{turnTimeLeft}s</span>
+            </div>
+          )}
+        </div>
+
+        {/* Kept minimal for token progress consistency */}
+        <div className="token-pips-row">
+          <div className="hud-tokens-summary">
+            <span>{finishedCount}/4 HOME</span>
+          </div>
         </div>
       </div>
-    </div>
-  );
-};
+    );
+  };
 
 const SEAT_COLOR_ORDER = ['red', 'green', 'yellow', 'blue'] as const;
 
@@ -487,6 +520,7 @@ interface MobilePlayerRibbonProps {
   localSeat: number;
   tokens: Array<Array<{ kind: 'base' | 'path' | 'home'; progress: number }>>;
   turnTimeLeft: number;
+  turnMaxSeconds: number;
   expanded: boolean;
   onToggleExpanded: () => void;
   seatReactions?: Record<number, TableReaction | undefined>;
@@ -498,6 +532,7 @@ const MobilePlayerRibbon: React.FC<MobilePlayerRibbonProps> = ({
   localSeat,
   tokens,
   turnTimeLeft,
+  turnMaxSeconds,
   expanded,
   onToggleExpanded,
   seatReactions = {},
@@ -515,14 +550,14 @@ const MobilePlayerRibbon: React.FC<MobilePlayerRibbonProps> = ({
         const isLocal = p.seat === localSeat;
         const isUrgent = isActive && turnTimeLeft <= 5 && turnTimeLeft > 0;
         const reaction = seatReactions[p.seat];
+        const turnProgress = turnTimeLeft / Math.max(1, turnMaxSeconds);
 
         return (
           <div
             key={p.id}
             data-seat-color={p.color}
-            className={`master-player-card ${isActive ? 'card-active-glow' : ''} ${
-              !p.connected ? 'chip-offline' : ''
-            }`}
+            className={`master-player-card ${isActive ? 'card-active-glow' : ''} ${!p.connected ? 'chip-offline' : ''
+              }`}
           >
             {reaction && (
               <span className="player-reaction-bubble" key={reaction.id}>
@@ -536,6 +571,9 @@ const MobilePlayerRibbon: React.FC<MobilePlayerRibbonProps> = ({
               avatarId={p.avatarId}
               size={28}
               isHost={p.seat === 0}
+              isActiveTurn={isActive && p.connected}
+              turnProgress={turnProgress}
+              isUrgent={isUrgent}
             />
 
             <div className="master-card-info">
@@ -671,8 +709,11 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
         )}
       </div>
       {/* Center Elevated Radiant Die Well */}
-      <div className="dock-center-stage mobile-unified-control-card">
-        <div className={`master-dice-elevated-mound mobile-central-dice-area ${canRoll ? 'mound-glow-active' : ''}`}>
+      <div className="dock-center-stage mobile-unified-control-card" data-seat-color={activePlayer?.color || 'yellow'}>
+        <div
+          className={`master-dice-elevated-mound mobile-central-dice-area ${canRoll ? 'mound-glow-active' : ''} ${!rolling && dice === 6 ? 'stage-six-burst' : ''
+            }`}
+        >
           <DiceLotusMandalaAura />
           {/* 6 Crisp Golden Sparkle Rays left & right matching mockup */}
           {canRoll && (
@@ -690,9 +731,8 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
 
           <button
             type="button"
-            className={`master-tactile-dice-btn ${rolling && !reducedMotion ? 'rolling-tumbling' : ''} ${
-              canRoll ? 'can-roll-pulse' : 'disabled'
-            }`}
+            className={`master-tactile-dice-btn ${rolling && !reducedMotion ? 'rolling-tumbling' : ''} ${canRoll ? 'can-roll-pulse' : 'disabled'
+              }`}
             onClick={() => {
               if (canRoll) onRoll();
             }}
@@ -721,9 +761,8 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
         {/* Golden-Yellow TAP TO ROLL Pill Button */}
         <button
           type="button"
-          className={`master-tap-roll-btn mobile-prominent-roll-btn palace-roll-pill ${canRoll ? 'btn-can-roll' : 'btn-disabled'} ${
-            isUrgent && canRoll ? 'btn-urgent-pulse' : ''
-          }`}
+          className={`master-tap-roll-btn mobile-prominent-roll-btn palace-roll-pill ${canRoll ? 'btn-can-roll' : 'btn-disabled'} ${isUrgent && canRoll ? 'btn-urgent-pulse' : ''
+            }`}
           onClick={onRoll}
           disabled={!canRoll}
         >
@@ -756,6 +795,8 @@ function App() {
   const [achievements, setAchievements] = useState<AchievementItem[]>([]);
   const [dailyQuests, setDailyQuests] = useState<DailyQuestItem[]>([]);
   const [claimingQuestKey, setClaimingQuestKey] = useState<string | null>(null);
+  const [swapSourceSeat, setSwapSourceSeat] = useState<number | null>(null);
+  const [kickedNotice, setKickedNotice] = useState<string | null>(null);
   const [matchHistory, setMatchHistory] = useState<MatchHistoryItem[]>([]);
   const [activeMatch, setActiveMatch] = useState<ActiveMatchInfo | null>(null);
   const [quickMatchSheetOpen, setQuickMatchSheetOpen] = useState(false);
@@ -845,6 +886,18 @@ function App() {
   const [pawnSkin, setPawnSkin] = useState<PawnSkinId>(() =>
     resolvePawnSkin(typeof window !== 'undefined' ? localStorage.getItem('ludo_pawn_skin') : null)
   );
+  const [boardTilt3D, setBoardTilt3D] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('ludo_board_tilt_3d') === 'true' : false
+  );
+  const [matchRibbon, setMatchRibbon] = useState<{
+    id: number;
+    tone: 'sixes' | 'matchpoint';
+    title: string;
+    subtitle: string;
+  } | null>(null);
+  const lastSixNoticeTsRef = useRef(0);
+  const matchPointSeatsRef = useRef<Set<number>>(new Set());
+  const matchRibbonTimerRef = useRef<number | null>(null);
   const [impactShake, setImpactShake] = useState(false);
   // Names are always shown by default; phones hide the collapse control because
   // the ribbon already stacks into two rows there.
@@ -910,7 +963,7 @@ function App() {
         .then((data) => {
           if (data?.ok && Array.isArray(data.entries)) setLeaderboard(data.entries);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, []);
 
@@ -954,6 +1007,44 @@ function App() {
     setPawnSkin(resolved);
     localStorage.setItem('ludo_pawn_skin', resolved);
   };
+
+  const toggleBoardTilt3D = () => {
+    const next = !boardTilt3D;
+    setBoardTilt3D(next);
+    localStorage.setItem('ludo_board_tilt_3d', String(next));
+  };
+
+  useEffect(() => {
+    if (!snapshot || snapshot.status !== 'playing') {
+      setMatchRibbon(null);
+      matchPointSeatsRef.current.clear();
+      lastSixNoticeTsRef.current = 0;
+      return;
+    }
+
+    const pushRibbon = (tone: 'sixes' | 'matchpoint', title: string, subtitle: string) => {
+      if (matchRibbonTimerRef.current) window.clearTimeout(matchRibbonTimerRef.current);
+      setMatchRibbon({ id: Date.now(), tone, title, subtitle });
+      matchRibbonTimerRef.current = window.setTimeout(() => setMatchRibbon(null), 2600);
+    };
+
+    const notice = snapshot.lastNotice;
+    if (notice?.type === 'three_sixes' && notice.timestamp && notice.timestamp !== lastSixNoticeTsRef.current) {
+      lastSixNoticeTsRef.current = notice.timestamp;
+      const actorName = snapshot.players.find((p) => p.seat === notice.seat)?.name || 'Player';
+      pushRibbon('sixes', '🎲 TRIPLE SIX FORFEIT!', `${actorName} rolled three 6s in a row`);
+      return;
+    }
+
+    for (const p of snapshot.players) {
+      const homeCount = (snapshot.tokens[p.seat] || []).filter((t) => t.kind === 'home' && t.progress >= 6).length;
+      if (homeCount === 3 && !matchPointSeatsRef.current.has(p.seat)) {
+        matchPointSeatsRef.current.add(p.seat);
+        pushRibbon('matchpoint', '👑 MATCH POINT!', `${p.name} needs 1 more pawn for victory`);
+        break;
+      }
+    }
+  }, [snapshot]);
 
   useEffect(() => {
     if (!elimination || reducedMotion) {
@@ -1586,9 +1677,24 @@ function App() {
       setEntryMode(null);
       setInfoSheet(null);
       setIsSpectating(false);
+      setSwapSourceSeat(null);
+      setKickedNotice(null);
       if (data?.roomCode) localStorage.setItem('ludo-room', data.roomCode);
       if (data?.state) setSnapshot(data.state);
       setMessage('');
+    };
+
+    const onKickedFromRoom = (data: { roomCode?: string; reason?: string }) => {
+      localStorage.removeItem('ludo-room');
+      setShareModalOpen(false);
+      setSettingsModalOpen(false);
+      setActivityFeedOpen(false);
+      setSnapshot(null);
+      setActiveMatch(null);
+      setSwapSourceSeat(null);
+      setRolling(false);
+      setIsMoving(false);
+      setKickedNotice(data?.reason || 'You were removed from the lobby by the host.');
     };
 
     socket.on('session', handleSession);
@@ -1606,6 +1712,7 @@ function App() {
     socket.on('player_reconnected', onPlayerReconnect);
     socket.on('public_queue_status', onQueueStatus);
     socket.on('public_match_found', onPublicMatchFound);
+    socket.on('kicked_from_room', onKickedFromRoom);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('connect_error', onConnectError);
@@ -1708,6 +1815,7 @@ function App() {
       socket.off('player_reconnected', onPlayerReconnect);
       socket.off('public_queue_status', onQueueStatus);
       socket.off('public_match_found', onPublicMatchFound);
+      socket.off('kicked_from_room', onKickedFromRoom);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
@@ -2021,7 +2129,7 @@ function App() {
             if (data.profile) setAccountProfile(data.profile);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   };
 
@@ -2370,6 +2478,28 @@ function App() {
   const removeBot = (botId: string) => {
     if (!snapshot) return;
     socket.emit('remove_bot', { roomCode: snapshot.roomCode, botId }, (result: any) => {
+      setSwapSourceSeat(null);
+      if (result?.state) setSnapshot(result.state);
+      if (!result?.ok && result?.error) setMessage(result.error);
+    });
+  };
+
+  const swapSeats = (fromSeat: number, toSeat: number) => {
+    if (!snapshot || fromSeat === toSeat) {
+      setSwapSourceSeat(null);
+      return;
+    }
+    socket.emit('swap_seats', { roomCode: snapshot.roomCode, fromSeat, toSeat }, (result: any) => {
+      setSwapSourceSeat(null);
+      if (result?.state) setSnapshot(result.state);
+      if (!result?.ok && result?.error) setMessage(result.error);
+    });
+  };
+
+  const kickPlayer = (playerId: string) => {
+    if (!snapshot) return;
+    socket.emit('kick_player', { roomCode: snapshot.roomCode, playerId }, (result: any) => {
+      setSwapSourceSeat(null);
       if (result?.state) setSnapshot(result.state);
       if (!result?.ok && result?.error) setMessage(result.error);
     });
@@ -2544,8 +2674,8 @@ function App() {
   const isMyTurn =
     snapshot && localSeat >= 0
       ? snapshot.status === 'playing' &&
-        snapshot.currentPlayer === localSeat &&
-        !snapshot.autopilotSeats?.[localSeat]
+      snapshot.currentPlayer === localSeat &&
+      !snapshot.autopilotSeats?.[localSeat]
       : false;
   /** Turn clock length in seconds, shared by the lobby picker and the turn bar. */
   const turnSeconds = Math.round((snapshot?.turnDurationMs ?? DEFAULT_TURN_DURATION_MS) / 1000);
@@ -2789,6 +2919,8 @@ function App() {
         onChangeBoardTheme={changeBoardTheme}
         pawnSkin={pawnSkin}
         onChangePawnSkin={changePawnSkin}
+        boardTilt3D={boardTilt3D}
+        onToggleBoardTilt3D={toggleBoardTilt3D}
         inRoom={Boolean(snapshot)}
         onLeaveMatch={() => {
           setSettingsModalOpen(false);
@@ -3077,6 +3209,22 @@ function App() {
             </button>
           </div>
 
+          {kickedNotice && (
+            <div className="home-recovery-strip is-warning" role="alert">
+              <div className="home-recovery-text">
+                <strong>Removed from Room</strong>
+                <span>{kickedNotice}</span>
+              </div>
+              <button
+                type="button"
+                className="home-recovery-btn"
+                onClick={() => setKickedNotice(null)}
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {authError && (
             <div className="home-recovery-strip is-warning" role="alert">
               <div className="home-recovery-text">
@@ -3118,6 +3266,22 @@ function App() {
             <HomeHeroHeader />
 
             <HomeCenterpieceIllustration boardTheme={boardTheme} pawnSkin={pawnSkin} reducedMotion={reducedMotion} />
+
+            <div className="home-chamber-strip" role="group" aria-label="Preview board chamber">
+              {BOARD_THEME_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`home-chamber-pill ${boardTheme === opt.id ? 'is-active' : ''}`}
+                  aria-pressed={boardTheme === opt.id}
+                  onClick={() => changeBoardTheme(opt.id)}
+                  title={`Preview ${opt.label}`}
+                >
+                  <span className="home-chamber-dot" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
+                  <span>{opt.label.split(' ')[0]}</span>
+                </button>
+              ))}
+            </div>
 
             <div className="home-cta-row rv-cta-row">
               <button
@@ -3812,7 +3976,11 @@ function App() {
 
     return (
       <GameBackground>
-        <main className={`lobby-page-root ${reducedMotion ? 'reduced-motion' : ''}`}>
+        <main
+          className={`lobby-page-root ${reducedMotion ? 'reduced-motion' : ''} ${resolvedLobbyRules.mode === 'team' ? 'is-team-mode' : ''
+            }`}
+          data-board-theme={boardTheme}
+        >
           <LobbyPalaceBackdrop />
           {renderHeader()}
           <div className="lobby-container">
@@ -3873,14 +4041,21 @@ function App() {
                   {[0, 1, 2, 3].map((seat) => {
                     const player = snapshot.players.find((p) => p.seat === seat);
                     const isHostSeat = !!player && player.id === snapshot.host;
+                    const isSwapSource = isLobbyHost && swapSourceSeat === seat;
+                    const isSwapTarget = isLobbyHost && swapSourceSeat !== null && swapSourceSeat !== seat;
                     return (
                       <div
                         key={seat}
                         data-seat-color={SEAT_COLOR_ORDER[seat] || 'blue'}
-                        className={`royal-slot-card master-slot-card ${
-                          player ? 'occupied' : 'vacant is-invite-clickable'
-                        }`}
-                        onClick={!player ? () => setShareModalOpen(true) : undefined}
+                        className={`royal-slot-card master-slot-card ${player ? 'occupied' : 'vacant is-invite-clickable'
+                          } ${isSwapSource ? 'is-swap-source' : ''} ${isSwapTarget ? 'is-swap-target' : ''}`}
+                        onClick={
+                          isSwapTarget
+                            ? () => swapSeats(swapSourceSeat!, seat)
+                            : !player
+                              ? () => setShareModalOpen(true)
+                              : undefined
+                        }
                       >
                         <LobbySlotMandalaSvg />
                         {player ? (
@@ -3893,7 +4068,7 @@ function App() {
                           />
                         ) : (
                           <div className="slot-empty-avatar" aria-hidden="true">
-                            <span>+</span>
+                            <span>{isSwapTarget ? '⇄' : '+'}</span>
                           </div>
                         )}
                         <div className="slot-info">
@@ -3914,42 +4089,71 @@ function App() {
                             {player ? (
                               <>
                                 <span
-                                  className={`lobby-status-dot ${
-                                    player.connected ? 'is-online' : 'is-reconnecting'
-                                  }`}
+                                  className={`lobby-status-dot ${player.connected ? 'is-online' : 'is-reconnecting'
+                                    }`}
                                   aria-hidden="true"
                                 />
                                 <span>
                                   {player.isBot
                                     ? 'AI OPPONENT · READY'
-                                    : `${isHostSeat ? 'HOST · ' : ''}${
-                                        player.connected ? 'ONLINE & READY' : 'RECONNECTING'
-                                      }`}
+                                    : `${isHostSeat ? 'HOST · ' : ''}${player.connected ? 'ONLINE & READY' : 'RECONNECTING'
+                                    }`}
                                 </span>
                               </>
+                            ) : isSwapTarget ? (
+                              'Tap to move here'
                             ) : (
                               'Tap Invite Link to invite friends'
                             )}
                           </span>
                         </div>
-                        {player?.isBot && isLobbyHost && (
-                          <button
-                            type="button"
-                            className="lobby-bot-remove-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              removeBot(player.id);
-                            }}
-                            aria-label={`Remove ${player.name}`}
-                            title={`Remove ${player.name}`}
-                          >
-                            ×
-                          </button>
+                        {isLobbyHost && player && (
+                          <div className="lobby-slot-actions">
+                            <button
+                              type="button"
+                              className={`lobby-slot-swap-btn ${isSwapSource ? 'is-active' : ''}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (isSwapTarget) swapSeats(swapSourceSeat!, seat);
+                                else setSwapSourceSeat(isSwapSource ? null : seat);
+                              }}
+                              aria-label={
+                                isSwapSource
+                                  ? `Cancel seat swap for ${player.name}`
+                                  : isSwapTarget
+                                    ? `Swap with ${player.name}`
+                                    : `Swap ${player.name}'s seat`
+                              }
+                              title={isSwapSource ? 'Cancel swap' : 'Swap seat'}
+                            >
+                              ⇄
+                            </button>
+                            {!isHostSeat && player.id !== sessionId && (
+                              <button
+                                type="button"
+                                className={`lobby-bot-remove-btn ${player.isBot ? '' : 'is-kick-human'}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (player.isBot) removeBot(player.id);
+                                  else kickPlayer(player.id);
+                                }}
+                                aria-label={player.isBot ? `Remove ${player.name}` : `Kick ${player.name}`}
+                                title={player.isBot ? `Remove ${player.name}` : `Kick ${player.name} from lobby`}
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
                     );
                   })}
                 </div>
+                {isLobbyHost && swapSourceSeat !== null && (
+                  <p className="lobby-swap-hint" role="status">
+                    Select any seat card (occupied or vacant) to swap with Seat {swapSourceSeat + 1}, or tap ⇄ again to cancel.
+                  </p>
+                )}
 
                 {isLobbyHost && (snapshot.players.length < 4 || snapshot.players.some((p) => p.isBot)) && (
                   <div className="lobby-ai-actions">
@@ -4102,6 +4306,46 @@ function App() {
                   </span>
                 </div>
 
+                {/* Live Board Material & Pawn Skin Swatches */}
+                <div className="lobby-style-strip" role="group" aria-label="Table visual style">
+                  <div className="lobby-style-group">
+                    <span className="lobby-style-label">TABLE</span>
+                    <div className="lobby-style-options">
+                      {BOARD_THEME_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={`lobby-style-chip ${boardTheme === opt.id ? 'is-active' : ''}`}
+                          aria-pressed={boardTheme === opt.id}
+                          onClick={() => changeBoardTheme(opt.id)}
+                          title={`Board Theme: ${opt.label}`}
+                        >
+                          <span className="lobby-style-swatch" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
+                          <span>{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="lobby-style-group">
+                    <span className="lobby-style-label">PAWNS</span>
+                    <div className="lobby-style-options">
+                      {PAWN_SKIN_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={`lobby-style-chip ${pawnSkin === opt.id ? 'is-active' : ''}`}
+                          aria-pressed={pawnSkin === opt.id}
+                          onClick={() => changePawnSkin(opt.id)}
+                          title={`Pawn Finish: ${opt.label}`}
+                        >
+                          <span className="lobby-style-swatch is-pawn" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
+                          <span>{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="lobby-footer-bar">
                   <span className="lobby-seats-count">
                     <LobbyUsersSvg />
@@ -4236,13 +4480,13 @@ function App() {
     resolvedMatchRules.strictThreeSixes && (snapshot.consecutiveSixes ?? 0) > 0
       ? { mode: 'sixes', count: Math.min(3, snapshot.consecutiveSixes ?? 0), max: 3 }
       : resolvedMatchRules.pitySixThreshold > 0 &&
-          (snapshot.deadRolls?.[snapshot.currentPlayer] ?? 0) > 0 &&
-          activeSeatTokens.every((t) => t.kind === 'base')
+        (snapshot.deadRolls?.[snapshot.currentPlayer] ?? 0) > 0 &&
+        activeSeatTokens.every((t) => t.kind === 'base')
         ? {
-            mode: 'pity',
-            count: Math.min(resolvedMatchRules.pitySixThreshold, snapshot.deadRolls?.[snapshot.currentPlayer] ?? 0),
-            max: resolvedMatchRules.pitySixThreshold,
-          }
+          mode: 'pity',
+          count: Math.min(resolvedMatchRules.pitySixThreshold, snapshot.deadRolls?.[snapshot.currentPlayer] ?? 0),
+          max: resolvedMatchRules.pitySixThreshold,
+        }
         : null;
   const isUrgentTurn = turnTimeLeft > 0 && turnTimeLeft <= 5;
 
@@ -4250,10 +4494,11 @@ function App() {
     <GameBackground dimmed>
       <main
         data-active-seat={activePlayer?.color || 'gold'}
+        data-board-theme={boardTheme}
         data-urgent-turn={isUrgentTurn ? 'true' : 'false'}
         className={`game-screen-main match-palace-screen ${reducedMotion ? 'reduced-motion' : ''}`}
       >
-        <MatchPalaceBackdrop />
+        <MatchPalaceBackdrop boardTheme={boardTheme} />
         {renderStatusBanners()}
 
         <div className="game-screen-wrapper match-palace-shell">
@@ -4307,6 +4552,7 @@ function App() {
                           dice={snapshot.dice}
                           tokens={snapshot.tokens[p.seat] || []}
                           turnTimeLeft={turnTimeLeft}
+                          turnMaxSeconds={turnSeconds}
                           reaction={seatReactions[p.seat]}
                         />
                       );
@@ -4325,6 +4571,7 @@ function App() {
                   localSeat={localSeat}
                   tokens={snapshot.tokens}
                   turnTimeLeft={turnTimeLeft}
+                  turnMaxSeconds={turnSeconds}
                   expanded={ribbonExpanded}
                   onToggleExpanded={() => setRibbonExpanded((prev) => !prev)}
                   seatReactions={seatReactions}
@@ -4350,7 +4597,13 @@ function App() {
               )}
 
               {resolveGameRules(snapshot.rules).mode === 'blitz' && (
-                <div className="match-mode-hud-strip" role="status" aria-label="Royal Blitz scoreboard">
+                <div
+                  className={`match-mode-hud-strip ${
+                    blitzSecondsLeft > 0 && blitzSecondsLeft <= 30 ? 'is-blitz-overdrive' : ''
+                  }`}
+                  role="status"
+                  aria-label="Royal Blitz scoreboard"
+                >
                   <span className="match-blitz-timer">
                     ⚡ BLITZ ⏱ {Math.floor(blitzSecondsLeft / 60)}:{String(blitzSecondsLeft % 60).padStart(2, '0')}
                   </span>
@@ -4379,6 +4632,17 @@ function App() {
               )}
 
               <div className="game-board-container">
+                {matchRibbon && (
+                  <div
+                    key={matchRibbon.id}
+                    className={`match-event-ribbon is-${matchRibbon.tone}`}
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <strong>{matchRibbon.title}</strong>
+                    <span>{matchRibbon.subtitle}</span>
+                  </div>
+                )}
                 <Board2D
                   players={snapshot.players}
                   tokens={snapshot.tokens}
@@ -4397,6 +4661,7 @@ function App() {
                   boardTheme={boardTheme}
                   pawnSkin={pawnSkin}
                   impactShake={impactShake}
+                  boardTilt3D={boardTilt3D}
                 />
               </div>
 
@@ -4411,9 +4676,8 @@ function App() {
                       return (
                         <div
                           key={p.id}
-                          className={`landscape-seat ${p.seat === snapshot.currentPlayer ? 'is-active' : ''} ${
-                            !p.connected ? 'is-offline' : ''
-                          }`}
+                          className={`landscape-seat ${p.seat === snapshot.currentPlayer ? 'is-active' : ''} ${!p.connected ? 'is-offline' : ''
+                            }`}
                         >
                           <PlayerAvatar
                             seat={p.seat}

@@ -376,10 +376,13 @@ async function testVictoryAwardsAndDailyQuestClaim(browser: Browser) {
       }
     }
 
-    // Verify Victory Podium renders End-of-Match Awards & petal confetti
+    // Verify Victory Podium renders End-of-Match Awards, winner halo & petal confetti
     await p1.waitForSelector('.victory-awards-grid', { timeout: 10000 });
     assert.ok((await p1.locator('.victory-award-chip').count()) >= 1, 'Expected at least 1 match award chip');
     assert.ok((await p1.locator('.confetti-particle.particle-petal').count()) >= 1, 'Expected golden lotus petal confetti');
+    assert.equal(await p1.locator('.victory-stage .victory-winner-halo').count(), 1);
+    assert.equal(await p1.locator('.victory-stage .victory-stage-spark').count(), 4);
+    assert.equal(await p1.locator('.victory-stage').getAttribute('data-winner-color'), 'red');
 
     // Return home and verify Daily Quest beacon appears until claimed
     await p1.locator('button', { hasText: 'Back to Lobby' }).click();
@@ -421,6 +424,14 @@ async function testVisualUpgradesLive(browser: Browser) {
     await page.waitForSelector('.home-centerpiece', { timeout: 15000 });
     assert.equal(await page.locator('.home-centerpiece .home-hero-sunhalo').count(), 1);
     assert.equal(await page.locator('.home-centerpiece .home-mote').count(), 5);
+    assert.equal(await page.locator('.home-palace-horizon .home-sunbeams').count(), 1);
+    assert.equal(await page.locator('.home-centerpiece-svg .hc-court-orbit').count(), 1);
+    assert.equal(await page.locator('.home-chamber-strip .home-chamber-pill').count(), 4);
+    await page.locator('.home-centerpiece-svg .hc-die').click({ force: true });
+    await page.waitForSelector('.home-centerpiece-svg .hc-court-shockwave', { timeout: 3000 });
+    await page.locator('.home-chamber-strip .home-chamber-pill', { hasText: 'Midnight' }).click();
+    assert.equal(await page.locator('.home-centerpiece').getAttribute('data-board-theme'), 'midnight');
+    await page.locator('.home-chamber-strip .home-chamber-pill', { hasText: 'Ivory' }).click();
     await page.locator('.home-centerpiece-svg .hc-pawn-red').click({ force: true });
     await page.waitForSelector('.home-centerpiece-svg .hc-pawn-red.is-hopping', { timeout: 3000 });
 
@@ -429,16 +440,35 @@ async function testVisualUpgradesLive(browser: Browser) {
     await page.waitForFunction(() => (window as any).__GET_SNAPSHOT__()?.players?.length === 2, null, {
       timeout: 5000,
     });
+
+    // Lobby style swatch strip + twinkling starfield + Team 2v2 rim indicator + zero overflow
+    await page.waitForSelector('.lobby-style-strip .lobby-style-chip', { timeout: 5000 });
+    assert.equal(await page.locator('.lobby-starfield .lobby-star').count(), 6);
+    assert.equal(await page.locator('.lobby-style-strip .lobby-style-chip').count(), 8);
+    await page.locator('.lobby-style-strip .lobby-style-chip', { hasText: 'Royal Jade' }).click();
+    await page.locator('.lobby-style-strip .lobby-style-chip', { hasText: 'Mother of Pearl' }).click();
+    assert.equal(await page.locator('.lobby-page-root').getAttribute('data-board-theme'), 'jade');
+    await page.locator('.lobby-mode-pill', { hasText: 'Team 2v2' }).click();
+    await page.waitForSelector('.lobby-page-root.is-team-mode', { timeout: 3000 });
+    await page.locator('.lobby-mode-pill', { hasText: 'Classic Ludo' }).click();
+    await page.waitForFunction(() => !document.querySelector('.lobby-page-root.is-team-mode'), null, { timeout: 3000 });
+    await assertNoHorizontalOverflow(page, 'Lobby style strip desktop');
+
     await page.locator('button:has-text("Start game"):not([aria-disabled="true"])').click();
     await waitForBoard(page);
 
-    // 1. 3D 6-sided tumbling cube + pedestal shadow + active seat spotlight attribute
+    // 1. 3D 6-sided tumbling cube + pedestal shadow + active seat spotlight + avatar ring + bokeh motes + pip telemetry
     assert.equal(await page.locator('.dice-cube-btn .dice-cube-3d .dice-cube-face').count(), 6);
     assert.equal(await page.locator('.dice-elevated-stage .dice-pedestal-shadow').count(), 1);
+    assert.equal(await page.locator('.match-table-runner').count(), 1);
+    assert.equal(await page.locator('.match-turn-spotlight').count(), 1);
+    assert.equal(await page.locator('.player-hud-card.active-turn .avatar-turn-ring').count(), 1);
+    assert.equal(await page.locator('.match-bokeh-layer .match-bokeh-mote').count(), 6);
+    assert.equal(await page.locator('.player-hud-card[data-seat-color="red"] .hud-mini-pip').count(), 4);
     const activeSeat = await page.locator('.match-palace-screen').getAttribute('data-active-seat');
     assert.equal(activeSeat, 'red', `Expected felt spotlight for active seat red, got ${activeSeat}`);
 
-    // 2. Roll 6 under default Strict 3 Sixes -> Streak pip meter appears (1/3), move & roll 6 again -> (2/3)
+    // 2. Roll 6 under default Strict 3 Sixes -> Streak pip meter appears (1/3), deploy & move -> pip lights up in-play
     const r1 = await emitRoll(page, code, 6);
     assert.equal(r1.ok, true);
     await page.waitForSelector('.dice-streak-pips.is-hot-six', { timeout: 5000 });
@@ -447,6 +477,11 @@ async function testVisualUpgradesLive(browser: Browser) {
     if (r1.state?.dice !== null) {
       await emitMove(page, code, 0);
     }
+    await page.waitForFunction(
+      () => document.querySelectorAll('.player-hud-card[data-seat-color="red"] .hud-mini-pip.is-inplay').length >= 1,
+      null,
+      { timeout: 5000 }
+    );
     const r2 = await emitRoll(page, code, 6);
     assert.equal(r2.ok, true);
     await page.waitForFunction(
@@ -465,11 +500,20 @@ async function testVisualUpgradesLive(browser: Browser) {
       () => {
         const frameTheme = document.querySelector('.ludo-arena-frame')?.getAttribute('data-board-theme');
         const bState = (window as any).__LUDO_BOARD__?.state();
-        return frameTheme === 'midnight' && bState?.boardTheme === 'midnight' && bState?.pawnSkin === 'gemstone';
+        const stars = document.querySelectorAll('.match-shooting-stars .shooting-star').length;
+        return frameTheme === 'midnight' && bState?.boardTheme === 'midnight' && bState?.pawnSkin === 'gemstone' && stars === 2;
       },
       null,
       { timeout: 5000 }
     );
+
+    // Toggle 3D Table Perspective switch on -> verify tilted arena + extruded skirt, then turn back off
+    const tiltRow = page.locator('.settings-modal-card .setting-row').filter({ hasText: '3D table view' });
+    const tiltSwitch = tiltRow.getByRole('switch');
+    await tiltSwitch.click();
+    await page.waitForSelector('.ludo-arena-container.palace-board-3d .board-table-3d-skirt', { timeout: 3000 });
+    await tiltSwitch.click();
+    await page.waitForFunction(() => !document.querySelector('.ludo-arena-container.palace-board-3d'), null, { timeout: 3000 });
 
     await page.locator('.palace-swatch-btn', { hasText: 'Jaipur Rose' }).click();
     await page.locator('.palace-swatch-btn', { hasText: 'Royal Brass' }).click();
@@ -485,10 +529,19 @@ async function testVisualUpgradesLive(browser: Browser) {
     await page.locator('.settings-modal-card button[aria-label="Close"]').click();
     await assertNoHorizontalOverflow(page, 'Visual upgrades desktop');
 
-    // Mobile check: 3D dice cube visible inside mobile dock without horizontal overflow
+    // Trigger Triple Six Forfeit event ribbon cleanly
+    if (r2.state?.dice !== null) {
+      await emitMove(page, code, 1);
+    }
+    const r3 = await emitRoll(page, code, 6);
+    assert.equal(r3.ok, true);
+    await page.waitForSelector('.match-event-ribbon.is-sixes', { timeout: 5000 });
+
+    // Mobile check: 3D dice cube & mobile ribbon countdown ring visible without horizontal overflow
     await page.setViewportSize({ width: 390, height: 844 });
     await sleep(250);
     assert.equal(await page.locator('.master-tactile-dice-btn .dice-cube-3d .dice-cube-face').count(), 6);
+    assert.equal(await page.locator('.mobile-player-ribbon .avatar-turn-ring').count(), 1);
     await assertNoHorizontalOverflow(page, 'Visual upgrades mobile 390x844');
 
     // Return home via Settings -> Leave and confirm Homepage reflects chosen Palace Vault theme
@@ -508,6 +561,97 @@ async function testVisualUpgradesLive(browser: Browser) {
   }
 }
 
+async function testHostSeatSwapAndLobbyKick(browser: Browser) {
+  console.log('\n--- Flow 7: Host Seat Swapping (Vacant & Occupied) + Lobby Kick ---');
+  const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 850 } });
+  const guestCtx = await browser.newContext({ viewport: { width: 1280, height: 850 } });
+  const hostPage = await hostCtx.newPage();
+  const guestPage = await guestCtx.newPage();
+
+  try {
+    await hostPage.goto(`http://localhost:${WEB_PORT}`);
+    const code = await createTable(hostPage, 'TableHost');
+    await hostPage.locator('.lobby-mode-pill', { hasText: 'Team 2v2' }).click();
+
+    await guestPage.goto(`http://localhost:${WEB_PORT}/?room=${code}`);
+    await joinTable(guestPage, 'PartnerJoe', code);
+    await hostPage.waitForFunction(() => (window as any).__GET_SNAPSHOT__()?.players?.length === 2, null, {
+      timeout: 5000,
+    });
+
+    // Non-host should NOT see swap or kick buttons on slots
+    assert.equal(await guestPage.locator('.lobby-slot-swap-btn').count(), 0, 'Non-host must not see swap buttons');
+    assert.equal(await guestPage.locator('.lobby-bot-remove-btn').count(), 0, 'Non-host must not see kick buttons');
+
+    // Host moves PartnerJoe from Seat 1 (Green) -> vacant Seat 2 (Yellow) to pair up in Team Gold
+    await hostPage.locator('button[aria-label="Swap PartnerJoe\'s seat"]').click();
+    await hostPage.waitForSelector('.lobby-swap-hint', { timeout: 3000 });
+    await hostPage.locator('.master-slot-card[data-seat-color="yellow"]').click();
+
+    await hostPage.waitForFunction(
+      () => (window as any).__GET_SNAPSHOT__()?.players?.find((p: any) => p.name === 'PartnerJoe')?.seat === 2,
+      null,
+      { timeout: 5000 }
+    );
+
+    // Add an AI bot (goes to Seat 1) and verify occupied <-> occupied swap
+    await hostPage.locator('button', { hasText: 'Add AI Bot' }).click();
+    await hostPage.waitForFunction(() => (window as any).__GET_SNAPSHOT__()?.players?.length === 3, null, {
+      timeout: 5000,
+    });
+    const botNameBefore = await hostPage.evaluate(
+      () => (window as any).__GET_SNAPSHOT__()?.players?.find((p: any) => p.isBot)?.name
+    );
+    await hostPage.locator('button[aria-label="Swap TableHost\'s seat"]').click();
+    await hostPage.locator(`button[aria-label="Swap with ${botNameBefore}"]`).click();
+    await hostPage.waitForFunction(
+      () => (window as any).__GET_SNAPSHOT__()?.players?.find((p: any) => p.name === 'TableHost')?.seat === 1,
+      null,
+      { timeout: 5000 }
+    );
+
+    // Responsive check in Lobby with host swap & kick controls visible
+    await hostPage.setViewportSize({ width: 390, height: 844 });
+    await sleep(200);
+    await assertNoHorizontalOverflow(hostPage, 'Lobby seat swap & kick mobile 390x844');
+
+    // Host kicks PartnerJoe -> PartnerJoe receives removal notice cleanly on Home & cannot rejoin
+    await hostPage.locator('button[aria-label="Kick PartnerJoe"]').click();
+    await hostPage.waitForFunction(
+      () => !(window as any).__GET_SNAPSHOT__()?.players?.some((p: any) => p.name === 'PartnerJoe'),
+      null,
+      { timeout: 5000 }
+    );
+
+    await guestPage.waitForSelector('.home-recovery-strip.is-warning', { timeout: 5000 });
+    const kickText = (await guestPage.locator('.home-recovery-strip.is-warning').textContent()) || '';
+    assert.ok(kickText.includes('Removed from Room'), `Expected Removed notice on kicked client, got: ${kickText}`);
+
+    // Verify kicked guest attempting to rejoin sees removal error
+    await guestPage.locator('.home-cta-join').click();
+    await guestPage.waitForSelector('.rv-entry', { timeout: 5000 });
+    await guestPage.fill('.rv-entry input[placeholder="Enter your name"]', 'PartnerJoe');
+    await guestPage.fill('.rv-entry input[placeholder="ABC123"]', code);
+    await guestPage.locator('.rv-entry-submit').click();
+    await guestPage.waitForFunction(
+      () => {
+        const el = document.querySelector('.table-error-banner');
+        const txt = (el?.textContent || '').trim();
+        return txt.length > 0 && !txt.includes('Entering');
+      },
+      null,
+      { timeout: 5000 }
+    );
+    const rejoinErr = (await guestPage.locator('.table-error-banner').textContent()) || '';
+    assert.ok(/removed/i.test(rejoinErr), `Expected removed error on rejoin attempt, got: ${rejoinErr}`);
+
+    console.log('✅ Flow 7 passed');
+  } finally {
+    await hostCtx.close();
+    await guestCtx.close();
+  }
+}
+
 async function run() {
   const ludoServer = await createLudoServer();
   await new Promise((resolve) => ludoServer.httpServer.listen(SERVER_PORT, resolve as () => void));
@@ -521,7 +665,8 @@ async function run() {
     await testPublicQueueInstantAi(browser);
     await testVictoryAwardsAndDailyQuestClaim(browser);
     await testVisualUpgradesLive(browser);
-    console.log('\n🎉 All 6 Playwright gameplay & visual upgrade E2E flows passed!');
+    await testHostSeatSwapAndLobbyKick(browser);
+    console.log('\n🎉 All 7 Playwright gameplay, lobby & visual upgrade E2E flows passed!');
   } finally {
     await browser.close().catch(() => undefined);
     webServer.close();

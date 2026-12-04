@@ -185,7 +185,13 @@
   width: clamp(54px, 8vw, 68px);
   height: auto;
   margin-bottom: -6px;
-  filter: drop-shadow(0 6px 12px rgba(246, 188, 52, 0.35));
+  filter: drop-shadow(0 6px 16px rgba(246, 188, 52, 0.52));
+  animation: victoryCrownFloat 3.6s ease-in-out infinite;
+}
+
+@keyframes victoryCrownFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.03); }
 }
 
 .victory-page-root .victory-plate-row {
@@ -297,16 +303,16 @@
 
 .victory-page-root .victory-rays {
   bottom: 24%;
-  width: 310px;
-  height: 270px;
+  width: 340px;
+  height: 295px;
   background: repeating-conic-gradient(
     from 0deg,
-    rgba(255, 224, 128, 0.45) 0deg 3deg,
-    transparent 3deg 15deg
+    rgba(255, 224, 128, 0.5) 0deg 3.5deg,
+    transparent 3.5deg 15deg
   );
   -webkit-mask-image: radial-gradient(closest-side, #000 10%, transparent 74%);
   mask-image: radial-gradient(closest-side, #000 10%, transparent 74%);
-  opacity: 0.9;
+  opacity: 0.94;
   z-index: 1;
 }
 
@@ -896,7 +902,75 @@
   font-weight: 800;
 }
 
-/* Celebratory Lotus Petal Confetti & Metallic Award Shimmer */
+/* Celebratory Lotus Petal Confetti, Winner Halo & Metallic Award Shimmer */
+.victory-winner-halo {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  width: 190px;
+  height: 190px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.56;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 224, 128, 0.42),
+    transparent 24%,
+    rgba(255, 200, 72, 0.35) 50%,
+    transparent 74%,
+    rgba(255, 224, 128, 0.42)
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 26%, #000 44%, transparent 72%);
+  mask-image: radial-gradient(circle, transparent 26%, #000 44%, transparent 72%);
+  animation: victoryHaloSpin 16s linear infinite;
+}
+
+.victory-stage[data-winner-color='red'] .victory-winner-halo {
+  filter: drop-shadow(0 0 18px rgba(237, 57, 69, 0.45));
+}
+
+.victory-stage[data-winner-color='green'] .victory-winner-halo {
+  filter: drop-shadow(0 0 18px rgba(8, 166, 106, 0.45));
+}
+
+.victory-stage[data-winner-color='yellow'] .victory-winner-halo {
+  filter: drop-shadow(0 0 18px rgba(255, 198, 56, 0.5));
+}
+
+.victory-stage[data-winner-color='blue'] .victory-winner-halo {
+  filter: drop-shadow(0 0 18px rgba(57, 120, 246, 0.48));
+}
+
+.victory-stage-spark {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: #fff3b8;
+  pointer-events: none;
+  z-index: 4;
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px rgba(255, 211, 78, 0.85);
+  animation: victorySparkTwinkle 2.6s ease-in-out infinite;
+}
+
+.victory-stage-spark.spark-1 { left: 26%; top: 18%; animation-delay: 0s; }
+.victory-stage-spark.spark-2 { right: 26%; top: 16%; animation-delay: 0.7s; }
+.victory-stage-spark.spark-3 { left: 38%; top: 8%; width: 7px; height: 7px; animation-delay: 1.3s; }
+.victory-stage-spark.spark-4 { right: 36%; top: 10%; width: 7px; height: 7px; animation-delay: 1.9s; }
+
+@keyframes victoryHaloSpin {
+  from { transform: translateX(-50%) rotate(0deg); }
+  to { transform: translateX(-50%) rotate(360deg); }
+}
+
+@keyframes victorySparkTwinkle {
+  0%, 100% { opacity: 0.35; transform: rotate(45deg) scale(0.8); }
+  50% { opacity: 1; transform: rotate(45deg) scale(1.22); }
+}
+
 .victory-page-root .confetti-particle.particle-petal {
   width: 11px;
   height: 7px;
@@ -923,6 +997,9 @@
 }
 
 .victory-page-root.reduced-motion .confetti-particle,
-.victory-page-root.reduced-motion .victory-award-chip {
+.victory-page-root.reduced-motion .victory-award-chip,
+.victory-page-root.reduced-motion .victory-winner-halo,
+.victory-page-root.reduced-motion .victory-stage-spark,
+.victory-page-root.reduced-motion .victory-crown {
   animation: none;
 }

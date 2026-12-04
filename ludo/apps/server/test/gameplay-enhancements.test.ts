@@ -195,4 +195,85 @@ describe('Server Gameplay Enhancements (Queue, Spectators, AFK, Blitz, Quests, B
     server.service.close();
     server.httpServer.close();
   });
+
+  it('5. Host Seat Swapping (occupied/vacant) & Lobby Kick authorization + block rejoin', async () => {
+    const persistence = new MemoryPersistence();
+    const server = await createLudoServer(persistence);
+    await new Promise<void>((res) => server.httpServer.listen(0, res));
+    const url = `http://127.0.0.1:${(server.httpServer.address() as any).port}`;
+
+    const [p0, p1, p2] = await Promise.all([makeClient(url), makeClient(url), makeClient(url)]);
+    const created = await emit(p0.socket, 'create_room', { name: 'LobbyHost', rules: { mode: 'team' } });
+    const code = created.roomCode;
+
+    // Host moves self from seat 0 -> empty seat 2 (Yellow)
+    const moveHostTo2 = await emit(p0.socket, 'swap_seats', { roomCode: code, fromSeat: 0, toSeat: 2 });
+    expect(moveHostTo2.ok).toBe(true);
+    const hostAfterMove = moveHostTo2.state.players.find((p: any) => p.name === 'LobbyHost');
+    expect(hostAfterMove.seat).toBe(2);
+    expect(hostAfterMove.color).toBe('yellow');
+
+    // Two friends join open seats 0 and 1
+    const j1 = await emit(p1.socket, 'join_room', { roomCode: code, name: 'FriendA' });
+    const j2 = await emit(p2.socket, 'join_room', { roomCode: code, name: 'GuestB' });
+    expect(j1.state.players.find((p: any) => p.name === 'FriendA').seat).toBe(0);
+    expect(j2.state.players.find((p: any) => p.name === 'GuestB').seat).toBe(1);
+
+    // Non-host cannot swap seats or kick
+    const unauthSwap = await emit(p1.socket, 'swap_seats', { roomCode: code, fromSeat: 0, toSeat: 1 });
+    expect(unauthSwap.ok).toBe(false);
+    expect(unauthSwap.error).toBe('Host only');
+
+    const unauthKick = await emit(p1.socket, 'kick_player', { roomCode: code, playerId: j2.state.players.find((p: any) => p.name === 'GuestB').id });
+    expect(unauthKick.ok).toBe(false);
+    expect(unauthKick.error).toBe('Host only');
+
+    // Host cannot kick themselves
+    const selfKick = await emit(p0.socket, 'kick_player', { roomCode: code, playerId: hostAfterMove.id });
+    expect(selfKick.ok).toBe(false);
+    expect(selfKick.error).toBe('Cannot kick host');
+
+    // Host swaps occupied seat 0 (FriendA) with occupied seat 1 (GuestB)
+    const swapOccupied = await emit(p0.socket, 'swap_seats', { roomCode: code, fromSeat: 0, toSeat: 1 });
+    expect(swapOccupied.ok).toBe(true);
+    expect(swapOccupied.state.players.find((p: any) => p.name === 'FriendA').seat).toBe(1);
+    expect(swapOccupied.state.players.find((p: any) => p.name === 'FriendA').color).toBe('green');
+    expect(swapOccupied.state.players.find((p: any) => p.name === 'GuestB').seat).toBe(0);
+    expect(swapOccupied.state.players.find((p: any) => p.name === 'GuestB').color).toBe('red');
+
+    // Host kicks GuestB -> GuestB socket gets kicked_from_room and cannot rejoin or spectate
+    const guestBId = swapOccupied.state.players.find((p: any) => p.name === 'GuestB').id;
+    let kickedPayload: any = null;
+    p2.socket.once('kicked_from_room', (payload: any) => {
+      kickedPayload = payload;
+    });
+
+    const kickedRes = await emit(p0.socket, 'kick_player', { roomCode: code, playerId: guestBId });
+    expect(kickedRes.ok).toBe(true);
+    expect(kickedRes.state.players.some((p: any) => p.id === guestBId)).toBe(false);
+    await wait(30);
+    expect(kickedPayload?.roomCode).toBe(code);
+
+    const rejoinBlocked = await emit(p2.socket, 'join_room', { roomCode: code, name: 'GuestB' });
+    expect(rejoinBlocked.ok).toBe(false);
+    expect(rejoinBlocked.error).toContain('removed');
+
+    const spectateBlocked = await emit(p2.socket, 'spectate_room', { roomCode: code, name: 'GuestB' });
+    expect(spectateBlocked.ok).toBe(false);
+    expect(spectateBlocked.error).toContain('removed');
+
+    // Swapping and kicking reject once match starts
+    await emit(p0.socket, 'fill_bots', { roomCode: code });
+    await emit(p0.socket, 'start_game', { roomCode: code });
+    const swapInPlay = await emit(p0.socket, 'swap_seats', { roomCode: code, fromSeat: 1, toSeat: 2 });
+    expect(swapInPlay.ok).toBe(false);
+    expect(swapInPlay.error).toBe('Match already started');
+
+    p0.socket.close();
+    p1.socket.close();
+    p2.socket.close();
+    await wait(20);
+    server.service.close();
+    server.httpServer.close();
+  });
 });

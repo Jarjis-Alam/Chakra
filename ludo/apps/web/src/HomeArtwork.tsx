@@ -229,6 +229,13 @@ export const HomeScenicBackdrop: React.FC = () => (
 
       <rect width="1440" height="900" fill="url(#homeParchmentGlowD)" />
 
+      {/* Warm Celestial Palace Sunbeams fanning across the courtyard sky */}
+      <g className="home-sunbeams" opacity="0.22">
+        <polygon points="720,60 440,560 560,560" fill="#FFE8A8" />
+        <polygon points="720,60 660,560 780,560" fill="#FFF4CC" />
+        <polygon points="720,60 880,560 1000,560" fill="#FFE8A8" />
+      </g>
+
       {/* Soft cream clouds */}
       <g fill="#F5DFBE" opacity="0.72">
         <path className="home-cloud-left" d="M128 242 H286 C294 242 298 232 291 226 C284 220 272 221 264 223 C257 206 238 197 220 202 C208 205 198 214 192 222 C182 217 167 219 158 228 C149 225 135 228 128 242 Z" />
@@ -249,9 +256,9 @@ export const HomeScenicBackdrop: React.FC = () => (
         <path d="M84 374 C84 352 98 340 112 332 C126 340 140 352 140 374 Z" />
         <rect x="70" y="372" width="84" height="126" />
         <g fill="#F8E7CD">
-          <path d="M276 462 V412 C276 394 300 382 300 382 C300 382 324 394 324 412 V462 Z" />
-          <path d="M188 462 V420 C188 406 202 397 202 397 C202 397 216 406 216 420 V462 Z" />
-          <path d="M394 462 V426 C394 415 408 408 408 408 C408 408 422 415 422 426 V462 Z" />
+          <path d="M276 462 V412 C276 394 300 382 300 382 C300 382 324 394 324 412 V462 Z" fill="#FDE8B0" />
+          <path d="M188 462 V420 C188 406 202 397 202 397 C202 397 216 406 216 420 V462 Z" fill="#FDE8B0" />
+          <path d="M394 462 V426 C394 415 408 408 408 408 C408 408 422 415 422 426 V462 Z" fill="#FDE8B0" />
         </g>
       </g>
 
@@ -269,9 +276,9 @@ export const HomeScenicBackdrop: React.FC = () => (
         <path d="M1300 374 C1300 352 1314 340 1328 332 C1342 340 1356 352 1356 374 Z" />
         <rect x="1286" y="372" width="84" height="126" />
         <g fill="#F8E7CD">
-          <path d="M1116 462 V412 C1116 394 1140 382 1140 382 C1140 382 1164 394 1164 412 V462 Z" />
-          <path d="M1224 462 V420 C1224 406 1238 397 1238 397 C1238 397 1252 406 1252 420 V462 Z" />
-          <path d="M1018 462 V426 C1018 415 1032 408 1032 408 C1032 408 1046 415 1046 426 V462 Z" />
+          <path d="M1116 462 V412 C1116 394 1140 382 1140 382 C1140 382 1164 394 1164 412 V462 Z" fill="#FDE8B0" />
+          <path d="M1224 462 V420 C1224 406 1238 397 1238 397 C1238 397 1252 406 1252 420 V462 Z" fill="#FDE8B0" />
+          <path d="M1018 462 V426 C1018 415 1032 408 1032 408 C1032 408 1046 415 1046 426 V462 Z" fill="#FDE8B0" />
         </g>
       </g>
 
@@ -551,12 +558,23 @@ const CENTERPIECE_PAWN_COLORS: Record<
   },
 };
 
+const HERO_DIE_LEFT_PIPS: Record<number, Array<[number, number]>> = {
+  1: [[283, 222]],
+  2: [[268, 201], [298, 245]],
+  3: [[268, 201], [283, 222], [298, 245]],
+  4: [[268, 201], [298, 213], [268, 233], [298, 245]],
+  5: [[268, 201], [298, 213], [283, 222], [268, 233], [298, 245]],
+  6: [[268, 201], [298, 213], [268, 217], [298, 229], [268, 233], [298, 245]],
+};
+
 export const HomeCenterpieceIllustration: React.FC<{
   boardTheme?: BoardThemeId;
   pawnSkin?: PawnSkinId;
   reducedMotion?: boolean;
 }> = ({ boardTheme = 'ivory', pawnSkin = 'lacquer', reducedMotion = false }) => {
   const [hoppedPiece, setHoppedPiece] = useState<string | null>(null);
+  const [heroDieFace, setHeroDieFace] = useState<number>(5);
+  const [dieWaveKey, setDieWaveKey] = useState<number>(0);
   const court = CENTERPIECE_COURT_PALETTES[boardTheme] ?? CENTERPIECE_COURT_PALETTES.ivory;
   const pawnPal = CENTERPIECE_PAWN_COLORS[pawnSkin] ?? CENTERPIECE_PAWN_COLORS.lacquer;
 
@@ -568,7 +586,15 @@ export const HomeCenterpieceIllustration: React.FC<{
 
   const triggerPieceHop = (key: string) => {
     setHoppedPiece(key);
-    AudioEngine.playHop();
+    if (key === 'die') {
+      const seq = [5, 6, 1, 4, 2, 3];
+      const next = seq[(seq.indexOf(heroDieFace) + 1) % seq.length] ?? 6;
+      setHeroDieFace(next);
+      setDieWaveKey((prev) => prev + 1);
+      AudioEngine.playDiceRoll();
+    } else {
+      AudioEngine.playHop();
+    }
   };
 
   return (
@@ -652,6 +678,15 @@ export const HomeCenterpieceIllustration: React.FC<{
 
       {/* --- Wide Perspective Geometric Octagonal Star Court Floor --- */}
       <g transform="translate(320, 228) scale(1, 0.31)">
+        <circle
+          className="hc-court-orbit"
+          r="332"
+          fill="none"
+          stroke={court.rim}
+          strokeOpacity="0.45"
+          strokeWidth="2.5"
+          strokeDasharray="10 14"
+        />
         <circle r="306" fill={court.outer} stroke={court.rim} strokeWidth="6" />
         {Array.from({ length: 16 }).map((_, idx) => {
           const colors = ['#E6523A', '#F6B92B', '#185DA9', '#1E8663'];
@@ -681,6 +716,16 @@ export const HomeCenterpieceIllustration: React.FC<{
           );
         })}
         <circle r="80" fill={court.hub} stroke={court.hubStroke} strokeWidth="5" />
+        {dieWaveKey > 0 && !reducedMotion && (
+          <circle
+            key={dieWaveKey}
+            className="hc-court-shockwave"
+            r="96"
+            fill="none"
+            stroke="#F5B92B"
+            strokeWidth="6"
+          />
+        )}
       </g>
 
       {/* Contact Ground Shadows */}
@@ -828,12 +873,18 @@ export const HomeCenterpieceIllustration: React.FC<{
         <ellipse cx="316" cy="176" rx="5.6" ry="3.2" fill="#0E2744" />
         <ellipse cx="342" cy="179" rx="5.6" ry="3.2" fill="#0E2744" />
 
-        {/* Front-Left Face Pips (5) */}
-        <ellipse cx="268" cy="201" rx="4.7" ry="5.9" transform="rotate(-12 268 201)" fill="#0E2744" />
-        <ellipse cx="298" cy="213" rx="4.7" ry="5.9" transform="rotate(-12 298 213)" fill="#0E2744" />
-        <ellipse cx="283" cy="222" rx="4.9" ry="6" transform="rotate(-12 283 222)" fill="#0E2744" />
-        <ellipse cx="268" cy="233" rx="4.7" ry="5.9" transform="rotate(-12 268 233)" fill="#0E2744" />
-        <ellipse cx="298" cy="245" rx="4.7" ry="5.9" transform="rotate(-12 298 245)" fill="#0E2744" />
+        {/* Front-Left Face Interactive Dynamic Pips (rolled on tap!) */}
+        {(HERO_DIE_LEFT_PIPS[heroDieFace] || HERO_DIE_LEFT_PIPS[5]).map(([px, py], idx) => (
+          <ellipse
+            key={`${heroDieFace}-${idx}`}
+            cx={px}
+            cy={py}
+            rx={heroDieFace === 1 ? 6.6 : 4.7}
+            ry={heroDieFace === 1 ? 7.8 : 5.9}
+            transform={`rotate(-12 ${px} ${py})`}
+            fill={heroDieFace === 1 ? '#C8241B' : '#0E2744'}
+          />
+        ))}
 
         {/* Front-Right Face Pips (3) */}
         <ellipse cx="332" cy="244" rx="4.5" ry="5.8" transform="rotate(14 332 244)" fill="#0E2744" />

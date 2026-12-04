@@ -250,7 +250,15 @@ export const LobbyPalaceBackdrop: React.FC = () => (
         </linearGradient>
       </defs>
 
-      {/* Setting golden sun on right palace horizon */}
+      {/* Setting golden sun on right palace horizon + twinkling midnight constellation */}
+      <g className="lobby-starfield" fill="#FFE79A">
+        <circle className="lobby-star s1" cx="212" cy="46" r="1.8" opacity="0.65" />
+        <circle className="lobby-star s2" cx="384" cy="78" r="1.4" opacity="0.55" />
+        <circle className="lobby-star s3" cx="560" cy="36" r="1.9" opacity="0.72" />
+        <circle className="lobby-star s4" cx="890" cy="42" r="1.7" opacity="0.6" />
+        <circle className="lobby-star s5" cx="1075" cy="68" r="1.5" opacity="0.68" />
+        <circle className="lobby-star s6" cx="1310" cy="44" r="2" opacity="0.78" />
+      </g>
       <circle cx="1296" cy="186" r="76" fill="url(#lobbySunOrb)" opacity="0.4" />
       <circle cx="1296" cy="186" r="34" fill="#F9AE4A" opacity="0.92" />
 

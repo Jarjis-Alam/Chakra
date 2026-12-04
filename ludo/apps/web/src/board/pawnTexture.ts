@@ -332,6 +332,15 @@ function drawLotusInlay(
   ctx.lineJoin = 'round';
   ctx.strokeStyle = pal.goldEdge;
   ctx.stroke();
+
+  // Faceted jewel center glinting inside the inlaid lotus motif
+  ctx.beginPath();
+  ctx.arc(cx, cy - 1.15 * sy, 0.9 * sx, 0, Math.PI * 2);
+  ctx.fillStyle = pal.goldHi;
+  ctx.fill();
+  ctx.lineWidth = 0.28;
+  ctx.strokeStyle = pal.enamelDark;
+  ctx.stroke();
 }
 
 /** Trace the continuous flared bell skirt of the pawn (in 40x54 logical space). */
@@ -605,6 +614,14 @@ function drawPawnCanvas(pal: PawnPalette, skin: PawnSkinId = 'lacquer'): HTMLCan
   ctx.arc(12.2, 9.7, 0.92, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
   ctx.fill();
+
+  // Soft warm rim bounce light along lower-right curve of the crown sphere
+  ctx.beginPath();
+  ctx.arc(headX, headY, headR - 1.4, 0.18, 1.18);
+  ctx.strokeStyle = 'rgba(255, 240, 198, 0.38)';
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = 'round';
+  ctx.stroke();
 
   ctx.restore();
 

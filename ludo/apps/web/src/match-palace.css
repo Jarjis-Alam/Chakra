@@ -4,10 +4,23 @@
    without altering Home, Lobby, or Victory styling.
    ========================================================================== */
 
-/* Switch full page backdrop to deep sapphire navy while match screen is mounted */
+/* Switch full page backdrop based on active BoardTheme chamber */
 .game-master-backdrop:has(.match-palace-screen) {
   background: radial-gradient(ellipse at 50% 42%, #132d50 0%, #0b1e36 58%, #071426 100%);
   color: #f5ebd8;
+  transition: background 0.45s ease;
+}
+
+.game-master-backdrop:has(.match-palace-screen[data-board-theme='midnight']) {
+  background: radial-gradient(ellipse at 50% 35%, #0e1c38 0%, #060e20 62%, #030712 100%);
+}
+
+.game-master-backdrop:has(.match-palace-screen[data-board-theme='sandstone']) {
+  background: radial-gradient(ellipse at 50% 38%, #471c1e 0%, #2a1014 60%, #17080b 100%);
+}
+
+.game-master-backdrop:has(.match-palace-screen[data-board-theme='jade']) {
+  background: radial-gradient(ellipse at 50% 40%, #0d3a2e 0%, #07221c 60%, #03120e 100%);
 }
 
 .match-palace-screen {
@@ -376,8 +389,12 @@
 }
 
 .match-palace-screen .player-hud-card.active-turn {
-  border-color: #ffbe3b !important;
-  box-shadow: 0 0 0 2px rgba(255, 190, 59, 0.38), 0 8px 22px rgba(255, 165, 40, 0.25);
+  border-color: #ffd34e !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 196, 0.42),
+    0 0 0 2.5px rgba(255, 198, 56, 0.44),
+    0 10px 26px rgba(255, 175, 40, 0.34);
+  transform: translateY(-1px);
 }
 
 .match-palace-screen .hud-card-top-row {
@@ -429,6 +446,50 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.match-palace-screen .hud-mini-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.match-palace-screen .hud-mini-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.match-palace-screen .hud-mini-pip.is-inplay {
+  background: rgba(255, 255, 255, 0.62);
+  border-color: rgba(255, 248, 226, 0.85);
+}
+
+.match-palace-screen .hud-mini-pip.is-home {
+  background: #ffd34e;
+  border-color: #fffbeb;
+  box-shadow: 0 0 5px rgba(255, 211, 78, 0.82);
+}
+
+.match-palace-screen .avatar-turn-ring,
+.lobby-page-root .avatar-turn-ring {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.match-palace-screen .avatar-turn-ring circle:last-child {
+  transition: stroke-dashoffset 0.35s linear, stroke 0.2s ease;
+}
+
+.match-palace-screen .avatar-turn-ring.is-urgent circle:last-child {
+  filter: drop-shadow(0 0 4px rgba(251, 113, 133, 0.85));
 }
 
 .match-palace-screen .turn-timer-chip-yellow {
@@ -686,6 +747,11 @@
   box-shadow: 0 0 0 1px rgba(255, 194, 43, 0.25), 0 8px 22px rgba(255, 184, 28, 0.18);
 }
 
+.match-palace-screen .turn-indicator-bar-container.turn-urgent {
+  border-color: rgba(251, 113, 133, 0.92);
+  box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.24), 0 8px 24px rgba(245, 158, 11, 0.28);
+}
+
 .match-palace-screen .turn-indicator-left {
   display: flex;
   align-items: center;
@@ -785,11 +851,50 @@
     0 0 34px rgba(255, 190, 58, 0.28);
 }
 
-.match-palace-screen .dice-elevated-stage.stage-six-burst {
-  border-color: rgba(255, 212, 74, 0.96);
+.match-palace-screen [data-seat-color='green'] .dice-elevated-stage.stage-active-turn,
+.match-palace-screen [data-seat-color='green'] .master-dice-elevated-mound.mound-glow-active {
+  border-color: rgba(34, 197, 138, 0.9);
   box-shadow:
-    0 0 0 5px rgba(255, 200, 61, 0.28),
-    0 0 42px rgba(255, 206, 70, 0.56);
+    0 0 0 4px rgba(34, 197, 138, 0.22),
+    0 0 34px rgba(52, 211, 153, 0.34);
+}
+
+.match-palace-screen [data-seat-color='yellow'] .dice-elevated-stage.stage-active-turn,
+.match-palace-screen [data-seat-color='yellow'] .master-dice-elevated-mound.mound-glow-active {
+  border-color: rgba(250, 204, 21, 0.94);
+  box-shadow:
+    0 0 0 4px rgba(250, 204, 21, 0.24),
+    0 0 34px rgba(255, 208, 70, 0.36);
+}
+
+.match-palace-screen [data-seat-color='blue'] .dice-elevated-stage.stage-active-turn,
+.match-palace-screen [data-seat-color='blue'] .master-dice-elevated-mound.mound-glow-active {
+  border-color: rgba(74, 148, 255, 0.92);
+  box-shadow:
+    0 0 0 4px rgba(74, 148, 255, 0.22),
+    0 0 34px rgba(96, 165, 250, 0.34);
+}
+
+.match-palace-screen .dice-elevated-stage.stage-six-burst,
+.match-palace-screen .master-dice-elevated-mound.stage-six-burst {
+  border-color: rgba(255, 212, 74, 0.98) !important;
+  box-shadow:
+    inset 0 0 18px rgba(255, 224, 120, 0.35),
+    0 0 0 5px rgba(255, 200, 61, 0.32),
+    0 0 44px rgba(255, 206, 70, 0.62) !important;
+}
+
+.match-palace-screen .dice-elevated-stage.stage-active-turn .dice-lotus-mandala-aura {
+  animation: diceAuraRotate 24s linear infinite;
+}
+
+@keyframes diceAuraRotate {
+  from { transform: rotate(0deg) scale(1); }
+  to { transform: rotate(360deg) scale(1); }
+}
+
+.match-palace-screen.reduced-motion .dice-elevated-stage.stage-active-turn .dice-lotus-mandala-aura {
+  animation: none;
 }
 
 .match-palace-screen .dice-cube-btn,
@@ -1288,8 +1393,9 @@
 }
 
 @keyframes reactionPop {
-  from { opacity: 0; transform: translateY(6px) scale(0.8); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  0% { opacity: 0; transform: translateY(8px) scale(0.72); }
+  55% { opacity: 1; transform: translateY(-2px) scale(1.08); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .reaction-tray-wrap {
@@ -1644,7 +1750,49 @@
   animation: none;
 }
 
-/* Board Material Frame Backing Sync */
+/* Board Material Frame Backing & Theme-Matched Tabletop Mosaic Bezels */
+.ludo-arena-frame.palace-board-frame[data-board-theme='midnight'] {
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(24, 58, 108, 0.94) 0 6px,
+    rgba(242, 196, 90, 0.85) 6px 12px,
+    rgba(13, 32, 62, 0.96) 12px 18px,
+    rgba(72, 130, 212, 0.72) 18px 24px
+  );
+  box-shadow:
+    inset 0 0 0 3px #f6d57a,
+    inset 0 0 0 5px #071324,
+    0 24px 56px rgba(2, 8, 22, 0.86);
+}
+
+.ludo-arena-frame.palace-board-frame[data-board-theme='sandstone'] {
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(196, 84, 56, 0.88) 0 6px,
+    rgba(242, 188, 92, 0.92) 6px 12px,
+    rgba(134, 54, 44, 0.9) 12px 18px,
+    rgba(250, 228, 206, 0.95) 18px 24px
+  );
+  box-shadow:
+    inset 0 0 0 3px #fff4e4,
+    inset 0 0 0 5px #2e1810,
+    0 24px 56px rgba(18, 6, 4, 0.78);
+}
+
+.ludo-arena-frame.palace-board-frame[data-board-theme='jade'] {
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(20, 122, 86, 0.92) 0 6px,
+    rgba(244, 196, 86, 0.92) 6px 12px,
+    rgba(13, 72, 56, 0.94) 12px 18px,
+    rgba(222, 244, 232, 0.95) 18px 24px
+  );
+  box-shadow:
+    inset 0 0 0 3px #eefdf3,
+    inset 0 0 0 5px #0a241b,
+    0 24px 56px rgba(4, 18, 14, 0.8);
+}
+
 .ludo-arena-frame.palace-board-frame[data-board-theme='midnight'] .ludo-grid {
   background: #0c1c33;
 }
@@ -1655,4 +1803,267 @@
 
 .ludo-arena-frame.palace-board-frame[data-board-theme='jade'] .ludo-grid {
   background: #d6ecdf;
+}
+
+/* Soft Warm Golden Palace Lantern Bokeh Motes (Desktop + Normal Motion) */
+.match-bokeh-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.match-bokeh-mote {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 130, 0.72) 0%, rgba(246, 185, 43, 0) 72%);
+  opacity: 0.45;
+  animation: palaceMoteDrift 14s ease-in-out infinite;
+}
+
+.match-bokeh-mote.mote-1 { left: 16%; top: 24%; width: 14px; height: 14px; animation-delay: 0s; }
+.match-bokeh-mote.mote-2 { left: 23%; top: 68%; width: 10px; height: 10px; animation-delay: -3.5s; animation-duration: 16s; }
+.match-bokeh-mote.mote-3 { left: 82%; top: 20%; width: 13px; height: 13px; animation-delay: -6s; animation-duration: 15s; }
+.match-bokeh-mote.mote-4 { left: 77%; top: 64%; width: 11px; height: 11px; animation-delay: -2s; animation-duration: 18s; }
+.match-bokeh-mote.mote-5 { left: 12%; top: 46%; width: 8px; height: 8px; animation-delay: -9s; animation-duration: 13s; }
+.match-bokeh-mote.mote-6 { left: 88%; top: 44%; width: 9px; height: 9px; animation-delay: -5s; animation-duration: 17s; }
+
+@keyframes palaceMoteDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.95); opacity: 0.28; }
+  50% { transform: translate3d(6px, -18px, 0) scale(1.18); opacity: 0.62; }
+}
+
+@media (max-width: 1023px) {
+  .match-bokeh-layer {
+    display: none;
+  }
+}
+
+.match-palace-screen.reduced-motion .match-bokeh-mote {
+  animation: none;
+  opacity: 0.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-bokeh-mote,
+  .victory-winner-halo,
+  .victory-stage-spark {
+    animation: none !important;
+  }
+}
+
+/* Velvet Carved Desktop Table Runner & Directional Quadrant Turn Spotlight */
+.match-table-runner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: min(68vh, 620px);
+  transform: translateY(-50%);
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 14, 28, 0) 0%,
+    rgba(10, 24, 48, 0.44) 22%,
+    rgba(12, 30, 58, 0.56) 50%,
+    rgba(10, 24, 48, 0.44) 78%,
+    rgba(6, 14, 28, 0) 100%
+  );
+  border-top: 1px solid rgba(246, 185, 43, 0.16);
+  border-bottom: 1px solid rgba(246, 185, 43, 0.16);
+  opacity: 0.72;
+}
+
+.match-palace-bg-layer[data-board-theme='sandstone'] .match-table-runner {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 10, 12, 0) 0%,
+    rgba(68, 24, 22, 0.48) 25%,
+    rgba(86, 32, 28, 0.58) 50%,
+    rgba(68, 24, 22, 0.48) 75%,
+    rgba(30, 10, 12, 0) 100%
+  );
+  border-color: rgba(251, 191, 36, 0.22);
+}
+
+.match-palace-bg-layer[data-board-theme='jade'] .match-table-runner {
+  background: linear-gradient(
+    90deg,
+    rgba(4, 20, 16, 0) 0%,
+    rgba(10, 48, 38, 0.48) 25%,
+    rgba(14, 62, 48, 0.58) 50%,
+    rgba(10, 48, 38, 0.48) 75%,
+    rgba(4, 20, 16, 0) 100%
+  );
+  border-color: rgba(110, 231, 183, 0.2);
+}
+
+@media (max-width: 1023px) {
+  .match-table-runner,
+  .match-turn-spotlight,
+  .match-shooting-stars {
+    display: none;
+  }
+}
+
+.match-turn-spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background 0.5s ease;
+  background: radial-gradient(circle at 26% 24%, rgba(247, 188, 42, 0.12) 0%, transparent 56%);
+}
+
+.match-palace-screen[data-active-seat='red'] .match-turn-spotlight {
+  background: radial-gradient(circle at 28% 22%, rgba(237, 57, 69, 0.16) 0%, transparent 54%);
+}
+
+.match-palace-screen[data-active-seat='green'] .match-turn-spotlight {
+  background: radial-gradient(circle at 72% 22%, rgba(8, 166, 106, 0.16) 0%, transparent 54%);
+}
+
+.match-palace-screen[data-active-seat='yellow'] .match-turn-spotlight {
+  background: radial-gradient(circle at 72% 76%, rgba(247, 188, 42, 0.16) 0%, transparent 54%);
+}
+
+.match-palace-screen[data-active-seat='blue'] .match-turn-spotlight {
+  background: radial-gradient(circle at 28% 76%, rgba(57, 120, 246, 0.17) 0%, transparent 54%);
+}
+
+/* Midnight Onyx Shooting Stars & Sandstone Petals / Jade Firefly Motes */
+.match-palace-bg-layer[data-board-theme='sandstone'] .match-bokeh-mote {
+  border-radius: 999px 0 999px 0;
+  background: radial-gradient(circle, rgba(254, 215, 170, 0.85) 0%, rgba(249, 115, 22, 0) 75%);
+}
+
+.match-palace-bg-layer[data-board-theme='jade'] .match-bokeh-mote {
+  background: radial-gradient(circle, rgba(167, 243, 208, 0.85) 0%, rgba(16, 185, 129, 0) 75%);
+}
+
+.match-palace-bg-layer[data-board-theme='midnight'] .match-bokeh-mote {
+  background: radial-gradient(circle, rgba(191, 219, 254, 0.8) 0%, rgba(59, 130, 246, 0) 74%);
+}
+
+.match-shooting-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.shooting-star {
+  position: absolute;
+  width: 90px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 232, 160, 0.85) 100%);
+  transform: rotate(22deg);
+  opacity: 0;
+  animation: shootingStarStreak 8.5s ease-in-out infinite;
+}
+
+.shooting-star.star-1 { top: 12%; left: 10%; animation-delay: 0.6s; }
+.shooting-star.star-2 { top: 22%; left: 66%; animation-delay: 4.8s; width: 72px; }
+
+@keyframes shootingStarStreak {
+  0%, 72%, 100% { opacity: 0; transform: rotate(22deg) translateX(0); }
+  78% { opacity: 0.9; }
+  88% { opacity: 0; transform: rotate(22deg) translateX(220px); }
+}
+
+.match-palace-screen.reduced-motion .shooting-star {
+  animation: none;
+  display: none;
+}
+
+/* Dramatic Non-Blocking Match Event Ribbons (Triple Six / Match Point) */
+.match-palace-screen .game-board-container {
+  position: relative;
+}
+
+.match-event-ribbon {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92vw, 440px);
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(16, 38, 72, 0.96), rgba(8, 20, 42, 0.96));
+  border: 2px solid #ffd34e;
+  box-shadow: 0 10px 26px rgba(3, 8, 20, 0.65), 0 0 22px rgba(255, 208, 70, 0.35);
+  color: #fff8e4;
+  font-family: var(--font-heading);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  animation: matchRibbonGlide 0.32s cubic-bezier(0.2, 1.15, 0.35, 1) forwards;
+}
+
+.match-event-ribbon strong {
+  color: #ffd34e;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.match-event-ribbon.is-sixes {
+  border-color: #fb7185;
+  background: linear-gradient(135deg, rgba(108, 20, 32, 0.96), rgba(44, 10, 18, 0.96));
+  box-shadow: 0 10px 26px rgba(45, 6, 12, 0.68), 0 0 24px rgba(244, 63, 94, 0.4);
+}
+
+.match-event-ribbon.is-sixes strong {
+  color: #fecdd3;
+}
+
+@keyframes matchRibbonGlide {
+  from { opacity: 0; transform: translate(-50%, -14px) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.match-mode-hud-strip.is-blitz-overdrive {
+  border-color: #f97316 !important;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.34), 0 0 22px rgba(245, 158, 11, 0.38);
+}
+
+/* Toggleable 3D Sculpted Tabletop Perspective View */
+.ludo-arena-container.palace-board-3d {
+  perspective: 1180px;
+}
+
+.ludo-arena-container.palace-board-3d .ludo-arena-frame {
+  transform: rotateX(18deg) translateY(-6px) scale(0.97);
+  transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.42s ease;
+  box-shadow:
+    inset 0 0 0 3px #fff8ea,
+    inset 0 0 0 5px #0e2744,
+    0 28px 64px rgba(2, 8, 22, 0.88);
+}
+
+.board-table-3d-skirt {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -14px;
+  height: 18px;
+  border-radius: 0 0 22px 22px;
+  background: linear-gradient(180deg, #8b5a14 0%, #4b2d07 62%, #1d1103 100%);
+  border: 2px solid #0e2744;
+  border-top: 1px solid #f7cf6c;
+  pointer-events: none;
+  z-index: 0;
+  box-shadow: 0 10px 24px rgba(2, 6, 16, 0.72);
+}
+
+.match-palace-screen.reduced-motion .match-event-ribbon,
+.match-palace-screen.reduced-motion .ludo-arena-container.palace-board-3d .ludo-arena-frame {
+  animation: none;
+  transition: none;
 }

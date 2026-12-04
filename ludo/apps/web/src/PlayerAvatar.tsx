@@ -33,6 +33,9 @@ export interface PlayerAvatarProps {
   className?: string;
   showCrown?: boolean;
   showSeatBadge?: boolean;
+  isActiveTurn?: boolean;
+  turnProgress?: number;
+  isUrgent?: boolean;
 }
 
 const SEAT_COLORS = ['#ED3945', '#08A66A', '#FFAA13', '#3978F6'];
@@ -51,12 +54,18 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
   className = '',
   showCrown = true,
   showSeatBadge = true,
+  isActiveTurn = false,
+  turnProgress = 1,
+  isUrgent = false,
 }) => {
   const uid = useId().replace(/:/g, '');
   const ringColor = SEAT_COLORS[((seat % 4) + 4) % 4] || '#ED3945';
   const bgColor = SEAT_BG_COLORS[((seat % 4) + 4) % 4] || '#3D1E2A';
   const portrait = resolveAvatarId(avatarId, seat);
   const clipId = `avatarClip-${uid}`;
+  const clampedProgress = Math.max(0, Math.min(1, turnProgress));
+  const arcCircumference = 2 * Math.PI * 22;
+  const arcOffset = arcCircumference * (1 - clampedProgress);
 
   return (
     <div
@@ -64,6 +73,34 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
       style={{ width: size, height: size }}
       title={`${name}${isHost ? ' (Host)' : ''}`}
     >
+      {isActiveTurn && (
+        <svg
+          className={`avatar-turn-ring ${isUrgent ? 'is-urgent' : ''}`}
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+        >
+          <circle
+            cx="24"
+            cy="24"
+            r="22"
+            fill="none"
+            stroke="rgba(255, 255, 255, 0.16)"
+            strokeWidth="2.8"
+          />
+          <circle
+            cx="24"
+            cy="24"
+            r="22"
+            fill="none"
+            stroke={isUrgent ? '#fb7185' : '#ffd34e'}
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeDasharray={arcCircumference}
+            strokeDashoffset={arcOffset}
+            transform="rotate(-90 24 24)"
+          />
+        </svg>
+      )}
       {showSeatBadge && (
         <span className="avatar-seat-badge" aria-hidden="true">
           <SeatGlyph seat={seat} size={8} tone="cream" />

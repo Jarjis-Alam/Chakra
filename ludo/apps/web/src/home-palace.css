@@ -987,6 +987,99 @@ main.rv-home::after {
   animation: hcTapHop 0.45s cubic-bezier(0.22, 1.15, 0.36, 1) !important;
 }
 
+@keyframes hcCourtOrbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.home-centerpiece-svg .hc-court-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hcCourtOrbitSpin 38s linear infinite;
+}
+
+@keyframes homeSunbeamBreath {
+  0%, 100% { opacity: 0.16; }
+  50% { opacity: 0.28; }
+}
+
+.home-palace-horizon .home-sunbeams {
+  animation: homeSunbeamBreath 7.5s ease-in-out infinite;
+}
+
+@keyframes hcShockwaveExpand {
+  0% { transform: scale(0.9); opacity: 0.92; stroke-width: 7px; }
+  100% { transform: scale(3.15); opacity: 0; stroke-width: 1px; }
+}
+
+.home-centerpiece-svg .hc-court-shockwave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hcShockwaveExpand 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Compact Live Chamber Switcher under Hero Centerpiece */
+.home-chamber-strip {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 248, 232, 0.78);
+  border: 1px solid rgba(14, 39, 68, 0.16);
+  box-shadow: 0 3px 10px rgba(14, 39, 68, 0.08);
+}
+
+.home-chamber-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #1e3554;
+  font-family: var(--font-heading);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.home-chamber-pill:hover {
+  background: rgba(14, 39, 68, 0.06);
+}
+
+.home-chamber-pill.is-active {
+  background: #0e2744;
+  border-color: #f4bf37;
+  color: #fff8ea;
+}
+
+.home-chamber-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(14, 39, 68, 0.45);
+  flex-shrink: 0;
+}
+
+@media (max-width: 390px) {
+  .home-chamber-strip {
+    gap: 4px;
+    padding: 3px 7px;
+  }
+
+  .home-chamber-pill {
+    font-size: 0.65rem;
+    padding: 2px 6px 2px 4px;
+  }
+}
+
 /* Primary CTA Foil Sheen & Tile Card Jewelry Trim */
 .home-cta-create {
   position: relative;

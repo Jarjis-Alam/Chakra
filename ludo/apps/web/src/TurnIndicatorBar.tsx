@@ -67,7 +67,7 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = ({
     <div
       className={`turn-indicator-bar-container ${isMyTurn ? 'my-turn-glow' : ''} ${
         isExtra ? 'turn-extra-calm' : ''
-      } ${phase === 'notice' ? 'turn-notice' : ''} ${className}`}
+      } ${phase === 'notice' ? 'turn-notice' : ''} ${isUrgent && isMyTurn ? 'turn-urgent' : ''} ${className}`}
     >
       <div className="turn-indicator-left">
         <span className="turn-crown-icon" aria-hidden="true">

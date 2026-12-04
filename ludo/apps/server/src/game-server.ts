@@ -239,6 +239,7 @@ type Room = {
   autopilotSeats: [boolean, boolean, boolean, boolean];
   awards?: MatchAward[];
   statsRecorded: boolean;
+  kickedPlayerIds: Set<string>;
 };
 export type ActionEnvelope = {
   roomCode?: string;
@@ -416,6 +417,7 @@ export class LudoService {
       autopilotSeats: [false, false, false, false],
       awards: undefined,
       statsRecorded: state.status === 'finished',
+      kickedPlayerIds: new Set(),
     };
   }
 
@@ -2263,6 +2265,10 @@ export class LudoService {
             return this.sendError(ack, 'Room not found');
           }
 
+          if (room.kickedPlayerIds.has(session.id)) {
+            return this.sendError(ack, 'You were removed from this room by the host');
+          }
+
           const name = cleanName(payload?.name) || 'Guest';
           const avatarId = cleanAvatarId(payload?.avatarId, session.avatarId);
           session.name = name;
@@ -2322,6 +2328,9 @@ export class LudoService {
         const code = String(roomCode || '').trim().toUpperCase();
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
+        if (room.kickedPlayerIds.has(session.id)) {
+          return this.sendError(ack, 'You were removed from this room by the host');
+        }
 
         await this.queueAction(room, undefined, async () => {
           if (room.spectators.delete(session.id) && !room.players.has(session.id)) {
@@ -2485,6 +2494,9 @@ export class LudoService {
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
+        if (room.kickedPlayerIds.has(session.id)) {
+          return this.sendError(ack, 'You were removed from this room by the host');
+        }
 
         const result = await this.queueAction(room, undefined, async () => {
           if (room.host !== session.id) return { ok: false, error: 'Host only' };
@@ -2494,8 +2506,9 @@ export class LudoService {
           if (!candidate || !candidate.isBot) return { ok: false, error: 'Bot not found' };
 
           room.players.delete(botId);
+          const sortedPlayers = [...room.players.values()].sort((a, b) => a.seat - b.seat);
           room.state = initialState(
-            [...room.players.values()],
+            sortedPlayers,
             room.state.version,
             room.state.turnDurationMs,
             room.state.rules
@@ -2507,12 +2520,141 @@ export class LudoService {
         ack?.(result);
       });
 
+      socket.on(
+        'swap_seats',
+        async (
+          payload: { roomCode?: string; fromSeat?: number; toSeat?: number },
+          ack?: (value: ActionResult) => void
+        ) => {
+          if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+          const session = await getSession();
+          const code = roomCodeOf(payload);
+          const room = this.rooms.get(code);
+          if (!room) return this.sendError(ack, 'Room not found');
+
+          const result = await this.queueAction(room, undefined, async () => {
+            if (room.host !== session.id) return { ok: false, error: 'Host only' };
+            if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
+
+            const fromSeat = Number(payload?.fromSeat);
+            const toSeat = Number(payload?.toSeat);
+            if (
+              !Number.isInteger(fromSeat) ||
+              !Number.isInteger(toSeat) ||
+              fromSeat < 0 ||
+              fromSeat >= MAX_PLAYERS ||
+              toSeat < 0 ||
+              toSeat >= MAX_PLAYERS ||
+              fromSeat === toSeat
+            ) {
+              return { ok: false, error: 'Invalid seat selection' };
+            }
+
+            const seatA = [...room.players.values()].find((p) => p.seat === fromSeat);
+            const seatB = [...room.players.values()].find((p) => p.seat === toSeat);
+            if (!seatA) return { ok: false, error: 'Source seat is empty' };
+
+            seatA.seat = toSeat as PlayerIndex;
+            seatA.color = COLORS[toSeat as PlayerIndex];
+            if (seatB) {
+              seatB.seat = fromSeat as PlayerIndex;
+              seatB.color = COLORS[fromSeat as PlayerIndex];
+            }
+
+            const sortedPlayers = [...room.players.values()].sort((a, b) => a.seat - b.seat);
+            room.state = initialState(
+              sortedPlayers,
+              room.state.version,
+              room.state.turnDurationMs,
+              room.state.rules
+            );
+            this.recordSnapshot(room);
+            await this.save(room);
+            this.emitRoom(io, room, 'lobby_updated');
+            return { ok: true, version: room.state.version, state: this.snapshot(room) };
+          });
+          ack?.(result);
+        }
+      );
+
+      socket.on(
+        'kick_player',
+        async (
+          payload: { roomCode?: string; playerId?: string },
+          ack?: (value: ActionResult) => void
+        ) => {
+          if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
+          const session = await getSession();
+          const code = roomCodeOf(payload);
+          const room = this.rooms.get(code);
+          if (!room) return this.sendError(ack, 'Room not found');
+
+          const result = await this.queueAction(room, undefined, async () => {
+            if (room.host !== session.id) return { ok: false, error: 'Host only' };
+            if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
+
+            const targetId = String(payload?.playerId || '').trim();
+            const target = room.players.get(targetId);
+            if (!target) return { ok: false, error: 'Player not found' };
+            if (targetId === room.host || targetId === session.id) {
+              return { ok: false, error: 'Cannot kick host' };
+            }
+
+            room.players.delete(targetId);
+            room.rematchReadyIds.delete(targetId);
+            const timer = room.expiryTimers.get(targetId);
+            if (timer) {
+              clearTimeout(timer);
+              room.expiryTimers.delete(targetId);
+            }
+
+            if (!target.isBot) {
+              room.kickedPlayerIds.add(targetId);
+              for (const s of this.sessions.values()) {
+                if (s.id === targetId && s.roomCode === room.code) {
+                  s.roomCode = undefined;
+                }
+              }
+              for (const [sockId, s] of this.socketSessions.entries()) {
+                if (s.id === targetId) {
+                  if (s.roomCode === room.code) s.roomCode = undefined;
+                  const targetSock = this.socketIndex.get(sockId);
+                  if (targetSock) {
+                    targetSock.leave(room.code);
+                    targetSock.emit('kicked_from_room', {
+                      roomCode: room.code,
+                      reason: 'You were removed from the lobby by the host.',
+                    });
+                  }
+                }
+              }
+            }
+
+            const sortedPlayers = [...room.players.values()].sort((a, b) => a.seat - b.seat);
+            room.state = initialState(
+              sortedPlayers,
+              room.state.version,
+              room.state.turnDurationMs,
+              room.state.rules
+            );
+            this.recordSnapshot(room);
+            await this.save(room);
+            this.emitRoom(io, room, 'lobby_updated');
+            return { ok: true, version: room.state.version, state: this.snapshot(room) };
+          });
+          ack?.(result);
+        }
+      );
+
       socket.on('update_rules', async (payload: { roomCode?: string; rules?: GameRules }, ack?: (value: ActionResult) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
         const session = await getSession();
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
+        if (room.kickedPlayerIds.has(session.id)) {
+          return this.sendError(ack, 'You were removed from this room by the host');
+        }
 
         const result = await this.queueAction(room, undefined, async () => {
           if (room.host !== session.id) return { ok: false, error: 'Host only' };
@@ -2584,6 +2726,9 @@ export class LudoService {
         if (!isValidCode(code)) return this.sendError(ack, 'Invalid room code');
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
+        if (room.kickedPlayerIds.has(session.id)) {
+          return this.sendError(ack, 'You were removed from this room by the host');
+        }
         if (room.players.has(session.id)) {
           this.attach(socket, session, room);
           return ack?.({ ok: true, roomCode: code, spectating: false, state: this.snapshot(room) });
@@ -2733,6 +2878,9 @@ export class LudoService {
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
+        if (room.kickedPlayerIds.has(session.id)) {
+          return this.sendError(ack, 'You were removed from this room by the host');
+        }
 
         const isObj = typeof payload === 'object';
         const actionId = actionIdOf(payload);
@@ -2790,6 +2938,9 @@ export class LudoService {
         const code = roomCodeOf(payload);
         const room = this.rooms.get(code);
         if (!room) return this.sendError(ack, 'Room not found');
+        if (room.kickedPlayerIds.has(session.id)) {
+          return this.sendError(ack, 'You were removed from this room by the host');
+        }
 
         const isObj = typeof payload === 'object';
         const actionId = actionIdOf(payload);

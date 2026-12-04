@@ -289,10 +289,15 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
               <p className="victory-room">Room #{roomCode}</p>
             </header>
 
-            <div className="victory-stage">
+            <div className="victory-stage" data-winner-color={firstPlayer?.color || 'yellow'}>
               <VictoryStageFloorSvg />
+              <div className="victory-winner-halo" aria-hidden="true" />
               <div className="victory-rays" aria-hidden="true" />
               <div className="victory-stage-glow" aria-hidden="true" />
+              <span className="victory-stage-spark spark-1" aria-hidden="true" />
+              <span className="victory-stage-spark spark-2" aria-hidden="true" />
+              <span className="victory-stage-spark spark-3" aria-hidden="true" />
+              <span className="victory-stage-spark spark-4" aria-hidden="true" />
               {podium.map((entry) => (
                 <div
                   key={entry.player.id}

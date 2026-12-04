@@ -26,6 +26,7 @@ export interface Board2DProps {
   boardTheme?: BoardThemeId;
   pawnSkin?: PawnSkinId;
   impactShake?: boolean;
+  boardTilt3D?: boolean;
   onTokenClick: (tokenIdx: number) => void;
 }
 
@@ -139,7 +140,7 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
     : 'Chakra board';
 
   return (
-    <div className="ludo-arena-container board-v2-container">
+    <div className={`ludo-arena-container board-v2-container ${props.boardTilt3D ? 'palace-board-3d' : ''}`}>
       <div
         data-board-theme={props.boardTheme || 'ivory'}
         className={`ludo-arena-frame board-v2-frame ${!props.compactPawns ? 'palace-board-frame' : ''} ${
@@ -147,6 +148,7 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
         }`}
       >
         {!props.compactPawns && <BoardBezelOrnaments />}
+        {!props.compactPawns && props.boardTilt3D && <div className="board-table-3d-skirt" aria-hidden="true" />}
         <div
           className="ludo-grid board-v2-grid board-pixi-grid"
           id="ludoBoard"

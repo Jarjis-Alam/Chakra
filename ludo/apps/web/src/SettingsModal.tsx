@@ -39,6 +39,8 @@ interface SettingsModalProps {
   onChangeBoardTheme?: (theme: BoardThemeId) => void;
   pawnSkin?: PawnSkinId;
   onChangePawnSkin?: (skin: PawnSkinId) => void;
+  boardTilt3D?: boolean;
+  onToggleBoardTilt3D?: () => void;
   inRoom?: boolean;
   onLeaveMatch: () => void;
   triggerHaptic?: (type?: 'light' | 'medium' | 'success') => void;
@@ -63,6 +65,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeBoardTheme,
   pawnSkin = 'lacquer',
   onChangePawnSkin,
+  boardTilt3D = false,
+  onToggleBoardTilt3D,
   inRoom = true,
   onLeaveMatch,
   triggerHaptic,
@@ -225,6 +229,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Setting 6b: 3D Table Perspective */}
+        {onToggleBoardTilt3D && (
+          <div className="setting-row setting-row-switch">
+            <div className="palace-setting-flex">
+              <PalaceMedallionBadge>
+                <PalacePawnIcon />
+              </PalaceMedallionBadge>
+              <div className="palace-setting-control">
+                <Switch
+                  label="3D table view"
+                  description="Tilt the board into a sculpted 2.5D tabletop angle"
+                  labelPosition="start"
+                  labelSpacing="spread"
+                  width="100%"
+                  value={boardTilt3D}
+                  onChange={() => {
+                    triggerHaptic?.('light');
+                    onToggleBoardTilt3D();
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Setting 7: Palace Vault — Board Material & Pawn Finish */}
         {(onChangeBoardTheme || onChangePawnSkin) && (

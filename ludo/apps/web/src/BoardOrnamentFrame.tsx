@@ -1,4 +1,5 @@
 import React from 'react';
+import type { BoardThemeId } from './board/palette';
 
 /** Compact ornate floral rosette medallion placed on the 4 corners of the board bezel. */
 const BoardCornerRosetteSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -121,9 +122,9 @@ const MatchCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '
   </svg>
 );
 
-/** Subtle carved midnight sapphire backdrop: jali filigree lattice, luminous Mughal palace skyline, embossed flank mandalas & floral corners. */
-export const MatchPalaceBackdrop: React.FC = () => (
-  <div className="match-palace-bg-layer" aria-hidden="true">
+/** Subtle carved midnight sapphire or theme-matched chamber backdrop: jali filigree, skyline, table runner & turn spotlight. */
+export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = ({ boardTheme = 'ivory' }) => (
+  <div className="match-palace-bg-layer" data-board-theme={boardTheme} aria-hidden="true">
     {/* Seamless subtle Indian jali / 8-point star filigree lattice across the entire viewport */}
     <svg className="match-jali-lattice" width="100%" height="100%">
       <defs>
@@ -141,6 +142,17 @@ export const MatchPalaceBackdrop: React.FC = () => (
       </defs>
       <rect width="100%" height="100%" fill="url(#indianJaliLattice)" />
     </svg>
+
+    {/* Desktop velvet carved table runner + directional active-seat spotlight beam */}
+    <div className="match-table-runner" />
+    <div className="match-turn-spotlight" />
+
+    {boardTheme === 'midnight' && (
+      <div className="match-shooting-stars">
+        <span className="shooting-star star-1" />
+        <span className="shooting-star star-2" />
+      </div>
+    )}
 
     {/* Embossed tonal Indian lotus medallions flanking lower-left & lower-right (clearly visible in mobile & desktop sapphire field) */}
     <svg className="match-flank-mandala mfm-left" viewBox="0 0 200 200" fill="none">
@@ -280,6 +292,16 @@ export const MatchPalaceBackdrop: React.FC = () => (
         <path d="M360 236 V196 C360 184 372 176 372 176 C372 176 384 184 384 196 V236 Z" />
       </g>
     </svg>
+
+    {/* Warm desktop palace lantern bokeh motes (pointer-events none, disabled in reduced-motion) */}
+    <div className="match-bokeh-layer" aria-hidden="true">
+      <span className="match-bokeh-mote mote-1" />
+      <span className="match-bokeh-mote mote-2" />
+      <span className="match-bokeh-mote mote-3" />
+      <span className="match-bokeh-mote mote-4" />
+      <span className="match-bokeh-mote mote-5" />
+      <span className="match-bokeh-mote mote-6" />
+    </div>
 
     {/* Four-corner lush floral mandala borders */}
     <MatchCornerMandalaSvg className="match-corner-mandala mcm-tl" />

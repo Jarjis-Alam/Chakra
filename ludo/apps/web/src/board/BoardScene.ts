@@ -142,6 +142,13 @@ type Particle = {
   duration: number;
 };
 
+type CalloutEffect = {
+  container: Container;
+  startY: number;
+  elapsed: number;
+  duration: number;
+};
+
 const FALLBACK_PAWN_SIZES: PawnSizes = { track: 38, cluster: 24, base: 52, goal: 22 };
 const COMPACT_PAWN_SIZES: PawnSizes = { track: 36, cluster: 24, base: 46, goal: 22 };
 const REFERENCE_BOARD_PX = 540;
@@ -190,6 +197,8 @@ export class BoardScene {
   private fxLayer = new Container();
   private previewGraphic = new Graphics();
   private trailGraphic = new Graphics();
+  private centerProgressGraphic = new Graphics();
+  private tacticalOverlayGraphic = new Graphics();
   private stackBadges: Array<{ container: Container; bg: Graphics; label: Text }> = [];
   private badges: Array<{ container: Container; bg: Graphics; label: Text; seat: number }> = [];
   private inactiveVeils: Graphics[] = [];
@@ -207,12 +216,15 @@ export class BoardScene {
   private state: BoardSceneState | null = null;
   private pendingState: BoardSceneState | null = null;
   private lastTokens: BoardToken[][] | null = null;
+  private lastCenterProgressKey = '';
+  private lastTacticalOverlayKey = '';
   private threatened = new Set<string>();
 
   private flight: Flight | null = null;
   private lastMoveTrail: { points: UnitPoint[]; color: number; ageMs: number; durationMs: number } | null = null;
   private effects: Effect[] = [];
   private particles: Particle[] = [];
+  private callouts: CalloutEffect[] = [];
   private pulse = 0;
   private keyboardIndex = -1;
   private lockedUntil = 0;
@@ -429,7 +441,10 @@ export class BoardScene {
     this.pawns = [];
     this.effects = [];
     this.particles = [];
+    this.callouts = [];
     this.stackBadges = [];
+    this.lastCenterProgressKey = '';
+    this.lastTacticalOverlayKey = '';
     this.lastMoveTrail = null;
     this.flight = null;
   }
@@ -447,6 +462,10 @@ export class BoardScene {
     oldChildren.forEach((child) => child.destroy({ children: true }));
     this.buildBoard();
     this.paintInactiveVeils();
+    this.lastCenterProgressKey = '';
+    this.lastTacticalOverlayKey = '';
+    this.updateCenterGoalProgress();
+    this.updateTacticalOverlays();
   }
 
   private rebuildPawnSkinTextures(): void {
@@ -462,8 +481,41 @@ export class BoardScene {
     const g = new Graphics();
     const theme = this.boardTheme();
 
-    // Base jewel-parchment or obsidian/jade/sandstone field
+    // Base jewel-parchment or obsidian/jade/sandstone carved slab
     g.roundRect(0, 0, BOARD_DESIGN, BOARD_DESIGN, 36).fill(theme.ivory);
+
+    // Subtle procedural slab patina (marble veins on stone themes, starlight glints on Midnight Onyx)
+    if (this.currentBoardTheme === 'midnight') {
+      g.circle(BOARD_DESIGN / 2, BOARD_DESIGN / 2, BOARD_DESIGN * 0.44).fill({ color: 0x1e4b84, alpha: 0.12 });
+      for (let i = 0; i < 28; i += 1) {
+        const sx = 50 + ((i * 211) % (BOARD_DESIGN - 100));
+        const sy = 50 + ((i * 389 + 70) % (BOARD_DESIGN - 100));
+        g.circle(sx, sy, i % 3 === 0 ? 2.4 : 1.5).fill({
+          color: i % 2 === 0 ? 0xffdf85 : 0x93c5fd,
+          alpha: 0.24,
+        });
+      }
+    } else {
+      const veinColor =
+        this.currentBoardTheme === 'jade'
+          ? 0x0f5c41
+          : this.currentBoardTheme === 'sandstone'
+            ? 0xb4532a
+            : 0xc29b61;
+      for (let v = 0; v < 8; v += 1) {
+        const startY = 120 + v * 185;
+        g.moveTo(0, startY)
+          .bezierCurveTo(
+            BOARD_DESIGN * 0.34,
+            startY - 68,
+            BOARD_DESIGN * 0.66,
+            startY + 72,
+            BOARD_DESIGN,
+            startY - 24
+          )
+          .stroke({ width: v % 2 === 0 ? 2.4 : 1.3, color: veinColor, alpha: 0.08 });
+      }
+    }
 
     // 72 playable cells: 52 outer-track cells + 4x5 home lanes.
     for (let abs = 0; abs < 52; abs += 1) {
@@ -472,24 +524,30 @@ export class BoardScene {
         (key) => START_TRACK_CELL[Number(key)] === abs
       );
       if (startSeat !== undefined) {
-        this.paintCell(g, cell, seatStyle(Number(startSeat)).start, true);
+        this.paintCell(g, cell, seatStyle(Number(startSeat)).start, true, false);
         this.paintChevron(g, cell, START_DIRECTION[Number(startSeat)]);
       } else if (SAFE_CELLS.has(abs) && (abs === 8 || abs === 21 || abs === 34 || abs === 47)) {
         this.paintSafeCell(g, cell);
       } else {
-        this.paintCell(g, cell, null, false);
+        this.paintCell(g, cell, null, false, abs % 2 === 0);
       }
     }
 
     for (let seat = 0; seat < 4; seat += 1) {
       HOME_LANE_COORDS[seat].forEach((cell) => {
-        this.paintCell(g, cell, seatStyle(seat).lane, false);
+        this.paintCell(g, cell, seatStyle(seat).lane, false, false);
+        this.paintHomeLaneArrow(g, cell, seat);
       });
     }
 
     for (let seat = 0; seat < 4; seat += 1) this.paintYard(g, seat);
 
     this.paintCentre(g);
+    g.roundRect(4, 4, BOARD_DESIGN - 8, BOARD_DESIGN - 8, 34).stroke({
+      width: 4,
+      color: 0xf4c24d,
+      alpha: 0.34,
+    });
     this.boardLayer.addChild(g);
   }
 
@@ -497,7 +555,8 @@ export class BoardScene {
     g: Graphics,
     cell: { col: number; row: number },
     ribbon: readonly [string, string, string] | null,
-    isStart: boolean
+    isStart: boolean,
+    isAlternate = false
   ): void {
     const theme = this.boardTheme();
     const x = cell.col * 100;
@@ -507,14 +566,52 @@ export class BoardScene {
     g.rect(x, y, 100, 100).fill(base);
 
     if (ribbon) {
-      g.rect(x + 2, y + 2, 96, 56).fill({ color: ribbon[0], alpha: isStart ? 0.55 : 0.45 });
-      g.rect(x + 2, y + 72, 96, 26).fill({ color: ribbon[2], alpha: isStart ? 0.35 : 0.28 });
+      g.roundRect(x + 3, y + 3, 94, 54, 6).fill({ color: ribbon[0], alpha: isStart ? 0.62 : 0.48 });
+      g.rect(x + 2, y + 76, 96, 22).fill({ color: ribbon[2], alpha: isStart ? 0.38 : 0.3 });
+      g.roundRect(x + 3.5, y + 3.5, 93, 93, 5).stroke({ width: 1.5, color: 0xfff8e2, alpha: 0.24 });
     } else {
-      g.rect(x + 2, y + 2, 96, 54).fill({ color: theme.ivoryTop, alpha: 0.58 });
-      g.rect(x + 2, y + 74, 96, 24).fill({ color: theme.ivoryWarm, alpha: 0.42 });
+      g.roundRect(x + 3, y + 3, 94, 54, 6).fill({
+        color: theme.ivoryTop,
+        alpha: isAlternate ? 0.72 : 0.42,
+      });
+      g.rect(x + 2, y + 76, 96, 22).fill({
+        color: theme.ivoryWarm,
+        alpha: isAlternate ? 0.32 : 0.56,
+      });
+      g.roundRect(x + 4, y + 4, 92, 92, 5).stroke({
+        width: 1.4,
+        color: 0xffffff,
+        alpha: this.currentBoardTheme === 'midnight' ? 0.08 : isAlternate ? 0.45 : 0.22,
+      });
     }
 
-    g.rect(x, y, 100, 100).stroke({ width: 2.2, color: theme.seam, alpha: ribbon ? 0.65 : theme.seamAlpha });
+    g.rect(x, y, 100, 100).stroke({ width: 2.2, color: theme.seam, alpha: ribbon ? 0.68 : theme.seamAlpha });
+  }
+
+  private paintHomeLaneArrow(
+    g: Graphics,
+    cell: { col: number; row: number },
+    seat: number
+  ): void {
+    const cx = cell.col * 100 + 50;
+    const cy = cell.row * 100 + 50;
+    const arm = 12;
+    const tip = 9;
+    const back = 7;
+    const dir = seat === 0 ? 'right' : seat === 1 ? 'down' : seat === 2 ? 'left' : 'up';
+    const pts: Record<typeof dir, number[]> = {
+      right: [cx - back, cy - arm, cx + tip, cy, cx - back, cy + arm],
+      down: [cx - arm, cy - back, cx, cy + tip, cx + arm, cy - back],
+      left: [cx + back, cy - arm, cx - tip, cy, cx + back, cy + arm],
+      up: [cx - arm, cy + back, cx, cy - tip, cx + arm, cy + back],
+    };
+    g.poly(pts[dir]).stroke({
+      width: 3.5,
+      color: 0xfff6d6,
+      alpha: 0.34,
+      cap: 'round',
+      join: 'round',
+    });
   }
 
   private paintSafeCell(g: Graphics, cell: { col: number; row: number }): void {
@@ -522,22 +619,36 @@ export class BoardScene {
     const x = cell.col * 100;
     const y = cell.row * 100;
     g.rect(x, y, 100, 100).fill(theme.safe);
-    g.rect(x + 2, y + 2, 96, 96).fill({ color: theme.safeCore, alpha: 0.78 });
-    g.rect(x, y, 100, 100).stroke({ width: 2.2, color: theme.seam, alpha: 0.55 });
+    g.roundRect(x + 3, y + 3, 94, 94, 8).fill({ color: theme.safeCore, alpha: 0.84 });
+    g.rect(x, y, 100, 100).stroke({ width: 2.2, color: theme.seam, alpha: 0.6 });
 
-    // Classic golden 5-point safe star with crisp contour
     const cx = x + 50;
-    const cy = y + 51;
+    const cy = y + 50;
+    // Sacred brass compass medallion frame under the safe star
+    g.circle(cx, cy, 40).fill({ color: theme.safeStarStroke, alpha: 0.12 }).stroke({
+      width: 2.2,
+      color: theme.safeStarStroke,
+      alpha: 0.45,
+    });
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i * Math.PI) / 4;
+      g.moveTo(cx + Math.cos(a) * 28, cy + Math.sin(a) * 28)
+        .lineTo(cx + Math.cos(a) * 37, cy + Math.sin(a) * 37)
+        .stroke({ width: 2.2, color: theme.safeStar, alpha: 0.6, cap: 'round' });
+    }
+
+    // Classic golden 5-point safe star with crisp contour & ruby core
     const points: number[] = [];
-    const outer = 30;
-    const inner = 13;
+    const outer = 29;
+    const inner = 12.5;
     for (let i = 0; i < 10; i += 1) {
       const radius = i % 2 === 0 ? outer : inner;
       const angle = (Math.PI / 5) * i - Math.PI / 2;
-      points.push(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+      points.push(cx + Math.cos(angle) * radius, cy + 1 + Math.sin(angle) * radius);
     }
-    g.poly(points).fill(theme.safeStar).stroke({ width: 4.5, color: theme.safeStarStroke, join: 'round' });
-    g.circle(cx - 5, cy - 7, 3.6).fill({ color: '#ffffff', alpha: 0.6 });
+    g.poly(points).fill(theme.safeStar).stroke({ width: 4.2, color: theme.safeStarStroke, join: 'round' });
+    g.circle(cx, cy + 1, 5.2).fill('#e04634').stroke({ width: 1.5, color: '#fff8dc' });
+    g.circle(cx - 5, cy - 7, 3.2).fill({ color: '#ffffff', alpha: 0.65 });
   }
 
   private paintChevron(
@@ -630,14 +741,31 @@ export class BoardScene {
     }
     g.closePath();
     g.fill(style.plate).stroke({ width: 5, color: '#fff8ea' });
+    // Ornamental pearl studs framing the scalloped courtyard plate
+    for (let i = 0; i < 16; i += 1) {
+      const a = (i * Math.PI) / 8;
+      const r = size * (i % 2 === 0 ? 0.39 : 0.435);
+      g.circle(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3.4).fill({
+        color: i % 2 === 0 ? 0xffd54f : 0xfff8ea,
+        alpha: 0.62,
+      });
+    }
 
-    // Compact socket rings sized cleanly beneath pawns with generous margin from the scalloped plate
-    const radius = (SOCKET_UNITS * 100) * 0.27;
+    // 3D-recessed velvet pawn wells beneath waiting yard pawns
+    const radius = (SOCKET_UNITS * 100) * 0.28;
     BASE_SOCKETS[seat].forEach((socket) => {
       const sx = socket.x * 100;
       const sy = socket.y * 100;
-      g.circle(sx, sy, radius).fill({ color: '#ffffff', alpha: 0.24 });
-      g.circle(sx, sy, radius).stroke({ width: 4.5, color: style.socketRim, alpha: 0.62 });
+      g.circle(sx, sy + 2.5, radius + 3).fill({ color: 0x0e2744, alpha: 0.16 });
+      g.circle(sx, sy, radius).fill({ color: style.yard[2], alpha: 0.28 });
+      g.circle(sx, sy, radius * 0.78).fill({ color: '#ffffff', alpha: 0.24 });
+      g.circle(sx, sy, radius).stroke({ width: 4.5, color: style.socketRim, alpha: 0.72 });
+      g.arc(sx, sy, radius - 3, Math.PI * 1.12, Math.PI * 1.88).stroke({
+        width: 2.5,
+        color: 0x000000,
+        alpha: 0.24,
+        cap: 'round',
+      });
     });
   }
 
@@ -660,20 +788,43 @@ export class BoardScene {
     triangles.forEach(({ seat, points }) => {
       const style = seatStyle(seat);
       g.poly(points).fill(style.lane[1]).stroke({ width: 3.5, color: 0x0e2744 });
+      // Stepped inner pyramid sheen inside each pavilion triangle
+      const [ax, ay, , , bx, by] = points;
+      g.poly([
+        cx + (ax - cx) * 0.78,
+        cy + (ay - cy) * 0.78,
+        cx,
+        cy,
+        cx + (bx - cx) * 0.78,
+        cy + (by - cy) * 0.78,
+      ]).fill({ color: style.lane[0], alpha: 0.34 });
     });
-    g.rect(x, y, size, size).stroke({ width: 3.5, color: 0x0e2744 });
+    // Braided diagonal gold seams framing all four goal triangles
+    g.moveTo(x, y).lineTo(x + size, y + size).moveTo(x + size, y).lineTo(x, y + size).stroke({
+      width: 2.4,
+      color: 0xf7cf6c,
+      alpha: 0.65,
+    });
+    g.rect(x, y, size, size).stroke({ width: 4, color: 0x0e2744 });
 
-    // Centered white-rimmed 8-petal floral rosette matching both board mockups
-    g.circle(cx, cy, 48).fill('#fff9ec').stroke({ width: 3.5, color: 0x0e2744 });
+    // 16-petal Imperial Floral Rosette Medallion at the center of the board
+    g.circle(cx, cy, 52).fill('#0e2744');
+    g.circle(cx, cy, 48).fill('#fff9ec').stroke({ width: 3, color: 0xf4c24d });
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i * Math.PI) / 4 + Math.PI / 8;
+      const px = cx + Math.cos(angle) * 29;
+      const py = cy + Math.sin(angle) * 29;
+      g.ellipse(px, py, 10, 6).fill('#188660').stroke({ width: 1.5, color: 0x0e2744 });
+    }
     for (let i = 0; i < 8; i += 1) {
       const angle = (i * Math.PI) / 4;
-      const px = cx + Math.cos(angle) * 23;
-      const py = cy + Math.sin(angle) * 23;
+      const px = cx + Math.cos(angle) * 22;
+      const py = cy + Math.sin(angle) * 22;
       const petalColor = i % 2 === 0 ? '#e54834' : '#f7ba29';
-      g.ellipse(px, py, 14, 9).fill(petalColor).stroke({ width: 2, color: 0x0e2744 });
+      g.ellipse(px, py, 13.5, 8.5).fill(petalColor).stroke({ width: 1.8, color: 0x0e2744 });
     }
-    g.circle(cx, cy, 13).fill('#188660').stroke({ width: 2.5, color: 0x0e2744 });
-    g.circle(cx, cy, 5.5).fill('#ffd24c');
+    g.circle(cx, cy, 14.5).fill('#188660').stroke({ width: 2.5, color: 0x0e2744 });
+    g.circle(cx, cy, 6.5).fill('#ffd24c').stroke({ width: 1.2, color: 0xfff8de });
   }
 
   /* ------------------------------------------------------------------ */
@@ -710,6 +861,14 @@ export class BoardScene {
     }
     this.paintInactiveVeils();
 
+    this.centerProgressGraphic = new Graphics();
+    this.centerProgressGraphic.eventMode = 'none';
+    this.overlayLayer.addChild(this.centerProgressGraphic);
+
+    this.tacticalOverlayGraphic = new Graphics();
+    this.tacticalOverlayGraphic.eventMode = 'none';
+    this.overlayLayer.addChild(this.tacticalOverlayGraphic);
+
     this.trailGraphic = new Graphics();
     this.trailGraphic.visible = false;
     this.trailGraphic.eventMode = 'none';
@@ -719,9 +878,26 @@ export class BoardScene {
     for (let seat = 0; seat < 4; seat += 1) {
       const ring = new Graphics();
       const rect = YARD_RECTS[seat];
-      ring
-        .roundRect(rect.x * 100 + 7, rect.y * 100 + 7, rect.w * 100 - 14, rect.h * 100 - 14, 50)
-        .stroke({ width: 7, color: 0xffc83d, alpha: 0.6 });
+      const rx = rect.x * 100 + 7;
+      const ry = rect.y * 100 + 7;
+      const rs = rect.w * 100 - 14;
+      const style = seatStyle(seat);
+      ring.roundRect(rx, ry, rs, rs, 50).stroke({ width: 7, color: style.glow, alpha: 0.42 });
+      ring.roundRect(rx + 4, ry + 4, rs - 8, rs - 8, 46).stroke({ width: 3.5, color: 0xffd54f, alpha: 0.85 });
+      const tick = 22;
+      const corners: Array<[number, number, number, number]> = [
+        [rx + 18, ry + 18, 1, 1],
+        [rx + rs - 18, ry + 18, -1, 1],
+        [rx + 18, ry + rs - 18, 1, -1],
+        [rx + rs - 18, ry + rs - 18, -1, -1],
+      ];
+      corners.forEach(([cx, cy, dx, dy]) => {
+        ring
+          .moveTo(cx, cy + dy * tick)
+          .lineTo(cx, cy)
+          .lineTo(cx + dx * tick, cy)
+          .stroke({ width: 3.5, color: 0xfff3c4, alpha: 0.9, cap: 'round', join: 'round' });
+      });
       ring.visible = false;
       this.overlayLayer.addChild(ring);
       this.activeYardRings.push(ring);
@@ -999,7 +1175,11 @@ export class BoardScene {
     });
     this.activeYardRings.forEach((ring, seat) => {
       ring.visible = state.currentPlayer === seat && state.isMoving !== true;
+      ring.alpha = 0.88;
     });
+
+    this.updateCenterGoalProgress();
+    this.updateTacticalOverlays();
 
     this.deployGlows.forEach((glow, index) => {
       const seat = Math.floor(index / 4);
@@ -1084,19 +1264,43 @@ export class BoardScene {
     const g = this.previewGraphic;
     g.clear();
 
-    // Dashed preview connector between origin and landing cell
-    const dx = tx - sx;
-    const dy = ty - sy;
-    const dist = Math.hypot(dx, dy);
+    // Actual curved track/lane path waypoints hugging board corners step-by-step
+    const wayPts = tokenWaypoints(cur, destBoardToken, previewPawn.seat, previewPawn.token).map((p) => ({
+      x: p.x * 100,
+      y: p.y * 100,
+    }));
+    const routePts = wayPts.length >= 2 ? [{ x: sx, y: sy }, ...wayPts.slice(1, -1), { x: tx, y: ty }] : [{ x: sx, y: sy }, { x: tx, y: ty }];
     const lineColor = isCapture ? 0xff4c61 : isFortressBlocked ? 0x38bdf8 : isRisky ? 0xf97316 : 0xffdf7a;
-    if (dist > 28) {
-      const steps = Math.max(3, Math.floor(dist / 26));
-      for (let i = 1; i < steps; i += 2) {
-        const u0 = i / steps;
-        const u1 = Math.min(1, (i + 0.55) / steps);
-        g.moveTo(sx + dx * u0, sy + dy * u0)
-          .lineTo(sx + dx * u1, sy + dy * u1)
-          .stroke({ width: 4, color: lineColor, alpha: 0.65 });
+    if (routePts.length >= 2) {
+      g.moveTo(routePts[0].x, routePts[0].y);
+      for (let idx = 1; idx < routePts.length; idx += 1) {
+        g.lineTo(routePts[idx].x, routePts[idx].y);
+      }
+      g.stroke({ width: 10, color: lineColor, alpha: 0.16, cap: 'round', join: 'round' });
+
+      for (let seg = 0; seg < routePts.length - 1; seg += 1) {
+        const ax = routePts[seg].x;
+        const ay = routePts[seg].y;
+        const bx = routePts[seg + 1].x;
+        const by = routePts[seg + 1].y;
+        const segDist = Math.hypot(bx - ax, by - ay);
+        if (segDist > 12) {
+          const steps = Math.max(2, Math.floor(segDist / 24));
+          for (let i = 0; i < steps; i += 2) {
+            const u0 = i / steps;
+            const u1 = Math.min(1, (i + 0.62) / steps);
+            g.moveTo(ax + (bx - ax) * u0, ay + (by - ay) * u0)
+              .lineTo(ax + (bx - ax) * u1, ay + (by - ay) * u1)
+              .stroke({ width: 4.5, color: lineColor, alpha: 0.78, cap: 'round' });
+          }
+        }
+        if (seg > 0) {
+          g.circle(ax, ay, 5.5).fill({ color: 0xfff8dc, alpha: 0.72 }).stroke({
+            width: 1.8,
+            color: lineColor,
+            alpha: 0.85,
+          });
+        }
       }
     }
 
@@ -1111,8 +1315,14 @@ export class BoardScene {
             : isRisky
               ? 0xf97316
               : 0xffc83d;
+    const previewSeatColor = seatStyle(previewPawn.seat).yard[1];
     g.circle(tx, ty, 38).fill({ color, alpha: isCapture ? 0.24 : 0.16 });
     g.circle(tx, ty, 38).stroke({ width: 5.5, color, alpha: 0.94 });
+    // Translucent landing ghost silhouette for crisp spatial projection
+    g.circle(tx, ty, 19)
+      .fill({ color: previewSeatColor, alpha: 0.42 })
+      .stroke({ width: 2.5, color: 0xfff8e6, alpha: 0.85 });
+    g.circle(tx, ty, 5.5).fill({ color: 0xffffff, alpha: 0.78 });
 
     if (isCapture) {
       // Tactical crosshair ticks indicating guaranteed elimination target
@@ -1127,7 +1337,16 @@ export class BoardScene {
       // Shield halo showing enemy Pair Fortress cannot be captured
       g.circle(tx, ty, 47).stroke({ width: 3.5, color: 0xbae6fd, alpha: 0.88 });
     } else if (isGoal) {
-      g.circle(tx, ty, 48).stroke({ width: 3.5, color: 0xfff3b8, alpha: 0.78 });
+      g.circle(tx, ty, 48).stroke({ width: 3.5, color: 0xfff3b8, alpha: 0.82 });
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i * Math.PI) / 4;
+        g.moveTo(tx + Math.cos(a) * 32, ty + Math.sin(a) * 32)
+          .lineTo(tx + Math.cos(a) * 44, ty + Math.sin(a) * 44)
+          .stroke({ width: 2.8, color: 0xffefad, alpha: 0.86, cap: 'round' });
+      }
+    } else if (isSafe) {
+      // Emerald sanctuary ring indicating protected star/home landing
+      g.circle(tx, ty, 47).stroke({ width: 3, color: 0x86efac, alpha: 0.85 });
     } else if (isRisky) {
       // Subtle outer caution ring warning that an enemy is within 1-6 steps behind
       const segments = 8;
@@ -1408,6 +1627,9 @@ export class BoardScene {
         ageMs: 0,
         durationMs: moveDuration + 1400,
       };
+      if (mode === 'deploy' && designPoints.length > 0) {
+        this.spawnRing(designPoints[0].x, designPoints[0].y, trailColor, 420, 1.55);
+      }
     } else {
       this.lastMoveTrail = null;
       this.trailGraphic.clear();
@@ -1493,13 +1715,19 @@ export class BoardScene {
       if (flight.capture) {
         AudioEngine.playStrike();
         const attackerGlow = seatStyle(flight.seat).glow;
-        this.spawnRing(end.x, end.y, attackerGlow, 680, 2.75);
+        this.spawnRing(end.x, end.y, attackerGlow, 680, 2.85);
+        this.spawnRing(end.x, end.y, 0xff4356, 520, 2.1);
         this.spawnCaptureBurst(end.x, end.y);
-        this.spawnParticles(end.x, end.y, 0xffd34e, 10, 145);
+        this.spawnArenaFlash(end.x, end.y, 0xffdf80);
+        this.spawnParticles(end.x, end.y, 0xffd34e, 16, 175);
+        this.spawnCallout(end.x, end.y - 30, 'CAPTURED!', 0xdc2626, 0xffffff);
       } else if (flight.goalFx) {
-        this.spawnRing(end.x, end.y, 0xffd76a, 760, 2.2);
+        this.spawnRing(end.x, end.y, 0xffd76a, 800, 2.45);
+        this.spawnRing(end.x, end.y, seatStyle(flight.seat).glow, 620, 1.8);
         this.spawnGoalLotusBurst(end.x, end.y, seatStyle(flight.seat).glow);
-        this.spawnParticles(end.x, end.y, 0xffd76a, 14, 155);
+        this.spawnArenaFlash(end.x, end.y, 0xffe490);
+        this.spawnParticles(end.x, end.y, 0xffd76a, 16, 170);
+        this.spawnCallout(end.x, end.y - 28, 'HOME +1', 0xf6b92b, 0x0e2744);
       } else if (flight.mode === 'deploy') {
         this.spawnRing(end.x, end.y, seatStyle(flight.seat).glow, 520, 1.85);
         this.spawnParticles(end.x, end.y, seatStyle(flight.seat).glow, 9, 115);
@@ -1507,6 +1735,7 @@ export class BoardScene {
         const landedToken = flight.targetTokens[flight.seat]?.[flight.token];
         if (landedToken?.kind === 'path' && SAFE_CELLS.has(absoluteCell(flight.seat as 0 | 1 | 2 | 3, landedToken.progress))) {
           this.spawnParticles(end.x, end.y, 0xffe485, 8, 95);
+          this.spawnCallout(end.x, end.y - 26, 'SAFE ★', 0x15803d, 0xf0fdf4);
         }
       }
     }
@@ -1645,7 +1874,27 @@ export class BoardScene {
       });
     }
 
+    if (this.callouts.length > 0) {
+      this.callouts = this.callouts.filter((callout) => {
+        callout.elapsed += delta;
+        const progress = Math.min(1, callout.elapsed / callout.duration);
+        const rise = 1 - Math.pow(1 - progress, 2);
+        callout.container.y = callout.startY - rise * 42;
+        const popScale = progress < 0.16 ? 0.78 + (progress / 0.16) * 0.28 : 1.06 - progress * 0.06;
+        callout.container.scale.set(popScale, popScale);
+        callout.container.alpha = progress > 0.65 ? Math.max(0, 1 - (progress - 0.65) / 0.35) : 1;
+        if (progress >= 1) {
+          callout.container.destroy({ children: true });
+          return false;
+        }
+        return true;
+      });
+    }
+
     const pulseSin = Math.sin(this.pulse * 3.1);
+    this.activeYardRings.forEach((ring) => {
+      if (ring.visible) ring.alpha = 0.72 + 0.24 * (0.5 + 0.5 * pulseSin);
+    });
     this.pawns.forEach((pawn) => {
       if (pawn.flying) return;
       if (!pawn.legal && !pawn.threatened && !pawn.selected) {
@@ -1691,10 +1940,232 @@ export class BoardScene {
       }
     }
 
-    if (!this.flight && this.effects.length === 0 && this.particles.length === 0 && !this.lastMoveTrail && !this.needsPulse()) {
+    if (
+      !this.flight &&
+      this.effects.length === 0 &&
+      this.particles.length === 0 &&
+      this.callouts.length === 0 &&
+      !this.lastMoveTrail &&
+      !this.needsPulse()
+    ) {
       this.app.ticker.stop();
     }
   };
+
+  /** Redraw dynamic courtyard inlays & outer-edge jewel pips only when goal counts change. */
+  private updateCenterGoalProgress(): void {
+    const state = this.state;
+    const g = this.centerProgressGraphic;
+    if (!state || !g) return;
+    const activeSeats = new Set(state.players.map((p) => p.seat));
+    const counts = [0, 1, 2, 3].map((seat) => {
+      if (!activeSeats.has(seat)) return -1;
+      const list = state.tokens[seat] || [];
+      return Math.min(4, list.filter((t) => t.kind === 'home' && t.progress >= 6).length);
+    });
+    const key = `${this.currentBoardTheme}|${counts.join(',')}`;
+    if (key === this.lastCenterProgressKey) return;
+    this.lastCenterProgressKey = key;
+
+    g.clear();
+    const x = CENTRE_RECT.x * 100;
+    const y = CENTRE_RECT.y * 100;
+    const size = CENTRE_RECT.w * 100;
+    const cx = x + size / 2;
+    const cy = y + size / 2;
+
+    const specs: Array<{
+      c1: UnitPoint;
+      c2: UnitPoint;
+      dx: number;
+      dy: number;
+      tx: number;
+      ty: number;
+    }> = [
+      { c1: { x, y }, c2: { x, y: y + size }, dx: -1, dy: 0, tx: 0, ty: 1 },
+      { c1: { x, y }, c2: { x: x + size, y }, dx: 0, dy: -1, tx: 1, ty: 0 },
+      { c1: { x: x + size, y }, c2: { x: x + size, y: y + size }, dx: 1, dy: 0, tx: 0, ty: 1 },
+      { c1: { x, y: y + size }, c2: { x: x + size, y: y + size }, dx: 0, dy: 1, tx: 1, ty: 0 },
+    ];
+
+    const offsets = [-86, -64, 64, 86];
+    counts.forEach((count, seat) => {
+      if (count < 0) return;
+      const spec = specs[seat];
+      if (count > 0) {
+        const reach = Math.min(0.95, 0.28 + 0.165 * count);
+        const lerp = (pt: UnitPoint, t: number): UnitPoint => ({
+          x: cx + (pt.x - cx) * t,
+          y: cy + (pt.y - cy) * t,
+        });
+        const outerA = lerp(spec.c1, 0.94);
+        const outerB = lerp(spec.c2, 0.94);
+        const innerStart = 1 - reach * 0.65;
+        const innerA = lerp(spec.c1, Math.max(0.36, innerStart));
+        const innerB = lerp(spec.c2, Math.max(0.36, innerStart));
+        g.poly([outerA.x, outerA.y, innerA.x, innerA.y, innerB.x, innerB.y, outerB.x, outerB.y]).fill({
+          color: 0xffdf7a,
+          alpha: 0.14 + count * 0.055,
+        });
+        if (count === 4) {
+          g.poly([
+            cx + spec.dx * 54,
+            cy + spec.dy * 54,
+            outerA.x,
+            outerA.y,
+            outerB.x,
+            outerB.y,
+          ]).stroke({ width: 3.5, color: 0xfff3b8, alpha: 0.82 });
+        }
+      }
+
+      // 4 diamond jewel pips tucked symmetrically in the triangle corners (clear of center rosette & goal pawns)
+      offsets.forEach((offset, idx) => {
+        const px = cx + spec.dx * 134 + spec.tx * offset;
+        const py = cy + spec.dy * 134 + spec.ty * offset;
+        const lit = idx < count;
+        g.moveTo(px, py - 6.5)
+          .lineTo(px + 6.5, py)
+          .lineTo(px, py + 6.5)
+          .lineTo(px - 6.5, py)
+          .closePath()
+          .fill({ color: lit ? 0xffd54f : 0x0e2744, alpha: lit ? 0.96 : 0.28 })
+          .stroke({ width: 1.8, color: lit ? 0xfff9e2 : 0xffffff, alpha: lit ? 0.92 : 0.42 });
+      });
+    });
+  }
+
+  /** Draw octagonal Pair Fortress armor domes, deploy/home-entry portals, and capture threat brackets. */
+  private updateTacticalOverlays(): void {
+    const state = this.state;
+    const g = this.tacticalOverlayGraphic;
+    if (!state || !g) return;
+    if (this.flight || state.isMoving) {
+      if (this.lastTacticalOverlayKey !== 'moving') {
+        this.lastTacticalOverlayKey = 'moving';
+        g.clear();
+      }
+      return;
+    }
+
+    const canAct = this.canAct();
+    const targetSeat = this.effectiveTargetSeat(state);
+    const rules = resolveGameRules(state.rules);
+    const key = [
+      this.currentBoardTheme,
+      rules.pairFortress ? '1' : '0',
+      rules.mode,
+      canAct ? `${targetSeat}:${state.dice ?? ''}:${state.legal.join(',')}` : 'idle',
+      Array.from(this.threatened).join(';'),
+      state.players
+        .map((p) => `${p.seat}:${(state.tokens[p.seat] || []).map((t) => `${t.kind[0]}${t.progress}`).join(',')}`)
+        .join('|'),
+    ].join('#');
+    if (key === this.lastTacticalOverlayKey) return;
+    this.lastTacticalOverlayKey = key;
+    g.clear();
+
+    // 1. Pair Fortress Octagonal Armor Domes around stacked allied path pawns
+    if (rules.pairFortress) {
+      const cellCounts = new Map<string, { cell: number; count: number; seat: number }>();
+      state.players.forEach((p) => {
+        (state.tokens[p.seat] || []).forEach((tok) => {
+          if (tok.kind !== 'path') return;
+          const abs = absoluteCell(p.seat as PlayerIndex, tok.progress);
+          const ownerKey = rules.mode === 'team' ? `t${teamOf(p.seat as PlayerIndex)}` : `s${p.seat}`;
+          const mapKey = `${abs}-${ownerKey}`;
+          const prev = cellCounts.get(mapKey);
+          if (prev) prev.count += 1;
+          else cellCounts.set(mapKey, { cell: abs, count: 1, seat: p.seat });
+        });
+      });
+
+      cellCounts.forEach(({ cell, count }) => {
+        if (count < 2) return;
+        const coord = TRACK_COORDS[cell];
+        if (!coord) return;
+        const cx = coord.col * 100 + 50;
+        const cy = coord.row * 100 + 50;
+        const oct: number[] = [];
+        for (let i = 0; i < 8; i += 1) {
+          const a = (i * Math.PI) / 4 + Math.PI / 8;
+          oct.push(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+        }
+        g.poly(oct).fill({ color: 0x38bdf8, alpha: 0.14 }).stroke({ width: 3.5, color: 0x7dd3fc, alpha: 0.9 });
+        for (let i = 0; i < 4; i += 1) {
+          const a = (i * Math.PI) / 2;
+          g.circle(cx + Math.cos(a) * 43, cy + Math.sin(a) * 43, 3.2).fill(0xffd76a);
+        }
+      });
+    }
+
+    // 2. Active Deploy & Home-Runway Entry Portals when local player has matching legal moves
+    if (canAct && typeof state.dice === 'number' && state.dice >= 1 && state.dice <= 6) {
+      const seatToks = state.tokens[targetSeat] || [];
+      const hasLegalDeploy = state.legal.some((idx) => seatToks[idx]?.kind === 'base');
+      if (hasLegalDeploy) {
+        const startCoord = TRACK_COORDS[START_TRACK_CELL[targetSeat]];
+        if (startCoord) {
+          const sx = startCoord.col * 100 + 50;
+          const sy = startCoord.row * 100 + 50;
+          g.circle(sx, sy, 41).stroke({ width: 3.5, color: 0xffdf7a, alpha: 0.85 });
+          g.circle(sx, sy, 35).stroke({ width: 2, color: 0xfff8dc, alpha: 0.65 });
+        }
+      }
+
+      const hasLegalHomeEntry = state.legal.some((idx) => {
+        const cur = seatToks[idx];
+        if (!cur || cur.kind !== 'path') return false;
+        const dest = previewTokenDestination(cur, state.dice!, state.rules);
+        return dest?.kind === 'home';
+      });
+      if (hasLegalHomeEntry) {
+        const entryCell = HOME_LANE_COORDS[targetSeat]?.[0];
+        if (entryCell) {
+          const hx = entryCell.col * 100 + 50;
+          const hy = entryCell.row * 100 + 50;
+          g.roundRect(hx - 43, hy - 43, 86, 86, 12).stroke({
+            width: 3.5,
+            color: 0xffd76a,
+            alpha: 0.88,
+          });
+        }
+      }
+    }
+
+    // 3. Notched crimson threat radar corner brackets beneath threatened path pawns
+    if (state.showCaptureHints && this.threatened.size > 0) {
+      const drawnThreatCells = new Set<number>();
+      this.threatened.forEach((keyStr) => {
+        const [seatStr, tokStr] = keyStr.split('-');
+        const seat = Number(seatStr);
+        const tokIdx = Number(tokStr);
+        const tok = state.tokens[seat]?.[tokIdx];
+        if (!tok || tok.kind !== 'path') return;
+        const abs = absoluteCell(seat as PlayerIndex, tok.progress);
+        if (drawnThreatCells.has(abs)) return;
+        drawnThreatCells.add(abs);
+        const coord = TRACK_COORDS[abs];
+        if (!coord) return;
+        const cx = coord.col * 100 + 50;
+        const cy = coord.row * 100 + 50;
+        const r = 39;
+        const arm = 12;
+        const corners: Array<[number, number, number, number]> = [
+          [cx - r, cy - r, 1, 1],
+          [cx + r, cy - r, -1, 1],
+          [cx - r, cy + r, 1, -1],
+          [cx + r, cy + r, -1, -1],
+        ];
+        corners.forEach(([ox, oy, dx, dy]) => {
+          g.moveTo(ox, oy + dy * arm)
+            .lineTo(ox, oy)
+            .lineTo(ox + dx * arm, oy)
+            .stroke({ width: 3.5, color: 0xff4d64, alpha: 0.9, cap: 'round', join: 'round' });
+        });
+      });
+    }
+  }
 
   /** Draw the static move-trail geometry once per flight; tick() updates only alpha. */
   private buildLastMoveTrail(pts: UnitPoint[], color: number): void {
@@ -1793,6 +2264,17 @@ export class BoardScene {
     this.ensureTicker();
   }
 
+  /** Fast translucent impact highlight over key captures and center-goal arrivals. */
+  private spawnArenaFlash(x: number, y: number, color: number): void {
+    if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    const flash = new Graphics();
+    flash.circle(0, 0, 110).fill({ color, alpha: 0.24 });
+    flash.position.set(x, y);
+    this.fxLayer.addChild(flash);
+    this.effects.push({ graphic: flash, elapsed: 0, duration: 280, scaleTo: 2.2 });
+    this.ensureTicker();
+  }
+
   /** Lightweight radial sparkle particles for 6-deploys, safe stars, and home goals. */
   private spawnParticles(x: number, y: number, color: number, count: number, speed: number): void {
     if (this.state?.reducedMotion || prefersReducedMotion()) return;
@@ -1815,6 +2297,49 @@ export class BoardScene {
     this.ensureTicker();
   }
 
+  /** Crisp rising badge popup on captures, safe star landings, and home goals. */
+  private spawnCallout(
+    x: number,
+    y: number,
+    message: string,
+    bgColor: number,
+    textColor: number
+  ): void {
+    if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    if (this.callouts.length >= 4) {
+      const oldest = this.callouts.shift();
+      oldest?.container.destroy({ children: true });
+    }
+    const container = new Container();
+    const label = new Text({
+      text: message,
+      style: {
+        fontFamily: 'Space Grotesk, system-ui, sans-serif',
+        fontSize: 21,
+        fontWeight: '800',
+        fill: textColor,
+        letterSpacing: 0.7,
+      },
+    });
+    label.resolution = 2.5;
+    const padX = 16;
+    const padY = 8;
+    const w = label.width + padX * 2;
+    const h = label.height + padY * 2;
+    const bg = new Graphics();
+    bg.roundRect(-w / 2, -h / 2, w, h, h / 2)
+      .fill({ color: bgColor, alpha: 0.95 })
+      .stroke({ width: 2.5, color: 0xfff7dc, alpha: 0.92 });
+    label.position.set(-label.width / 2, -label.height / 2);
+    container.addChild(bg, label);
+    const clampedX = Math.max(120, Math.min(BOARD_DESIGN - 120, x));
+    const clampedY = Math.max(84, Math.min(BOARD_DESIGN - 84, y));
+    container.position.set(clampedX, clampedY);
+    this.fxLayer.addChild(container);
+    this.callouts.push({ container, startY: clampedY, elapsed: 0, duration: 920 });
+    this.ensureTicker();
+  }
+
   private ensureTicker(): void {
     if (this.disposed || !this.ready) return;
     if (typeof document !== 'undefined' && document.hidden) return;
@@ -1828,8 +2353,18 @@ export class BoardScene {
       if (this.flight) this.finishFlight();
       return;
     }
-    if (this.flight || this.effects.length > 0 || this.particles.length > 0 || this.lastMoveTrail || this.needsPulse()) this.ensureTicker();
-    else if (this.app.ticker.started) this.app.ticker.stop();
+    if (
+      this.flight ||
+      this.effects.length > 0 ||
+      this.particles.length > 0 ||
+      this.callouts.length > 0 ||
+      this.lastMoveTrail ||
+      this.needsPulse()
+    ) {
+      this.ensureTicker();
+    } else if (this.app.ticker.started) {
+      this.app.ticker.stop();
+    }
     this.renderNow();
   }
 

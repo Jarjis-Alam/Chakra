@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { AudioEngine } from './AudioEngine';
 import { DiceLotusMandalaAura, MatchMiniDieSvg } from './BoardOrnamentFrame';
 
@@ -68,11 +68,16 @@ export const DiceFaceSVG: React.FC<{
   value: number;
   size?: number;
 }> = ({ value = 6, size = 64 }) => {
+  const uid = useId().replace(/:/g, '');
   const val = Math.max(1, Math.min(6, value || 6));
   const coords = PIP_COORDINATES[val] || PIP_COORDINATES[6];
 
-  const pipFill = '#1a1528';
-  const pipRadius = val === 1 ? 7.2 : val === 6 ? 5.2 : 5.6;
+  const isAce = val === 1;
+  const isSix = val === 6;
+  const pipFill = isAce ? '#c8241b' : '#181428';
+  const pipRadius = isAce ? 7.6 : isSix ? 5.1 : 5.6;
+  const bodyGradId = `diceBody-${uid}`;
+  const goldGradId = `diceGoldRim-${uid}`;
 
   return (
     <svg
@@ -84,17 +89,18 @@ export const DiceFaceSVG: React.FC<{
       style={{ display: 'block', overflow: 'visible' }}
     >
       <defs>
-        {/* Soft warm ivory/cream gradient body */}
-        <linearGradient id="masterDiceBody" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FFFDF7" />
-          <stop offset="45%" stopColor="#FFF4E0" />
-          <stop offset="100%" stopColor="#F7E2C3" />
+        {/* Warm carved ivory/cream multi-stop slab body */}
+        <linearGradient id={bodyGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFFDF8" />
+          <stop offset="48%" stopColor="#FFF2DC" />
+          <stop offset="100%" stopColor="#EFD4AA" />
         </linearGradient>
 
-        {/* Ambient base drop shadow for dice depth */}
-        <filter id="diceDropShadow" x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#0d091e" floodOpacity="0.5" />
-        </filter>
+        <linearGradient id={goldGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#F9DF8B" />
+          <stop offset="50%" stopColor="#DDA020" />
+          <stop offset="100%" stopColor="#B87A0B" />
+        </linearGradient>
       </defs>
 
       {/* Main Beveled Body with Soft Rounded Corners */}
@@ -105,38 +111,65 @@ export const DiceFaceSVG: React.FC<{
         height="58"
         rx="14"
         ry="14"
-        fill="url(#masterDiceBody)"
-        stroke="#E2C7A3"
-        strokeWidth="1.6"
+        fill={`url(#${bodyGradId})`}
+        stroke={isSix ? `url(#${goldGradId})` : '#D9BA8E'}
+        strokeWidth={isSix ? '2.2' : '1.7'}
       />
 
       {/* Specular Inner Glint Highlight Ring */}
       <rect
-        x="4.5"
-        y="4.5"
-        width="55"
-        height="55"
-        rx="12"
-        ry="12"
+        x="5"
+        y="5"
+        width="54"
+        height="54"
+        rx="11.5"
+        ry="11.5"
         fill="none"
-        stroke="rgba(255, 255, 255, 0.95)"
+        stroke="rgba(255, 255, 255, 0.92)"
         strokeWidth="1.2"
       />
 
-      {/* Crisp Solid Black Pips with Specular Glints */}
+      {/* Subtle brass palace corner filigree studs */}
+      <g fill="#D59B2D" opacity="0.58">
+        <circle cx="10.2" cy="10.2" r="1.2" />
+        <circle cx="53.8" cy="10.2" r="1.2" />
+        <circle cx="10.2" cy="53.8" r="1.2" />
+        <circle cx="53.8" cy="53.8" r="1.2" />
+      </g>
+
+      {/* Iconic gold lotus medallion ring framing the Imperial Ace (1) */}
+      {isAce && (
+        <circle
+          cx="32"
+          cy="32"
+          r="12.2"
+          fill="none"
+          stroke={`url(#${goldGradId})`}
+          strokeWidth="1.6"
+          strokeDasharray="2.5 2"
+          opacity="0.88"
+        />
+      )}
+
+      {/* Recessed carved dimples & glossy pips */}
       {coords.map(([cx, cy], i) => (
         <g key={i}>
-          {/* Contact Depth Shadow */}
-          <circle cx={cx} cy={cy + 1} r={pipRadius} fill="rgba(0, 0, 0, 0.25)" />
-          {/* Main Pip */}
-          <circle cx={cx} cy={cy} r={pipRadius} fill={pipFill} />
-          {/* Specular Glint */}
+          <circle cx={cx} cy={cy} r={pipRadius + 1.4} fill="rgba(166, 122, 68, 0.34)" />
+          <circle cx={cx} cy={cy + 0.9} r={pipRadius} fill="rgba(0, 0, 0, 0.28)" />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={pipRadius}
+            fill={pipFill}
+            stroke={isSix ? '#E8B63E' : isAce ? '#FFE29A' : 'none'}
+            strokeWidth={isSix ? '0.95' : isAce ? '0.85' : '0'}
+          />
           <circle
             cx={cx - pipRadius * 0.3}
             cy={cy - pipRadius * 0.3}
-            r={pipRadius * 0.3}
+            r={pipRadius * 0.28}
             fill="#ffffff"
-            opacity="0.8"
+            opacity="0.82"
           />
         </g>
       ))}
