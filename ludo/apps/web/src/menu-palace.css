@@ -1227,3 +1227,111 @@ dialog.palace-menu-modal-card::backdrop {
   border: 1.5px solid rgba(255, 255, 255, 0.72);
   box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.35);
 }
+
+/* Live Courtyard + Pawn Finish Diorama Preview inside SettingsModal */
+.palace-live-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1.2px solid rgba(242, 196, 90, 0.42);
+  background: linear-gradient(135deg, rgba(12, 29, 58, 0.88), rgba(7, 17, 36, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 224, 146, 0.16);
+}
+
+.palace-preview-tiles {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 22px);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 7px;
+  background: rgba(5, 12, 24, 0.72);
+  border: 1px solid rgba(242, 196, 90, 0.35);
+  flex-shrink: 0;
+}
+
+.palace-preview-cell {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1.4px solid;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.palace-preview-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.palace-preview-kicker {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(246, 200, 84, 0.78);
+}
+
+.palace-preview-meta strong {
+  font-size: 0.78rem;
+  color: #fff6dc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.palace-preview-pawn {
+  width: 28px;
+  height: 36px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+}
+
+.palace-preview-pawn.skin-gemstone svg {
+  filter: saturate(1.4) contrast(1.16) drop-shadow(0 0 6px rgba(255, 255, 255, 0.45));
+}
+
+.palace-preview-pawn.skin-brass svg {
+  filter: sepia(0.28) saturate(1.22) brightness(1.06);
+}
+
+.palace-preview-pawn.skin-pearl svg {
+  filter: brightness(1.18) saturate(0.84) drop-shadow(0 0 6px rgba(255, 250, 232, 0.52));
+}
+
+/* Shimmer highlight across Daily Quest Progress Bars */
+@keyframes questBarSheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.profile-quest-progress-fill {
+  position: relative;
+  overflow: hidden;
+}
+
+.profile-quest-progress-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: questBarSheen 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-quest-progress-fill::after {
+    animation: none !important;
+    display: none;
+  }
+}

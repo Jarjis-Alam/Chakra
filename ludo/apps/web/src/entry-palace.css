@@ -649,3 +649,22 @@ dialog.entry-palace-modal-card::backdrop {
     grid-template-columns: 1fr;
   }
 }
+
+@keyframes entryMandalaDrift {
+  from {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  to {
+    transform: translateX(-50%) rotate(360deg);
+  }
+}
+
+.entry-palace-mandala-bg {
+  animation: entryMandalaDrift 68s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-palace-mandala-bg {
+    animation: none !important;
+  }
+}

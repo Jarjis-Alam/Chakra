@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { AudioEngine } from './AudioEngine';
+import type { BoardThemeId } from './board/palette';
 import { LobbyCrownSvg, LobbyJharokhaFrame, LobbyPalaceBackdrop } from './LobbyArtwork';
 import { PlayerAvatar } from './PlayerAvatar';
 import {
@@ -52,6 +53,7 @@ export interface VictoryPodiumProps {
   winningTeam?: 0 | 1 | null;
   scores?: number[];
   awards?: VictoryAward[];
+  boardTheme?: BoardThemeId;
   onRematch: () => void;
   onToggleReady?: () => void;
   onLeave: () => void;
@@ -178,6 +180,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
   winningTeam = null,
   scores,
   awards,
+  boardTheme = 'ivory',
   onRematch,
   onToggleReady,
   onLeave,
@@ -227,7 +230,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
 
   return (
     <div className="victory-screen">
-      <LobbyPalaceBackdrop />
+      <LobbyPalaceBackdrop boardTheme={boardTheme} />
 
       <div className="victory-confetti-layer" aria-hidden="true">
         {[...Array(24)].map((_, i) => (
@@ -247,6 +250,8 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
         <div className="victory-jharokha-shell">
           <LobbyJharokhaFrame apexVariant="diamond" idPrefix="victory" />
           <div className="victory-chamber-confetti" aria-hidden="true">
+            <span className="victory-firework fw-left" />
+            <span className="victory-firework fw-right" />
             {[...Array(10)].map((_, i) => (
               <span
                 key={i}
@@ -291,6 +296,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
 
             <div className="victory-stage" data-winner-color={firstPlayer?.color || 'yellow'}>
               <VictoryStageFloorSvg />
+              <div className="victory-champion-beam" aria-hidden="true" />
               <div className="victory-winner-halo" aria-hidden="true" />
               <div className="victory-rays" aria-hidden="true" />
               <div className="victory-stage-glow" aria-hidden="true" />

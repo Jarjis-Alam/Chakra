@@ -2345,7 +2345,55 @@
 
   .match-palace-screen .game-screen-wrapper.match-palace-shell,
   .match-palace-screen .dice-settle-ring,
-  .match-palace-screen .dice-pedestal-shadow.is-airborne {
+  .match-palace-screen .dice-pedestal-shadow.is-airborne,
+  .board-corner-rosette {
     animation: none !important;
   }
+}
+
+/* Unified Match Backdrop Chromatics & Active-Turn Corner Frame Beacons */
+.match-palace-bg-layer[data-board-theme='midnight'] .match-palace-silhouette {
+  filter: hue-rotate(6deg) saturate(1.12) brightness(0.92);
+}
+
+.match-palace-bg-layer[data-board-theme='sandstone'] .match-palace-silhouette {
+  filter: sepia(0.32) hue-rotate(-28deg) saturate(1.25);
+}
+
+.match-palace-bg-layer[data-board-theme='jade'] .match-palace-silhouette {
+  filter: hue-rotate(-36deg) saturate(1.18);
+}
+
+@keyframes cornerRosetteBeacon {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.13);
+  }
+}
+
+.match-palace-screen[data-active-seat='red'] .board-corner-rosette.ro-tl {
+  filter: drop-shadow(0 0 12px rgba(237, 57, 69, 0.92)) drop-shadow(0 0 4px #ffe399);
+  animation: cornerRosetteBeacon 1.9s ease-in-out infinite;
+}
+
+.match-palace-screen[data-active-seat='green'] .board-corner-rosette.ro-tr {
+  filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.92)) drop-shadow(0 0 4px #ffe399);
+  animation: cornerRosetteBeacon 1.9s ease-in-out infinite;
+}
+
+.match-palace-screen[data-active-seat='yellow'] .board-corner-rosette.ro-br {
+  filter: drop-shadow(0 0 12px rgba(245, 185, 36, 0.95)) drop-shadow(0 0 4px #fff6d1);
+  animation: cornerRosetteBeacon 1.9s ease-in-out infinite;
+}
+
+.match-palace-screen[data-active-seat='blue'] .board-corner-rosette.ro-bl {
+  filter: drop-shadow(0 0 12px rgba(59, 130, 246, 0.94)) drop-shadow(0 0 4px #ffe399);
+  animation: cornerRosetteBeacon 1.9s ease-in-out infinite;
+}
+
+.match-palace-screen.reduced-motion .board-corner-rosette {
+  animation: none !important;
 }

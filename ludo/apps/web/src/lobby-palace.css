@@ -1268,3 +1268,136 @@
     animation: none !important;
   }
 }
+
+/* Unified Theme Chambers across Lobby Backdrop & Twilights */
+.game-master-backdrop:has(.lobby-page-root[data-board-theme='midnight']),
+.lobby-page-root[data-board-theme='midnight'] {
+  background:
+    radial-gradient(ellipse 92% 72% at 50% 22%, rgba(24, 54, 114, 0.72) 0%, rgba(9, 18, 42, 0.92) 56%, rgba(4, 9, 22, 0.99) 100%),
+    #040916;
+}
+
+.game-master-backdrop:has(.lobby-page-root[data-board-theme='sandstone']),
+.lobby-page-root[data-board-theme='sandstone'] {
+  background:
+    radial-gradient(ellipse 92% 72% at 50% 24%, rgba(96, 36, 36, 0.72) 0%, rgba(46, 17, 22, 0.9) 56%, rgba(22, 8, 12, 0.99) 100%),
+    #16080c;
+}
+
+.game-master-backdrop:has(.lobby-page-root[data-board-theme='jade']),
+.lobby-page-root[data-board-theme='jade'] {
+  background:
+    radial-gradient(ellipse 92% 72% at 50% 24%, rgba(16, 72, 56, 0.74) 0%, rgba(8, 36, 30, 0.9) 56%, rgba(4, 18, 15, 0.99) 100%),
+    #04120f;
+}
+
+.lobby-palace-bg-layer[data-board-theme='midnight'] .lobby-twilight-wash {
+  background:
+    radial-gradient(ellipse 38% 72% at 8% 92%, rgba(56, 114, 214, 0.28) 0%, transparent 78%),
+    radial-gradient(ellipse 40% 74% at 92% 92%, rgba(99, 102, 241, 0.26) 0%, transparent 78%);
+}
+
+.lobby-palace-bg-layer[data-board-theme='sandstone'] .lobby-twilight-wash {
+  background:
+    radial-gradient(ellipse 38% 72% at 8% 92%, rgba(224, 96, 62, 0.36) 0%, transparent 78%),
+    radial-gradient(ellipse 40% 74% at 92% 92%, rgba(244, 146, 64, 0.38) 0%, transparent 78%);
+}
+
+.lobby-palace-bg-layer[data-board-theme='jade'] .lobby-twilight-wash {
+  background:
+    radial-gradient(ellipse 38% 72% at 8% 92%, rgba(22, 160, 118, 0.34) 0%, transparent 78%),
+    radial-gradient(ellipse 40% 74% at 92% 92%, rgba(52, 211, 153, 0.28) 0%, transparent 78%);
+}
+
+/* Hanging Mughal Arch Lanterns, Seat Arrival Glow & Live Pawn-Finish Badge */
+@keyframes lobbyLanternSway {
+  0%,
+  100% {
+    transform: rotate(-2.4deg);
+  }
+  50% {
+    transform: rotate(2.4deg);
+  }
+}
+
+.lobby-arch-lantern {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: lobbyLanternSway 4.8s ease-in-out infinite;
+}
+
+.lobby-lantern-right {
+  animation-delay: -2.4s;
+}
+
+.lobby-seat-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lobby-seat-pawn-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  width: 22px;
+  height: 28px;
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72));
+}
+
+.lobby-seat-pawn-badge.skin-gemstone svg {
+  filter: saturate(1.38) contrast(1.16) drop-shadow(0 0 5px rgba(255, 255, 255, 0.45));
+}
+
+.lobby-seat-pawn-badge.skin-brass svg {
+  filter: sepia(0.28) saturate(1.22) brightness(1.06);
+}
+
+.lobby-seat-pawn-badge.skin-pearl svg {
+  filter: brightness(1.18) saturate(0.84) drop-shadow(0 0 6px rgba(255, 250, 232, 0.55));
+}
+
+@keyframes lobbySeatArrive {
+  0% {
+    box-shadow: 0 0 0 4px rgba(255, 224, 128, 0.55), 0 8px 24px rgba(246, 185, 43, 0.42);
+  }
+  100% {
+    box-shadow: inset 0 1px 0 rgba(255, 228, 174, 0.24), 0 6px 18px rgba(4, 10, 22, 0.44);
+  }
+}
+
+.lobby-page-root .master-slot-card.occupied.lobby-seat-arrive {
+  animation: lobbySeatArrive 0.65s ease-out both;
+}
+
+@keyframes lobbySwapTargetPulse {
+  0%,
+  100% {
+    outline-color: rgba(255, 211, 78, 0.55);
+  }
+  50% {
+    outline-color: rgba(255, 236, 156, 0.98);
+  }
+}
+
+.lobby-page-root .master-slot-card.is-swap-target {
+  animation: lobbySwapTargetPulse 1.3s ease-in-out infinite;
+}
+
+.lobby-page-root.reduced-motion .lobby-arch-lantern,
+.lobby-page-root.reduced-motion .master-slot-card.occupied.lobby-seat-arrive,
+.lobby-page-root.reduced-motion .master-slot-card.is-swap-target {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-arch-lantern,
+  .lobby-page-root .master-slot-card.occupied.lobby-seat-arrive,
+  .lobby-page-root .master-slot-card.is-swap-target {
+    animation: none !important;
+  }
+}

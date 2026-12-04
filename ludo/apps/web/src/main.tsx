@@ -84,6 +84,7 @@ import {
   LobbySlotMandalaSvg,
   LobbyUsersSvg,
 } from './LobbyArtwork';
+import { VictoryMughalPawnSvg } from './VictoryArtwork';
 import {
   EntryDividerLotusSvg,
   EntryDoubleDiceSvg,
@@ -4024,8 +4025,9 @@ function App() {
           className={`lobby-page-root ${reducedMotion ? 'reduced-motion' : ''} ${resolvedLobbyRules.mode === 'team' ? 'is-team-mode' : ''
             }`}
           data-board-theme={boardTheme}
+          data-pawn-skin={pawnSkin}
         >
-          <LobbyPalaceBackdrop />
+          <LobbyPalaceBackdrop boardTheme={boardTheme} />
           {renderHeader()}
           <div className="lobby-container">
             <div className="lobby-jharokha-shell">
@@ -4089,9 +4091,9 @@ function App() {
                     const isSwapTarget = isLobbyHost && swapSourceSeat !== null && swapSourceSeat !== seat;
                     return (
                       <div
-                        key={seat}
+                        key={`${seat}-${player?.id || 'vacant'}`}
                         data-seat-color={SEAT_COLOR_ORDER[seat] || 'blue'}
-                        className={`royal-slot-card master-slot-card ${player ? 'occupied' : 'vacant is-invite-clickable'
+                        className={`royal-slot-card master-slot-card ${player ? 'occupied lobby-seat-arrive' : 'vacant is-invite-clickable'
                           } ${isSwapSource ? 'is-swap-source' : ''} ${isSwapTarget ? 'is-swap-target' : ''}`}
                         onClick={
                           isSwapTarget
@@ -4103,13 +4105,25 @@ function App() {
                       >
                         <LobbySlotMandalaSvg />
                         {player ? (
-                          <PlayerAvatar
-                            seat={seat}
-                            name={player.name}
-                            avatarId={player.avatarId}
-                            size={50}
-                            isHost={false}
-                          />
+                          <div className="lobby-seat-avatar-wrap">
+                            <PlayerAvatar
+                              seat={seat}
+                              name={player.name}
+                              avatarId={player.avatarId}
+                              size={50}
+                              isHost={false}
+                            />
+                            <span
+                              className={`lobby-seat-pawn-badge skin-${pawnSkin}`}
+                              title={`${PAWN_SKIN_OPTIONS.find((s) => s.id === pawnSkin)?.label || 'Pawn'} finish`}
+                              aria-hidden="true"
+                            >
+                              <VictoryMughalPawnSvg
+                                color={SEAT_COLOR_ORDER[seat] || 'blue'}
+                                uid={`lobby-seat-${seat}`}
+                              />
+                            </span>
+                          </div>
                         ) : (
                           <div className="slot-empty-avatar" aria-hidden="true">
                             <span>{isSwapTarget ? '⇄' : '+'}</span>
@@ -4452,7 +4466,10 @@ function App() {
     }));
 
     return (
-      <main className={`victory-page-root ${reducedMotion ? 'reduced-motion' : ''}`}>
+      <main
+        className={`victory-page-root ${reducedMotion ? 'reduced-motion' : ''}`}
+        data-board-theme={boardTheme}
+      >
         {renderHeader()}
         <VictoryPodium
           roomCode={snapshot.roomCode}
@@ -4469,6 +4486,7 @@ function App() {
           winningTeam={snapshot.winningTeam ?? null}
           scores={snapshot.scores}
           awards={snapshot.awards}
+          boardTheme={boardTheme}
           onRematch={rematch}
           onToggleReady={toggleRematchReady}
           onLeave={leave}

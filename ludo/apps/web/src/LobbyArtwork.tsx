@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import type { BoardThemeId } from './board/palette';
 
 /** Crown lotus bud perched at the apex of the Jharokha arch frame. */
 const LobbyCrownLotusSvg: React.FC<{ x: number; y: number }> = ({ x, y }) => (
@@ -10,6 +11,30 @@ const LobbyCrownLotusSvg: React.FC<{ x: number; y: number }> = ({ x, y }) => (
     <path d="M42 2 C31 15 31 30 42 40 C53 30 53 15 42 2 Z" fill="#E33E2B" stroke="#FFE8A6" strokeWidth="1.7" />
     <path d="M42 10 C37 19 37 28 42 35 C47 28 47 19 42 10 Z" fill="#FAD058" opacity="0.88" />
     <path d="M42 32 L48 38 L42 44 L36 38 Z" fill="#FAD058" stroke="#081629" strokeWidth="1.4" />
+  </g>
+);
+
+/** Decorative hanging Mughal pierced-brass lantern suspended from Jharokha arch cusp. */
+const LobbyHangingLanternSvg: React.FC<{ x: number; y: number; side: 'left' | 'right' }> = ({
+  x,
+  y,
+  side,
+}) => (
+  <g transform={`translate(${x}, ${y})`}>
+    <g className={`lobby-arch-lantern lobby-lantern-${side}`}>
+      <line x1="0" y1="0" x2="0" y2="18" stroke="#E8B63E" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="0" cy="18" r="2.2" fill="#FFE694" />
+      <path d="M-6 24 L0 19 L6 24 Z" fill="#D89820" stroke="#081629" strokeWidth="1" />
+      <path
+        d="M-7 24 C-10 31 -9 40 0 46 C9 40 10 31 7 24 Z"
+        fill="#1D3E6A"
+        stroke="#F4C24D"
+        strokeWidth="1.4"
+      />
+      <ellipse cx="0" cy="34" rx="4.2" ry="6.5" fill="#FDE078" opacity="0.88" />
+      <ellipse cx="0" cy="34" rx="8.5" ry="10.5" fill="#FBBF24" opacity="0.2" />
+      <path d="M-4 45 H4 L0 52 Z" fill="#D89820" />
+    </g>
   </g>
 );
 
@@ -67,6 +92,9 @@ export const LobbyJharokhaFrame: React.FC<{ apexVariant?: 'lotus' | 'diamond'; i
   const botY = h - 10;
   const br = isCompact ? 22 : 28;
   const span = w - padX * 2;
+  const lanternLeftX = padX + span * (isCompact ? 0.068 : 0.088);
+  const lanternRightX = w - padX - span * (isCompact ? 0.068 : 0.088);
+  const lanternY = shoulderY - (shoulderY - peakY) * 0.42;
 
   const buildArchPath = (inset: number): string => {
     const lx = padX + inset;
@@ -162,6 +190,13 @@ export const LobbyJharokhaFrame: React.FC<{ apexVariant?: 'lotus' | 'diamond'; i
         <path d={outerArch} stroke={`url(#${goldId})`} strokeWidth={isCompact ? 3 : 3.4} strokeLinejoin="round" />
         <path d={innerArch} stroke="#E4AF48" strokeOpacity="0.48" strokeWidth="1.15" strokeLinejoin="round" />
 
+        {!isCompact && (
+          <>
+            <LobbyHangingLanternSvg x={lanternLeftX} y={lanternY} side="left" />
+            <LobbyHangingLanternSvg x={lanternRightX} y={lanternY} side="right" />
+          </>
+        )}
+
         {/* Apex crest */}
         {apexVariant === 'diamond' ? (
           <VictoryApexDiamondSvg x={cx} y={peakY - 2} />
@@ -195,9 +230,9 @@ const LobbyCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '
   </svg>
 );
 
-/** Midnight twilight palace backdrop: jali lattice, side mandalas, domes & date palms, glowing sunset orb, and floral corners. */
-export const LobbyPalaceBackdrop: React.FC = () => (
-  <div className="lobby-palace-bg-layer" aria-hidden="true">
+/** Midnight or theme-matched twilight palace backdrop: jali lattice, side mandalas, domes & date palms, glowing sunset orb, and floral corners. */
+export const LobbyPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = ({ boardTheme = 'ivory' }) => (
+  <div className="lobby-palace-bg-layer" data-board-theme={boardTheme} aria-hidden="true">
     {/* Subtle sapphire horizon sunset wash on lower left & right */}
     <div className="lobby-twilight-wash" />
 

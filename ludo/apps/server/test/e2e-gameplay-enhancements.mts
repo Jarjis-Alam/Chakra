@@ -382,6 +382,8 @@ async function testVictoryAwardsAndDailyQuestClaim(browser: Browser) {
     assert.ok((await p1.locator('.victory-award-chip').count()) >= 1, 'Expected at least 1 match award chip');
     assert.ok((await p1.locator('.confetti-particle.particle-petal').count()) >= 1, 'Expected golden lotus petal confetti');
     assert.equal(await p1.locator('.victory-stage .victory-winner-halo').count(), 1);
+    assert.equal(await p1.locator('.victory-stage .victory-champion-beam').count(), 1);
+    assert.equal(await p1.locator('.victory-chamber-confetti .victory-firework').count(), 2);
     assert.equal(await p1.locator('.victory-stage .victory-stage-spark').count(), 4);
     assert.equal(await p1.locator('.victory-stage').getAttribute('data-winner-color'), 'red');
 
@@ -453,10 +455,14 @@ async function testVisualUpgradesLive(browser: Browser) {
     // Lobby style swatch strip + twinkling starfield + Team 2v2 rim indicator + zero overflow
     await page.waitForSelector('.lobby-style-strip .lobby-style-chip', { timeout: 5000 });
     assert.equal(await page.locator('.lobby-starfield .lobby-star').count(), 6);
+    assert.equal(await page.locator('.lobby-jharokha-frame-layer .lobby-arch-lantern').count(), 2);
+    assert.equal(await page.locator('.master-slot-card.occupied .lobby-seat-pawn-badge').count(), 2);
     assert.equal(await page.locator('.lobby-style-strip .lobby-style-chip').count(), 8);
     await page.locator('.lobby-style-strip .lobby-style-chip', { hasText: 'Royal Jade' }).click();
     await page.locator('.lobby-style-strip .lobby-style-chip', { hasText: 'Mother of Pearl' }).click();
     assert.equal(await page.locator('.lobby-page-root').getAttribute('data-board-theme'), 'jade');
+    assert.equal(await page.locator('.lobby-page-root').getAttribute('data-pawn-skin'), 'pearl');
+    assert.equal(await page.locator('.lobby-palace-bg-layer').getAttribute('data-board-theme'), 'jade');
     await page.locator('.lobby-mode-pill', { hasText: 'Team 2v2' }).click();
     await page.waitForSelector('.lobby-page-root.is-team-mode', { timeout: 3000 });
     await page.locator('.lobby-mode-pill', { hasText: 'Classic Ludo' }).click();
@@ -508,9 +514,17 @@ async function testVisualUpgradesLive(browser: Browser) {
     await page.waitForFunction(
       () => {
         const frameTheme = document.querySelector('.ludo-arena-frame')?.getAttribute('data-board-theme');
+        const preview = document.querySelector('.palace-live-preview');
         const bState = (window as any).__LUDO_BOARD__?.state();
         const stars = document.querySelectorAll('.match-shooting-stars .shooting-star').length;
-        return frameTheme === 'midnight' && bState?.boardTheme === 'midnight' && bState?.pawnSkin === 'gemstone' && stars === 2;
+        return (
+          frameTheme === 'midnight' &&
+          preview?.getAttribute('data-board-theme') === 'midnight' &&
+          preview?.getAttribute('data-pawn-skin') === 'gemstone' &&
+          bState?.boardTheme === 'midnight' &&
+          bState?.pawnSkin === 'gemstone' &&
+          stars === 2
+        );
       },
       null,
       { timeout: 5000 }
@@ -528,8 +542,14 @@ async function testVisualUpgradesLive(browser: Browser) {
     await page.locator('.palace-swatch-btn', { hasText: 'Royal Brass' }).click();
     await page.waitForFunction(
       () => {
+        const preview = document.querySelector('.palace-live-preview');
         const bState = (window as any).__LUDO_BOARD__?.state();
-        return bState?.boardTheme === 'sandstone' && bState?.pawnSkin === 'brass';
+        return (
+          preview?.getAttribute('data-board-theme') === 'sandstone' &&
+          preview?.getAttribute('data-pawn-skin') === 'brass' &&
+          bState?.boardTheme === 'sandstone' &&
+          bState?.pawnSkin === 'brass'
+        );
       },
       null,
       { timeout: 5000 }

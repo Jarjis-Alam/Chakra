@@ -203,8 +203,13 @@ export class BoardScene {
   private pawnLayer = new Container();
   private fxLayer = new Container();
   private previewGraphic = new Graphics();
+  private previewGhostSprite: Sprite | null = null;
+  private previewGhostBaseY = 0;
+  private previewGhostScaleX = 1;
+  private previewGhostScaleY = 1;
   private trailGraphic = new Graphics();
   private centerProgressGraphic = new Graphics();
+  private centreOrbitGraphic = new Graphics();
   private tacticalOverlayGraphic = new Graphics();
   private stackBadges: Array<{ container: Container; bg: Graphics; label: Text }> = [];
   private badges: Array<{ container: Container; bg: Graphics; label: Text; seat: number }> = [];
@@ -234,6 +239,9 @@ export class BoardScene {
   private callouts: CalloutEffect[] = [];
   private afterimages: AfterimageEffect[] = [];
   private pulse = 0;
+  private captureImpulseMs = 0;
+  private rootCenterX = 0;
+  private rootCenterY = 0;
   private keyboardIndex = -1;
   private lockedUntil = 0;
   private lastActivation = 0;
@@ -457,6 +465,8 @@ export class BoardScene {
     this.callouts = [];
     this.afterimages = [];
     this.stackBadges = [];
+    this.previewGhostSprite = null;
+    this.captureImpulseMs = 0;
     this.lastCenterProgressKey = '';
     this.lastTacticalOverlayKey = '';
     this.lastMoveTrail = null;
@@ -488,6 +498,7 @@ export class BoardScene {
     this.pawns.forEach((pawn) => {
       pawn.sprite.texture = this.pawnTextures[pawn.seat] ?? this.pawnTextures[0];
     });
+    this.updateLandingPreview();
     oldTextures.forEach((tex) => tex.destroy(true));
   }
 
@@ -942,6 +953,34 @@ export class BoardScene {
     this.previewGraphic.eventMode = 'none';
     this.overlayLayer.addChild(this.previewGraphic);
 
+    this.previewGhostSprite = new Sprite(this.pawnTextures[0]);
+    this.previewGhostSprite.anchor.set(0.5);
+    this.previewGhostSprite.visible = false;
+    this.previewGhostSprite.eventMode = 'none';
+    this.overlayLayer.addChild(this.previewGhostSprite);
+
+    this.centreOrbitGraphic = new Graphics();
+    this.centreOrbitGraphic.position.set(BOARD_DESIGN / 2, BOARD_DESIGN / 2);
+    this.centreOrbitGraphic.eventMode = 'none';
+    this.centreOrbitGraphic.alpha = 0.62;
+    this.centreOrbitGraphic.circle(0, 0, 57).stroke({ width: 1.6, color: 0xf4c24d, alpha: 0.42 });
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i * Math.PI * 2) / 12;
+      const rIn = i % 3 === 0 ? 53 : 56;
+      const rOut = i % 3 === 0 ? 64 : 61;
+      this.centreOrbitGraphic
+        .moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn)
+        .lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut)
+        .stroke({ width: i % 3 === 0 ? 2.4 : 1.5, color: 0xffe596, alpha: 0.78, cap: 'round' });
+      if (i % 3 === 0) {
+        this.centreOrbitGraphic.circle(Math.cos(a) * 67, Math.sin(a) * 67, 2.4).fill({
+          color: 0xffd54f,
+          alpha: 0.88,
+        });
+      }
+    }
+    this.overlayLayer.addChild(this.centreOrbitGraphic);
+
     this.stackBadges = [];
     for (let i = 0; i < 16; i += 1) {
       const container = new Container();
@@ -1221,12 +1260,14 @@ export class BoardScene {
         this.previewGraphic.clear();
         this.previewGraphic.visible = false;
       }
+      if (this.previewGhostSprite) this.previewGhostSprite.visible = false;
       return;
     }
 
     const cur = state.tokens[previewPawn.seat]?.[previewPawn.token];
     if (!cur) {
       this.previewGraphic.visible = false;
+      if (this.previewGhostSprite) this.previewGhostSprite.visible = false;
       return;
     }
 
@@ -1258,6 +1299,7 @@ export class BoardScene {
     const dest = outcome?.destination ?? previewTokenDestination(cur, dice, state.rules);
     if (!dest) {
       this.previewGraphic.visible = false;
+      if (this.previewGhostSprite) this.previewGhostSprite.visible = false;
       return;
     }
 
@@ -1335,10 +1377,25 @@ export class BoardScene {
     g.circle(tx, ty, 38).fill({ color, alpha: isCapture ? 0.24 : 0.16 });
     g.circle(tx, ty, 38).stroke({ width: 5.5, color, alpha: 0.94 });
     // Translucent landing ghost silhouette for crisp spatial projection
-    g.circle(tx, ty, 19)
-      .fill({ color: previewSeatColor, alpha: 0.42 })
-      .stroke({ width: 2.5, color: 0xfff8e6, alpha: 0.85 });
-    g.circle(tx, ty, 5.5).fill({ color: 0xffffff, alpha: 0.78 });
+    if (this.previewGhostSprite) {
+      const ghostTex = this.pawnTextures[previewPawn.seat] ?? this.pawnTextures[0];
+      const sizes = this.pawnSizes();
+      const targetSize = (isGoal ? sizes.goal : sizes.track) * 0.92;
+      const ghostHeight = targetSize / PAWN_TEXTURE_ASPECT;
+      this.previewGhostSprite.texture = ghostTex;
+      this.previewGhostScaleX = (ghostHeight * PAWN_TEXTURE_ASPECT) / Math.max(1, ghostTex.width);
+      this.previewGhostScaleY = ghostHeight / Math.max(1, ghostTex.height);
+      this.previewGhostSprite.scale.set(this.previewGhostScaleX, this.previewGhostScaleY);
+      this.previewGhostBaseY = ty - 6;
+      this.previewGhostSprite.position.set(tx, this.previewGhostBaseY);
+      this.previewGhostSprite.alpha = isCapture ? 0.66 : 0.54;
+      this.previewGhostSprite.visible = true;
+    } else {
+      g.circle(tx, ty, 19)
+        .fill({ color: previewSeatColor, alpha: 0.42 })
+        .stroke({ width: 2.5, color: 0xfff8e6, alpha: 0.85 });
+      g.circle(tx, ty, 5.5).fill({ color: 0xffffff, alpha: 0.78 });
+    }
 
     if (isCapture) {
       // Tactical crosshair ticks indicating guaranteed elimination target
@@ -1741,9 +1798,13 @@ export class BoardScene {
         this.spawnRing(end.x, end.y, attackerGlow, 680, 2.85);
         this.spawnRing(end.x, end.y, 0xff4356, 520, 2.1);
         this.spawnCaptureBurst(end.x, end.y);
+        this.spawnScorchEmblem(end.x, end.y);
         this.spawnArenaFlash(end.x, end.y, 0xffdf80);
         this.spawnParticles(end.x, end.y, 0xffd34e, 16, 175);
         this.spawnCallout(end.x, end.y - 30, 'CAPTURED!', 0xdc2626, 0xffffff);
+        if (!this.state?.reducedMotion && !prefersReducedMotion()) {
+          this.captureImpulseMs = 115;
+        }
       } else if (flight.goalFx) {
         this.spawnRing(end.x, end.y, 0xffd76a, 800, 2.45);
         this.spawnRing(end.x, end.y, seatStyle(flight.seat).glow, 620, 1.8);
@@ -1949,6 +2010,31 @@ export class BoardScene {
     }
 
     const pulseSin = Math.sin(this.pulse * 3.1);
+    const reduced = !!this.state?.reducedMotion || prefersReducedMotion();
+    if (!reduced) {
+      this.centreOrbitGraphic.rotation = this.pulse * 0.26;
+    }
+    if (this.previewGhostSprite?.visible) {
+      const floatOff = reduced ? 0 : -5 * (0.5 + 0.5 * pulseSin);
+      const pulseRatio = reduced ? 1 : 1 + 0.045 * (0.5 + 0.5 * pulseSin);
+      this.previewGhostSprite.y = this.previewGhostBaseY + floatOff;
+      this.previewGhostSprite.scale.set(
+        this.previewGhostScaleX * pulseRatio,
+        this.previewGhostScaleY * pulseRatio
+      );
+    }
+    if (this.captureImpulseMs > 0 && !reduced) {
+      this.captureImpulseMs = Math.max(0, this.captureImpulseMs - delta);
+      const decay = this.captureImpulseMs / 115;
+      const shakeX = Math.sin(this.pulse * 88) * 5.2 * decay;
+      const shakeY = Math.cos(this.pulse * 72) * 3.8 * decay;
+      this.root.position.set(this.rootCenterX + shakeX, this.rootCenterY + shakeY);
+    } else if (
+      this.rootCenterX > 0 &&
+      (this.root.position.x !== this.rootCenterX || this.root.position.y !== this.rootCenterY)
+    ) {
+      this.root.position.set(this.rootCenterX, this.rootCenterY);
+    }
     this.activeYardRings.forEach((ring) => {
       if (ring.visible) ring.alpha = 0.72 + 0.24 * (0.5 + 0.5 * pulseSin);
     });
@@ -2323,6 +2409,24 @@ export class BoardScene {
     this.ensureTicker();
   }
 
+  /** Persistent fading crimson-gold scorch emblem stamped briefly onto capture square. */
+  private spawnScorchEmblem(x: number, y: number): void {
+    if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    const emblem = new Graphics();
+    emblem.circle(0, 0, 42).stroke({ width: 4, color: 0xff4356, alpha: 0.72 });
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      emblem
+        .moveTo(Math.cos(a) * 18, Math.sin(a) * 18)
+        .lineTo(Math.cos(a) * 44, Math.sin(a) * 44)
+        .stroke({ width: 3.5, color: 0xffd54f, alpha: 0.82, cap: 'round' });
+    }
+    emblem.position.set(x, y);
+    this.fxLayer.addChild(emblem);
+    this.effects.push({ graphic: emblem, elapsed: 0, duration: 760, scaleTo: 1.48 });
+    this.ensureTicker();
+  }
+
   /** Fast translucent impact highlight over key captures and center-goal arrivals. */
   private spawnArenaFlash(x: number, y: number, color: number): void {
     if (this.state?.reducedMotion || prefersReducedMotion()) return;
@@ -2476,7 +2580,9 @@ export class BoardScene {
     this.app.renderer.resize(bounds.width, bounds.height, resolution);
 
     const boardPx = Math.min(bounds.width, bounds.height) / (1 + CANVAS_MARGIN * 2);
-    this.root.position.set(bounds.width / 2, bounds.height / 2);
+    this.rootCenterX = bounds.width / 2;
+    this.rootCenterY = bounds.height / 2;
+    this.root.position.set(this.rootCenterX, this.rootCenterY);
     this.root.scale.set(boardPx / BOARD_DESIGN);
     this.renderNow();
   }

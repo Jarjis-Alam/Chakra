@@ -19,6 +19,7 @@ import {
   PalaceSpeakerIcon,
   PalaceVolumeIcon,
 } from './EntryModalArtwork';
+import { VictoryMughalPawnSvg } from './VictoryArtwork';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -255,10 +256,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         )}
 
-        {/* Setting 7: Palace Vault — Board Material & Pawn Finish */}
-        {(onChangeBoardTheme || onChangePawnSkin) && (
-          <div className="setting-row setting-row-stacked palace-cosmetic-row">
-            {onChangeBoardTheme && (
+        {/* Setting 7: Palace Vault — Live Preview + Board Material & Pawn Finish */}
+        {(onChangeBoardTheme || onChangePawnSkin) && (() => {
+          const activeTheme = resolveBoardTheme(boardTheme);
+          const activeSkinId = resolvePawnSkin(pawnSkin);
+          const activeSkinOpt = PAWN_SKIN_OPTIONS.find((s) => s.id === activeSkinId) || PAWN_SKIN_OPTIONS[0];
+          return (
+            <div className="setting-row setting-row-stacked palace-cosmetic-row">
+              <div
+                className="palace-live-preview"
+                data-board-theme={activeTheme.id}
+                data-pawn-skin={activeSkinId}
+                aria-label={`Live preview: ${activeTheme.label} with ${activeSkinOpt.label} pawns`}
+              >
+                <div className="palace-preview-tiles" aria-hidden="true">
+                  <span
+                    className="palace-preview-cell"
+                    style={{ background: activeTheme.ivoryTop, borderColor: activeTheme.seam }}
+                  />
+                  <span
+                    className="palace-preview-cell is-star"
+                    style={{
+                      background: activeTheme.safeCore,
+                      borderColor: activeTheme.seam,
+                      color: activeTheme.safeStar,
+                    }}
+                  >
+                    ★
+                  </span>
+                  <span
+                    className="palace-preview-cell"
+                    style={{ background: activeTheme.ivory, borderColor: activeTheme.seam }}
+                  />
+                </div>
+                <div className="palace-preview-meta">
+                  <span className="palace-preview-kicker">LIVE PALACE VAULT PREVIEW</span>
+                  <strong>{activeTheme.label} · {activeSkinOpt.label}</strong>
+                </div>
+                <div className={`palace-preview-pawn skin-${activeSkinId}`} aria-hidden="true">
+                  <VictoryMughalPawnSvg color="red" crowned uid="settings-vault" />
+                </div>
+              </div>
+              {onChangeBoardTheme && (
               <div className="palace-cosmetic-group">
                 <span className="setting-label">Board Material</span>
                 <div className="palace-cosmetic-swatches" role="radiogroup" aria-label="Board theme">
@@ -310,8 +349,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
             )}
-          </div>
-        )}
+            </div>
+          );
+        })()}
 
         {/* Setting 6: Leave Match Table (only shown while inside a room) */}
         {inRoom && (
