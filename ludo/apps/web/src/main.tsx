@@ -34,7 +34,7 @@ import {
   type BoardThemeId,
   type PawnSkinId,
 } from './board/palette';
-import { DiceCube3D, DiceRoller } from './DiceRoller';
+import { DiceCube3D, DiceRoller, useDiceSettleWaveKey } from './DiceRoller';
 import { ShareModal } from './ShareModal';
 import { SettingsModal } from './SettingsModal';
 import { ActivityFeed, ActivityItem } from './ActivityFeed';
@@ -669,6 +669,8 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
   const isUrgent = turnTimeLeft <= 5 && turnTimeLeft > 0;
   const canRoll = isMyTurn && dice === null && !rolling && !isMoving;
   const currentDiceValue = dice ?? displayDice ?? 6;
+  const settleWaveKey = useDiceSettleWaveKey(rolling, reducedMotion);
+  const isSixSettled = !rolling && dice === 6;
 
   let contextMessage = '';
   let contextType = 'normal';
@@ -728,6 +730,13 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
           )}
 
           <span className={`dice-pedestal-shadow ${rolling ? 'is-airborne' : ''}`} aria-hidden="true" />
+          {settleWaveKey > 0 && !reducedMotion && (
+            <span
+              key={settleWaveKey}
+              className={`dice-settle-ring ${isSixSettled ? 'is-six-wave' : ''}`}
+              aria-hidden="true"
+            />
+          )}
 
           <button
             type="button"
@@ -3086,11 +3095,35 @@ function App() {
     const infoTitle = infoSheet ? infoTitleMap[infoSheet] : 'How to Play';
 
     const hasClaimableQuest = dailyQuests.some((q) => q.completed && !q.claimed);
+    const activeSkinOpt = PAWN_SKIN_OPTIONS.find((opt) => opt.id === pawnSkin) ?? PAWN_SKIN_OPTIONS[0];
+    const cycleHomePawnSkin = () => {
+      const idx = PAWN_SKIN_OPTIONS.findIndex((opt) => opt.id === pawnSkin);
+      const next = PAWN_SKIN_OPTIONS[(idx + 1) % PAWN_SKIN_OPTIONS.length];
+      if (next) changePawnSkin(next.id);
+    };
+
+    const handleHomePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+      if (reducedMotion || e.pointerType === 'touch') return;
+      const el = e.currentTarget;
+      const nx = ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 2;
+      const ny = ((e.clientY / Math.max(1, window.innerHeight)) - 0.5) * 2;
+      el.style.setProperty('--hx', nx.toFixed(3));
+      el.style.setProperty('--hy', ny.toFixed(3));
+    };
 
     return (
       <GameBackground>
-        <main className={`rv-home ${reducedMotion ? 'reduced-motion' : ''}`} data-board-theme={boardTheme}>
-          <HomeScenicBackdrop />
+        <main
+          className={`rv-home ${reducedMotion ? 'reduced-motion' : ''}`}
+          data-board-theme={boardTheme}
+          data-pawn-skin={pawnSkin}
+          onPointerMove={handleHomePointerMove}
+          onPointerLeave={(e) => {
+            e.currentTarget.style.setProperty('--hx', '0');
+            e.currentTarget.style.setProperty('--hy', '0');
+          }}
+        >
+          <HomeScenicBackdrop boardTheme={boardTheme} />
 
           {/* Header Bar: Profile Chip (left) + Framed Utility Icons (right) */}
           <header className="home-header">
@@ -3281,6 +3314,17 @@ function App() {
                   <span>{opt.label.split(' ')[0]}</span>
                 </button>
               ))}
+              <span className="home-chamber-divider" aria-hidden="true" />
+              <button
+                type="button"
+                className="home-chamber-pill home-pawn-skin-pill"
+                onClick={cycleHomePawnSkin}
+                title={`Cycle Pawn Finish (Current: ${activeSkinOpt.label})`}
+                aria-label={`Pawn finish ${activeSkinOpt.label}, tap to cycle`}
+              >
+                <span className="home-chamber-dot is-diamond" style={{ backgroundColor: activeSkinOpt.swatch }} aria-hidden="true" />
+                <span>{activeSkinOpt.label.split(' ').pop()}</span>
+              </button>
             </div>
 
             <div className="home-cta-row rv-cta-row">

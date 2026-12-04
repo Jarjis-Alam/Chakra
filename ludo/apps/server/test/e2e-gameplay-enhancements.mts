@@ -152,6 +152,7 @@ async function testPassAndPlayWithUndo(browser: Browser) {
     });
 
     await waitForLegalPawn(page, 0, 0);
+    await page.waitForSelector('.dice-elevated-stage .dice-settle-ring.is-six-wave', { state: 'attached', timeout: 3000 });
     await tapPawn(page, 0, 0);
     await waitForPawn(page, 0, 0, { kind: 'path', progress: 0 });
     await waitForBoardIdle(page);
@@ -426,12 +427,20 @@ async function testVisualUpgradesLive(browser: Browser) {
     assert.equal(await page.locator('.home-centerpiece .home-mote').count(), 5);
     assert.equal(await page.locator('.home-palace-horizon .home-sunbeams').count(), 1);
     assert.equal(await page.locator('.home-centerpiece-svg .hc-court-orbit').count(), 1);
-    assert.equal(await page.locator('.home-chamber-strip .home-chamber-pill').count(), 4);
+    assert.equal(await page.locator('.home-chamber-strip .home-chamber-pill:not(.home-pawn-skin-pill)').count(), 4);
+    assert.equal(await page.locator('.home-chamber-strip .home-pawn-skin-pill').count(), 1);
     await page.locator('.home-centerpiece-svg .hc-die').click({ force: true });
     await page.waitForSelector('.home-centerpiece-svg .hc-court-shockwave', { timeout: 3000 });
+    await page.waitForSelector('.home-centerpiece-svg .hc-piece.is-wave-hopping', { timeout: 3000 });
+    assert.equal(await page.locator('.home-centerpiece-svg .hc-piece.is-wave-hopping').count(), 4);
     await page.locator('.home-chamber-strip .home-chamber-pill', { hasText: 'Midnight' }).click();
     assert.equal(await page.locator('.home-centerpiece').getAttribute('data-board-theme'), 'midnight');
+    assert.equal(await page.locator('main.rv-home').getAttribute('data-board-theme'), 'midnight');
+    assert.equal(await page.locator('.home-palace-horizon .home-midnight-stars').count(), 1);
     await page.locator('.home-chamber-strip .home-chamber-pill', { hasText: 'Ivory' }).click();
+    await page.locator('.home-chamber-strip .home-pawn-skin-pill').click();
+    assert.equal(await page.locator('.home-centerpiece').getAttribute('data-pawn-skin'), 'gemstone');
+    assert.equal(await page.locator('main.rv-home').getAttribute('data-pawn-skin'), 'gemstone');
     await page.locator('.home-centerpiece-svg .hc-pawn-red').click({ force: true });
     await page.waitForSelector('.home-centerpiece-svg .hc-pawn-red.is-hopping', { timeout: 3000 });
 

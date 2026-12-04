@@ -73,6 +73,20 @@
   animation: elimTileFlash 0.36s 0.16s ease-out both;
 }
 
+.elim-shatter-ring {
+  position: absolute;
+  left: 21%;
+  top: 39%;
+  width: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 218, 96, 0.92);
+  box-shadow: 0 0 22px rgba(255, 198, 60, 0.72), inset 0 0 12px rgba(255, 218, 96, 0.32);
+  z-index: 2;
+  pointer-events: none;
+  animation: elimShatterExpand 0.58s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 .elim-burst {
   position: absolute;
   left: 34%;
@@ -103,6 +117,17 @@
 .elim-home-portal svg {
   width: 100%;
   height: 100%;
+}
+
+.elim-home-portal::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  opacity: 0;
+  pointer-events: none;
+  animation: elimPortalBeacon 0.9s 0.32s ease-out infinite;
 }
 
 .elim-home-portal.portal-red {
@@ -158,6 +183,32 @@
   transform-origin: center center;
   animation: elimPawnKnock 1.35s 0.24s cubic-bezier(0.22, 0.8, 0.3, 1) both;
 }
+
+.elim-victim-stars {
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  width: 48px;
+  height: 18px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 8;
+  animation: elimDazeOrbit 0.85s linear infinite;
+}
+
+.elim-daze-star {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: #ffe98a;
+  border-radius: 1.5px;
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px rgba(255, 212, 74, 0.9);
+}
+
+.elim-daze-star.s1 { left: 2px; top: 5px; }
+.elim-daze-star.s2 { left: 20px; top: 0; width: 9px; height: 9px; background: #fff8db; }
+.elim-daze-star.s3 { right: 2px; top: 6px; width: 7px; height: 7px; }
 
 /* Lower Crowned Mughal Cartouche + Sapphire Pill Caption */
 .elim-caption {
@@ -403,11 +454,51 @@
   }
 }
 
+@keyframes elimShatterExpand {
+  0% {
+    opacity: 0.95;
+    transform: perspective(220px) rotateX(56deg) scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(220px) rotateX(56deg) scale(1.95);
+  }
+}
+
+@keyframes elimPortalBeacon {
+  0% {
+    opacity: 0.78;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.52);
+  }
+}
+
+@keyframes elimDazeOrbit {
+  0% {
+    transform: translateX(-50%) rotate(-8deg);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-3px) rotate(10deg);
+  }
+  100% {
+    transform: translateX(-50%) rotate(-8deg);
+  }
+}
+
 /* Reduced motion: clean immediate hero frame without rapid motion */
 .elim-reduced,
 .elim-reduced * {
   animation: none !important;
   opacity: 1 !important;
+}
+
+.elim-reduced .elim-shatter-ring,
+.elim-reduced .elim-victim-stars,
+.elim-reduced .elim-home-portal::after {
+  display: none !important;
 }
 
 .elim-reduced .elim-victim {

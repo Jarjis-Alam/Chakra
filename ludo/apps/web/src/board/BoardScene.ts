@@ -149,6 +149,13 @@ type CalloutEffect = {
   duration: number;
 };
 
+type AfterimageEffect = {
+  sprite: Sprite;
+  elapsed: number;
+  duration: number;
+  startAlpha: number;
+};
+
 const FALLBACK_PAWN_SIZES: PawnSizes = { track: 38, cluster: 24, base: 52, goal: 22 };
 const COMPACT_PAWN_SIZES: PawnSizes = { track: 36, cluster: 24, base: 46, goal: 22 };
 const REFERENCE_BOARD_PX = 540;
@@ -225,6 +232,7 @@ export class BoardScene {
   private effects: Effect[] = [];
   private particles: Particle[] = [];
   private callouts: CalloutEffect[] = [];
+  private afterimages: AfterimageEffect[] = [];
   private pulse = 0;
   private keyboardIndex = -1;
   private lockedUntil = 0;
@@ -335,11 +343,18 @@ export class BoardScene {
     this.threatened = this.computeThreatened();
     this.applyPawnState();
 
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    const reduced = next.reducedMotion || prefersReducedMotion() || isHidden;
+
     if (!previous) {
       this.lastTokens = next.tokens;
       this.layoutResting();
       this.renderNow();
       return;
+    }
+
+    if (previous.currentPlayer !== next.currentPlayer && next.currentPlayer >= 0 && !reduced) {
+      this.spawnRing(BOARD_DESIGN / 2, BOARD_DESIGN / 2, seatStyle(next.currentPlayer).glow, 560, 1.85);
     }
 
     if (!next.isMoving) {
@@ -359,8 +374,6 @@ export class BoardScene {
 
     this.lockedUntil = 0;
 
-    const isHidden = typeof document !== 'undefined' && document.hidden;
-    const reduced = next.reducedMotion || prefersReducedMotion() || isHidden;
     if (this.flight) {
       if (isHidden) {
         this.finishFlight();
@@ -442,6 +455,7 @@ export class BoardScene {
     this.effects = [];
     this.particles = [];
     this.callouts = [];
+    this.afterimages = [];
     this.stackBadges = [];
     this.lastCenterProgressKey = '';
     this.lastTacticalOverlayKey = '';
@@ -856,6 +870,7 @@ export class BoardScene {
     for (let seat = 0; seat < 4; seat += 1) {
       const veil = new Graphics();
       veil.visible = false;
+      veil.eventMode = 'none';
       this.overlayLayer.addChild(veil);
       this.inactiveVeils.push(veil);
     }
@@ -899,6 +914,7 @@ export class BoardScene {
           .stroke({ width: 3.5, color: 0xfff3c4, alpha: 0.9, cap: 'round', join: 'round' });
       });
       ring.visible = false;
+      ring.eventMode = 'none';
       this.overlayLayer.addChild(ring);
       this.activeYardRings.push(ring);
     }
@@ -1680,18 +1696,23 @@ export class BoardScene {
       const squash = sample.u > 0.86 ? Math.sin(Math.PI * ((sample.u - 0.86) / 0.14)) : 0;
       const launchScale =
         flight.launchScale === 1 ? 1 : flight.launchScale + (1 - flight.launchScale) * eased;
+      const pFrom = flight.points[sample.segment] ?? sample;
+      const pTo = flight.points[Math.min(flight.points.length - 1, sample.segment + 1)] ?? sample;
+      const segDx = pTo.x - pFrom.x;
+      const leanDir = Math.abs(segDx) > 4 ? Math.sign(segDx) : 0;
       view.sprite.position.set(
         sample.x,
         sample.y - arc * flight.hop
       );
+      view.sprite.rotation = leanDir * 0.14 * arc;
       view.shadow.position.set(sample.x, sample.y + flight.targetSize * 0.34);
       const shadowFactor = Math.max(0.55, 1 - 0.38 * arc);
       view.shadow.scale.set(view.shadowScaleX * shadowFactor, view.shadowScaleY * shadowFactor);
       view.shadow.alpha = Math.max(0.18, 1 - 0.65 * arc);
       view.shadow.visible = true;
       view.sprite.scale.set(
-        view.baseScaleX * (1 + 0.05 * squash + 0.02 * arc) * launchScale,
-        view.baseScaleY * (1 - 0.07 * squash + 0.03 * arc) * launchScale
+        view.baseScaleX * (1 + 0.06 * squash + 0.02 * arc) * launchScale,
+        view.baseScaleY * (1 - 0.08 * squash + 0.04 * arc) * launchScale
       );
       if (sample.segment > flight.lastSegment) {
         flight.lastSegment = sample.segment;
@@ -1700,6 +1721,7 @@ export class BoardScene {
           const stepPt = flight.points[sample.segment];
           if (stepPt) {
             this.spawnStepRipple(stepPt.x, stepPt.y, seatStyle(flight.seat).glow);
+            this.spawnAfterimage(view, stepPt.x, stepPt.y);
           }
         }
       }
@@ -1707,6 +1729,7 @@ export class BoardScene {
       flight.landed = true;
       const end = flight.points[flight.points.length - 1];
       view.sprite.position.set(end.x, end.y);
+      view.sprite.rotation = 0;
       view.sprite.scale.set(view.baseScaleX, view.baseScaleY);
       view.shadow.position.set(end.x, end.y + flight.targetSize * 0.34);
       view.shadow.scale.set(view.shadowScaleX, view.shadowScaleY);
@@ -1728,6 +1751,13 @@ export class BoardScene {
         this.spawnArenaFlash(end.x, end.y, 0xffe490);
         this.spawnParticles(end.x, end.y, 0xffd76a, 16, 170);
         this.spawnCallout(end.x, end.y - 28, 'HOME +1', 0xf6b92b, 0x0e2744);
+        const homeCount = (flight.targetTokens[flight.seat] || []).filter(
+          (tok) => tok.kind === 'home' && tok.progress >= 6
+        ).length;
+        if (homeCount >= 4) {
+          this.spawnRing(BOARD_DESIGN / 2, BOARD_DESIGN / 2, 0xffd34e, 920, 2.8);
+          this.spawnParticles(BOARD_DESIGN / 2, BOARD_DESIGN / 2, 0xffd34e, 20, 210);
+        }
       } else if (flight.mode === 'deploy') {
         this.spawnRing(end.x, end.y, seatStyle(flight.seat).glow, 520, 1.85);
         this.spawnParticles(end.x, end.y, seatStyle(flight.seat).glow, 9, 115);
@@ -1737,6 +1767,20 @@ export class BoardScene {
           this.spawnParticles(end.x, end.y, 0xffe485, 8, 95);
           this.spawnCallout(end.x, end.y - 26, 'SAFE ★', 0x15803d, 0xf0fdf4);
         }
+      }
+    } else {
+      // Elastic settle overshoot + capture recoil right after landing frame
+      const settleAge = t - flight.moveDuration;
+      if (settleAge >= 0 && settleAge < 90) {
+        const u = settleAge / 90;
+        const bounce = Math.sin(Math.PI * u);
+        const impactBoost = flight.capture ? 0.14 : 0.09;
+        view.sprite.scale.set(
+          view.baseScaleX * (1 + impactBoost * bounce),
+          view.baseScaleY * (1 - impactBoost * bounce)
+        );
+      } else {
+        view.sprite.scale.set(view.baseScaleX, view.baseScaleY);
       }
     }
 
@@ -1750,7 +1794,7 @@ export class BoardScene {
         const progress = Math.min(1, ct / capture.duration);
         const eased = 1 - Math.pow(1 - progress, 2);
         const sample = samplePath(capture.points, capture.lengths, capture.total, eased);
-        const knockArc = Math.sin(Math.PI * progress) * 145;
+        const knockArc = Math.sin(Math.PI * progress) * 182;
         capturedView.sprite.position.set(sample.x, sample.y - knockArc);
         capturedView.shadow.position.set(sample.x, sample.y + flight.targetSize * 0.34);
         const capShadowFactor = Math.max(0.5, 1 - 0.45 * Math.sin(Math.PI * progress));
@@ -1891,6 +1935,19 @@ export class BoardScene {
       });
     }
 
+    if (this.afterimages.length > 0) {
+      this.afterimages = this.afterimages.filter((ghost) => {
+        ghost.elapsed += delta;
+        const progress = Math.min(1, ghost.elapsed / ghost.duration);
+        ghost.sprite.alpha = ghost.startAlpha * (1 - progress);
+        if (progress >= 1) {
+          ghost.sprite.destroy();
+          return false;
+        }
+        return true;
+      });
+    }
+
     const pulseSin = Math.sin(this.pulse * 3.1);
     this.activeYardRings.forEach((ring) => {
       if (ring.visible) ring.alpha = 0.72 + 0.24 * (0.5 + 0.5 * pulseSin);
@@ -1914,6 +1971,7 @@ export class BoardScene {
       pawn.shadow.alpha = Math.max(0.55, 1 + bob / 45);
       pawn.glow.visible = true;
       pawn.glow.position.set(pawn.restX, pawn.restY + bob * 0.5);
+      pawn.glow.rotation = pawn.legal ? this.pulse * 1.35 : 0;
       pawn.glow.alpha = pawn.legal || pawn.selected ? 0.34 + 0.24 * (0.5 + 0.5 * pulseSin) : 0.3;
       pawn.glow.tint = pawn.legal || pawn.selected ? 0xffc83d : 0xff5b6b;
     });
@@ -1945,6 +2003,7 @@ export class BoardScene {
       this.effects.length === 0 &&
       this.particles.length === 0 &&
       this.callouts.length === 0 &&
+      this.afterimages.length === 0 &&
       !this.lastMoveTrail &&
       !this.needsPulse()
     ) {
@@ -2340,6 +2399,25 @@ export class BoardScene {
     this.ensureTicker();
   }
 
+  /** Lightweight fading comet silhouette spawned behind fast multi-cell hops. */
+  private spawnAfterimage(view: PawnView, x: number, y: number): void {
+    if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    if (this.afterimages.length >= 6) {
+      const oldest = this.afterimages.shift();
+      oldest?.sprite.destroy();
+    }
+    const ghost = new Sprite(view.sprite.texture);
+    ghost.anchor.set(0.5, 0.8);
+    ghost.position.set(x, y);
+    ghost.scale.set(view.baseScaleX * 0.94, view.baseScaleY * 0.94);
+    ghost.tint = seatStyle(view.seat).glow;
+    ghost.alpha = 0.42;
+    ghost.eventMode = 'none';
+    this.fxLayer.addChild(ghost);
+    this.afterimages.push({ sprite: ghost, elapsed: 0, duration: 240, startAlpha: 0.42 });
+    this.ensureTicker();
+  }
+
   private ensureTicker(): void {
     if (this.disposed || !this.ready) return;
     if (typeof document !== 'undefined' && document.hidden) return;
@@ -2358,6 +2436,7 @@ export class BoardScene {
       this.effects.length > 0 ||
       this.particles.length > 0 ||
       this.callouts.length > 0 ||
+      this.afterimages.length > 0 ||
       this.lastMoveTrail ||
       this.needsPulse()
     ) {

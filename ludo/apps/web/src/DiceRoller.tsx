@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { AudioEngine } from './AudioEngine';
 import { DiceLotusMandalaAura, MatchMiniDieSvg } from './BoardOrnamentFrame';
 
@@ -256,6 +256,27 @@ export const MiniDiceCube: React.FC<{ value: number }> = ({ value }) => {
   );
 };
 
+/** Tracks completed rolls so dice stages can trigger a transient settle wave. */
+export function useDiceSettleWaveKey(rolling: boolean, reducedMotion: boolean): number {
+  const [settleWaveKey, setSettleWaveKey] = useState(0);
+  const wasRollingRef = useRef(false);
+
+  useEffect(() => {
+    if (rolling) {
+      wasRollingRef.current = true;
+      return;
+    }
+    if (wasRollingRef.current) {
+      wasRollingRef.current = false;
+      if (!reducedMotion) {
+        setSettleWaveKey((k) => k + 1);
+      }
+    }
+  }, [rolling, reducedMotion]);
+
+  return settleWaveKey;
+}
+
 /**
  * Desktop & Tablet Royal Dice Tray component featuring elevated violet stage,
  * tactile 3D ivory dice cube, and golden-yellow primary action button.
@@ -275,6 +296,7 @@ export const DiceRoller: React.FC<DiceRollerProps> = ({
   streakCue = null,
 }) => {
   const [displayVal, setDisplayVal] = useState<number>(value || 6);
+  const settleWaveKey = useDiceSettleWaveKey(rolling, reducedMotion);
 
   useEffect(() => {
     if (rolling) {
@@ -312,6 +334,13 @@ export const DiceRoller: React.FC<DiceRollerProps> = ({
         </div>
 
         <span className={`dice-pedestal-shadow ${rolling ? 'is-airborne' : ''}`} aria-hidden="true" />
+        {settleWaveKey > 0 && !reducedMotion && (
+          <span
+            key={settleWaveKey}
+            className={`dice-settle-ring ${isSixRolled ? 'is-six-wave' : ''}`}
+            aria-hidden="true"
+          />
+        )}
 
         {/* Tactile Ivory 3D Perspective 6-Sided Cube Button */}
         <button

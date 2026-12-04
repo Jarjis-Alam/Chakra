@@ -196,13 +196,91 @@ const TopCenterArchSvg: React.FC = () => (
   </svg>
 );
 
+const SCENIC_PALETTES: Record<
+  BoardThemeId,
+  {
+    skyTop: string;
+    skyMid: string;
+    skyBot: string;
+    floorTop: string;
+    floorMid: string;
+    floorBot: string;
+    palaceTop: string;
+    palaceBot: string;
+    archGlow: string;
+    gridStroke: string;
+    cloudFill: string;
+    beamFill: string;
+  }
+> = {
+  ivory: {
+    skyTop: '#FFF9EB',
+    skyMid: '#FBF0D9',
+    skyBot: '#F6E3BE',
+    floorTop: '#F8E7C8',
+    floorMid: '#FBF0DB',
+    floorBot: '#F5E1BB',
+    palaceTop: '#F1D1AA',
+    palaceBot: '#F7E3C6',
+    archGlow: '#FDE8B0',
+    gridStroke: '#E5C69A',
+    cloudFill: '#F5DFBE',
+    beamFill: '#FFE8A8',
+  },
+  midnight: {
+    skyTop: '#0A152B',
+    skyMid: '#102140',
+    skyBot: '#162C54',
+    floorTop: '#13274A',
+    floorMid: '#0F203E',
+    floorBot: '#09142A',
+    palaceTop: '#1A345E',
+    palaceBot: '#112546',
+    archGlow: '#F7C948',
+    gridStroke: '#4D7DB8',
+    cloudFill: '#1D3763',
+    beamFill: '#6BA4E8',
+  },
+  sandstone: {
+    skyTop: '#FFF0E6',
+    skyMid: '#F8DACE',
+    skyBot: '#EFC2B0',
+    floorTop: '#F1C6B3',
+    floorMid: '#F7D7C7',
+    floorBot: '#E9B39D',
+    palaceTop: '#DEA18B',
+    palaceBot: '#EABCAE',
+    archGlow: '#FFD99B',
+    gridStroke: '#CE8C76',
+    cloudFill: '#F6D1C2',
+    beamFill: '#FFD59E',
+  },
+  jade: {
+    skyTop: '#EEFBF4',
+    skyMid: '#DCF3E7',
+    skyBot: '#C5E8D6',
+    floorTop: '#C9EBD8',
+    floorMid: '#E2F6EB',
+    floorBot: '#B7E0CA',
+    palaceTop: '#9ECDB6',
+    palaceBot: '#C2E3D2',
+    archGlow: '#FDEAA8',
+    gridStroke: '#6CA98C',
+    cloudFill: '#CEEBD9',
+    beamFill: '#D4FCE2',
+  },
+};
+
 /**
- * Full-bleed parchment palace backdrop with responsive Desktop & Mobile horizons:
- * both viewports show faint apricot Mughal domes, clouds, bushes, leafy side stems,
- * courtyard floor with perspective grid, corner mandalas, and mobile top notch.
+ * Full-bleed palace backdrop responsive to active boardTheme across Desktop & Mobile horizons:
+ * domes, clouds, bushes, drifting sky birds, leafy side stems, perspective grid, and corner mandalas.
  */
-export const HomeScenicBackdrop: React.FC = () => (
-  <div className="home-scenic-layer" aria-hidden="true">
+export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = ({
+  boardTheme = 'ivory',
+}) => {
+  const pal = SCENIC_PALETTES[boardTheme] ?? SCENIC_PALETTES.ivory;
+  return (
+  <div className="home-scenic-layer" data-board-theme={boardTheme} aria-hidden="true">
     {/* Desktop Scenic Horizon (16:10 / 16:9 framing) */}
     <svg
       className="home-palace-horizon home-palace-desktop"
@@ -212,18 +290,18 @@ export const HomeScenicBackdrop: React.FC = () => (
     >
       <defs>
         <radialGradient id="homeParchmentGlowD" cx="50%" cy="38%" r="65%">
-          <stop offset="0%" stopColor="#FFF9EB" />
-          <stop offset="58%" stopColor="#FBF0D9" />
-          <stop offset="100%" stopColor="#F6E3BE" />
+          <stop offset="0%" stopColor={pal.skyTop} />
+          <stop offset="58%" stopColor={pal.skyMid} />
+          <stop offset="100%" stopColor={pal.skyBot} />
         </radialGradient>
         <linearGradient id="homeFloorGradD" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#F8E7C8" />
-          <stop offset="45%" stopColor="#FBF0DB" />
-          <stop offset="100%" stopColor="#F5E1BB" />
+          <stop offset="0%" stopColor={pal.floorTop} />
+          <stop offset="45%" stopColor={pal.floorMid} />
+          <stop offset="100%" stopColor={pal.floorBot} />
         </linearGradient>
         <linearGradient id="palaceSilhouetteD" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#F1D1AA" />
-          <stop offset="100%" stopColor="#F7E3C6" />
+          <stop offset="0%" stopColor={pal.palaceTop} />
+          <stop offset="100%" stopColor={pal.palaceBot} />
         </linearGradient>
       </defs>
 
@@ -231,20 +309,37 @@ export const HomeScenicBackdrop: React.FC = () => (
 
       {/* Warm Celestial Palace Sunbeams fanning across the courtyard sky */}
       <g className="home-sunbeams" opacity="0.22">
-        <polygon points="720,60 440,560 560,560" fill="#FFE8A8" />
-        <polygon points="720,60 660,560 780,560" fill="#FFF4CC" />
-        <polygon points="720,60 880,560 1000,560" fill="#FFE8A8" />
+        <polygon points="720,60 440,560 560,560" fill={pal.beamFill} />
+        <polygon points="720,60 660,560 780,560" fill={pal.skyTop} />
+        <polygon points="720,60 880,560 1000,560" fill={pal.beamFill} />
       </g>
 
-      {/* Soft cream clouds */}
-      <g fill="#F5DFBE" opacity="0.72">
+      {boardTheme === 'midnight' && (
+        <g className="home-midnight-stars" fill="#FFE79A">
+          <circle cx="260" cy="112" r="2" opacity="0.7" />
+          <circle cx="468" cy="84" r="1.6" opacity="0.6" />
+          <circle cx="615" cy="148" r="1.8" opacity="0.55" />
+          <circle cx="842" cy="130" r="1.9" opacity="0.62" />
+          <circle cx="1010" cy="88" r="1.7" opacity="0.68" />
+          <circle cx="1220" cy="122" r="2.1" opacity="0.75" />
+        </g>
+      )}
+
+      {/* Distant gliding royal swiftlet silhouettes across upper twilight sky */}
+      <g className="home-sky-birds" stroke={pal.palaceTop} strokeWidth="2.2" strokeLinecap="round" fill="none" opacity="0.65">
+        <path d="M480 156 Q489 148 498 156 Q507 148 516 156" />
+        <path d="M930 144 Q938 137 946 144 Q954 137 962 144" />
+      </g>
+
+      {/* Soft horizon clouds */}
+      <g fill={pal.cloudFill} opacity="0.72">
         <path className="home-cloud-left" d="M128 242 H286 C294 242 298 232 291 226 C284 220 272 221 264 223 C257 206 238 197 220 202 C208 205 198 214 192 222 C182 217 167 219 158 228 C149 225 135 228 128 242 Z" />
         <path className="home-cloud-right" d="M1125 224 H1310 C1319 224 1323 212 1315 206 C1306 199 1292 201 1283 204 C1274 185 1252 176 1231 182 C1217 186 1207 195 1200 205 C1189 199 1173 202 1164 211 C1153 208 1134 212 1125 224 Z" />
       </g>
 
       {/* Left Palace Cluster */}
       <g fill="url(#palaceSilhouetteD)" opacity="0.9">
-        <path d="M300 226 L300 245 M294 234 H306" stroke="#EDCAA0" strokeWidth="3" strokeLinecap="round" />
+        <path d="M300 226 L300 245 M294 234 H306" stroke={pal.palaceTop} strokeWidth="3" strokeLinecap="round" />
         <path d="M238 352 C238 294 268 258 300 244 C332 258 362 294 362 352 Z" />
         <rect x="228" y="348" width="144" height="150" rx="2" />
         <path d="M174 300 C174 275 188 258 202 250 C216 258 230 275 230 300 Z" />
@@ -255,16 +350,16 @@ export const HomeScenicBackdrop: React.FC = () => (
         <rect x="370" y="346" width="76" height="152" />
         <path d="M84 374 C84 352 98 340 112 332 C126 340 140 352 140 374 Z" />
         <rect x="70" y="372" width="84" height="126" />
-        <g fill="#F8E7CD">
-          <path d="M276 462 V412 C276 394 300 382 300 382 C300 382 324 394 324 412 V462 Z" fill="#FDE8B0" />
-          <path d="M188 462 V420 C188 406 202 397 202 397 C202 397 216 406 216 420 V462 Z" fill="#FDE8B0" />
-          <path d="M394 462 V426 C394 415 408 408 408 408 C408 408 422 415 422 426 V462 Z" fill="#FDE8B0" />
+        <g fill={pal.archGlow} fillOpacity={boardTheme === 'midnight' ? 0.55 : 0.92}>
+          <path d="M276 462 V412 C276 394 300 382 300 382 C300 382 324 394 324 412 V462 Z" />
+          <path d="M188 462 V420 C188 406 202 397 202 397 C202 397 216 406 216 420 V462 Z" />
+          <path d="M394 462 V426 C394 415 408 408 408 408 C408 408 422 415 422 426 V462 Z" />
         </g>
       </g>
 
       {/* Right Palace Cluster */}
       <g fill="url(#palaceSilhouetteD)" opacity="0.9">
-        <path d="M1140 226 L1140 245 M1134 234 H1146" stroke="#EDCAA0" strokeWidth="3" strokeLinecap="round" />
+        <path d="M1140 226 L1140 245 M1134 234 H1146" stroke={pal.palaceTop} strokeWidth="3" strokeLinecap="round" />
         <path d="M1078 352 C1078 294 1108 258 1140 244 C1172 258 1202 294 1202 352 Z" />
         <rect x="1068" y="348" width="144" height="150" rx="2" />
         <path d="M1210 300 C1210 275 1224 258 1238 250 C1252 258 1266 275 1266 300 Z" />
@@ -275,10 +370,10 @@ export const HomeScenicBackdrop: React.FC = () => (
         <rect x="994" y="346" width="76" height="152" />
         <path d="M1300 374 C1300 352 1314 340 1328 332 C1342 340 1356 352 1356 374 Z" />
         <rect x="1286" y="372" width="84" height="126" />
-        <g fill="#F8E7CD">
-          <path d="M1116 462 V412 C1116 394 1140 382 1140 382 C1140 382 1164 394 1164 412 V462 Z" fill="#FDE8B0" />
-          <path d="M1224 462 V420 C1224 406 1238 397 1238 397 C1238 397 1252 406 1252 420 V462 Z" fill="#FDE8B0" />
-          <path d="M1018 462 V426 C1018 415 1032 408 1032 408 C1032 408 1046 415 1046 426 V462 Z" fill="#FDE8B0" />
+        <g fill={pal.archGlow} fillOpacity={boardTheme === 'midnight' ? 0.55 : 0.92}>
+          <path d="M1116 462 V412 C1116 394 1140 382 1140 382 C1140 382 1164 394 1164 412 V462 Z" />
+          <path d="M1224 462 V420 C1224 406 1238 397 1238 397 C1238 397 1252 406 1252 420 V462 Z" />
+          <path d="M1018 462 V426 C1018 415 1032 408 1032 408 C1032 408 1046 415 1046 426 V462 Z" />
         </g>
       </g>
 
@@ -292,8 +387,8 @@ export const HomeScenicBackdrop: React.FC = () => (
 
       {/* Courtyard floor ellipse with perspective checkerboard grid */}
       <path d="M0 512 Q720 448 1440 512 L1440 900 L0 900 Z" fill="url(#homeFloorGradD)" />
-      <path d="M0 512 Q720 448 1440 512" stroke="#E5C9A0" strokeWidth="2.5" fill="none" />
-      <g stroke="#E5C69A" strokeWidth="1.4" opacity="0.45">
+      <path d="M0 512 Q720 448 1440 512" stroke={pal.gridStroke} strokeWidth="2.5" fill="none" />
+      <g stroke={pal.gridStroke} strokeWidth="1.4" opacity="0.45">
         <line x1="720" y1="450" x2="-120" y2="680" />
         <line x1="720" y1="450" x2="120" y2="760" />
         <line x1="720" y1="450" x2="360" y2="840" />
@@ -305,7 +400,7 @@ export const HomeScenicBackdrop: React.FC = () => (
       </g>
     </svg>
 
-    {/* Mobile Portrait Scenic Horizon (matches portrait reference domes, clouds & bushes) */}
+    {/* Mobile Portrait Scenic Horizon */}
     <svg
       className="home-palace-horizon home-palace-mobile"
       viewBox="0 0 430 932"
@@ -314,37 +409,37 @@ export const HomeScenicBackdrop: React.FC = () => (
     >
       <defs>
         <radialGradient id="homeParchmentGlowM" cx="50%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#FFF9EB" />
-          <stop offset="60%" stopColor="#FBF0D9" />
-          <stop offset="100%" stopColor="#F6E3BE" />
+          <stop offset="0%" stopColor={pal.skyTop} />
+          <stop offset="60%" stopColor={pal.skyMid} />
+          <stop offset="100%" stopColor={pal.skyBot} />
         </radialGradient>
         <linearGradient id="homeFloorGradM" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#F8E7C8" />
-          <stop offset="50%" stopColor="#FBF0DB" />
-          <stop offset="100%" stopColor="#F5E1BB" />
+          <stop offset="0%" stopColor={pal.floorTop} />
+          <stop offset="50%" stopColor={pal.floorMid} />
+          <stop offset="100%" stopColor={pal.floorBot} />
         </linearGradient>
         <linearGradient id="palaceSilhouetteM" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#F1D1AA" />
-          <stop offset="100%" stopColor="#F7E3C6" />
+          <stop offset="0%" stopColor={pal.palaceTop} />
+          <stop offset="100%" stopColor={pal.palaceBot} />
         </linearGradient>
       </defs>
 
       <rect width="430" height="932" fill="url(#homeParchmentGlowM)" />
 
       {/* Soft portrait clouds */}
-      <g fill="#F5DFBE" opacity="0.72">
+      <g fill={pal.cloudFill} opacity="0.72">
         <path className="home-cloud-left" d="M18 202 H98 C102 202 104 196 100 193 C96 190 90 191 86 192 C82 183 72 179 62 182 C55 184 50 189 47 193 C41 190 33 192 29 196 C24 195 20 197 18 202 Z" />
         <path className="home-cloud-right" d="M330 210 H416 C420 210 422 204 418 201 C414 198 407 199 402 200 C398 190 387 185 376 188 C369 190 364 195 360 200 C354 197 346 199 342 203 C337 202 332 205 330 210 Z" />
       </g>
 
       {/* Symmetrical Left Palace peeking behind Red/Blue pawns */}
       <g fill="url(#palaceSilhouetteM)" opacity="0.9">
-        <path d="M88 264 L88 276 M84 270 H92" stroke="#EDCAA0" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M88 264 L88 276 M84 270 H92" stroke={pal.palaceTop} strokeWidth="2.2" strokeLinecap="round" />
         <path d="M56 332 C56 300 72 280 88 274 C104 280 120 300 120 332 Z" />
         <rect x="52" y="330" width="72" height="106" />
         <path d="M22 310 C22 296 30 286 38 282 C46 286 54 296 54 310 Z" />
         <rect x="20" y="309" width="36" height="127" />
-        <g fill="#F8E7CD">
+        <g fill={pal.archGlow} fillOpacity={boardTheme === 'midnight' ? 0.55 : 0.92}>
           <path d="M74 416 V382 C74 372 88 365 88 365 C88 365 102 372 102 382 V416 Z" />
           <path d="M31 416 V390 C31 382 38 377 38 377 C38 377 45 382 45 390 V416 Z" />
         </g>
@@ -352,12 +447,12 @@ export const HomeScenicBackdrop: React.FC = () => (
 
       {/* Symmetrical Right Palace peeking behind Yellow/Green pawns */}
       <g fill="url(#palaceSilhouetteM)" opacity="0.9">
-        <path d="M342 264 L342 276 M338 270 H346" stroke="#EDCAA0" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M342 264 L342 276 M338 270 H346" stroke={pal.palaceTop} strokeWidth="2.2" strokeLinecap="round" />
         <path d="M310 332 C310 300 326 280 342 274 C358 280 374 300 374 332 Z" />
         <rect x="306" y="330" width="72" height="106" />
         <path d="M376 310 C376 296 384 286 392 282 C400 286 408 296 408 310 Z" />
         <rect x="374" y="309" width="36" height="127" />
-        <g fill="#F8E7CD">
+        <g fill={pal.archGlow} fillOpacity={boardTheme === 'midnight' ? 0.55 : 0.92}>
           <path d="M328 416 V382 C328 372 342 365 342 365 C342 365 356 372 356 382 V416 Z" />
           <path d="M385 416 V390 C385 382 392 377 392 377 C392 377 399 382 399 390 V416 Z" />
         </g>
@@ -373,8 +468,8 @@ export const HomeScenicBackdrop: React.FC = () => (
 
       {/* Curved Courtyard Floor */}
       <path d="M0 444 Q215 412 430 444 L430 932 L0 932 Z" fill="url(#homeFloorGradM)" />
-      <path d="M0 444 Q215 412 430 444" stroke="#E5C9A0" strokeWidth="2.2" fill="none" />
-      <g stroke="#E5C69A" strokeWidth="1.2" opacity="0.45">
+      <path d="M0 444 Q215 412 430 444" stroke={pal.gridStroke} strokeWidth="2.2" fill="none" />
+      <g stroke={pal.gridStroke} strokeWidth="1.2" opacity="0.45">
         <line x1="215" y1="414" x2="-40" y2="560" />
         <line x1="215" y1="414" x2="70" y2="620" />
         <line x1="215" y1="414" x2="360" y2="620" />
@@ -414,7 +509,8 @@ export const HomeScenicBackdrop: React.FC = () => (
     {/* Mobile-only centered top scalloped notch */}
     <TopCenterArchSvg />
   </div>
-);
+  );
+};
 
 /**
  * Illustrated smiling bearded player avatar inside a thick navy ring.
@@ -573,6 +669,7 @@ export const HomeCenterpieceIllustration: React.FC<{
   reducedMotion?: boolean;
 }> = ({ boardTheme = 'ivory', pawnSkin = 'lacquer', reducedMotion = false }) => {
   const [hoppedPiece, setHoppedPiece] = useState<string | null>(null);
+  const [waveHop, setWaveHop] = useState(false);
   const [heroDieFace, setHeroDieFace] = useState<number>(5);
   const [dieWaveKey, setDieWaveKey] = useState<number>(0);
   const court = CENTERPIECE_COURT_PALETTES[boardTheme] ?? CENTERPIECE_COURT_PALETTES.ivory;
@@ -584,6 +681,12 @@ export const HomeCenterpieceIllustration: React.FC<{
     return () => window.clearTimeout(timer);
   }, [hoppedPiece]);
 
+  useEffect(() => {
+    if (!waveHop) return;
+    const timer = window.setTimeout(() => setWaveHop(false), 680);
+    return () => window.clearTimeout(timer);
+  }, [waveHop]);
+
   const triggerPieceHop = (key: string) => {
     setHoppedPiece(key);
     if (key === 'die') {
@@ -591,6 +694,7 @@ export const HomeCenterpieceIllustration: React.FC<{
       const next = seq[(seq.indexOf(heroDieFace) + 1) % seq.length] ?? 6;
       setHeroDieFace(next);
       setDieWaveKey((prev) => prev + 1);
+      if (next === 6) setWaveHop(true);
       AudioEngine.playDiceRoll();
     } else {
       AudioEngine.playHop();
@@ -737,7 +841,9 @@ export const HomeCenterpieceIllustration: React.FC<{
 
       {/* === 1. Back-Left: BLUE MUGHAL PAWN === */}
       <g
-        className={`hc-piece hc-pawn hc-pawn-blue ${hoppedPiece === 'blue' ? 'is-hopping' : ''}`}
+        className={`hc-piece hc-pawn hc-pawn-blue ${hoppedPiece === 'blue' ? 'is-hopping' : ''} ${
+          waveHop ? 'is-wave-hopping' : ''
+        }`}
         onClick={() => triggerPieceHop('blue')}
       >
       <g transform="translate(198, 22) scale(1.02)">
@@ -763,7 +869,9 @@ export const HomeCenterpieceIllustration: React.FC<{
 
       {/* === 2. Back-Right: YELLOW MUGHAL PAWN === */}
       <g
-        className={`hc-piece hc-pawn hc-pawn-yellow ${hoppedPiece === 'yellow' ? 'is-hopping' : ''}`}
+        className={`hc-piece hc-pawn hc-pawn-yellow ${hoppedPiece === 'yellow' ? 'is-hopping' : ''} ${
+          waveHop ? 'is-wave-hopping' : ''
+        }`}
         onClick={() => triggerPieceHop('yellow')}
       >
       <g transform="translate(322, 22) scale(1.02)">
@@ -789,7 +897,9 @@ export const HomeCenterpieceIllustration: React.FC<{
 
       {/* === 3. Front-Left: RED MUGHAL PAWN === */}
       <g
-        className={`hc-piece hc-pawn hc-pawn-red ${hoppedPiece === 'red' ? 'is-hopping' : ''}`}
+        className={`hc-piece hc-pawn hc-pawn-red ${hoppedPiece === 'red' ? 'is-hopping' : ''} ${
+          waveHop ? 'is-wave-hopping' : ''
+        }`}
         onClick={() => triggerPieceHop('red')}
       >
       <g transform="translate(100, 32) scale(1.18)">
@@ -817,7 +927,9 @@ export const HomeCenterpieceIllustration: React.FC<{
 
       {/* === 4. Front-Right: GREEN MUGHAL PAWN === */}
       <g
-        className={`hc-piece hc-pawn hc-pawn-green ${hoppedPiece === 'green' ? 'is-hopping' : ''}`}
+        className={`hc-piece hc-pawn hc-pawn-green ${hoppedPiece === 'green' ? 'is-hopping' : ''} ${
+          waveHop ? 'is-wave-hopping' : ''
+        }`}
         onClick={() => triggerPieceHop('green')}
       >
       <g transform="translate(398, 32) scale(1.18)">

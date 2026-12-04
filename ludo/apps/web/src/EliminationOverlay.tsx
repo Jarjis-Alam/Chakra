@@ -189,6 +189,7 @@ export const EliminationOverlay: React.FC<EliminationOverlayProps> = ({
 
         {/* Tilted glowing board square landing pad under attacker */}
         <div className="elim-impact-tile" aria-hidden="true" />
+        <div className="elim-shatter-ring" aria-hidden="true" />
 
         {/* Jagged gold comic impact starburst */}
         <svg className="elim-burst" viewBox="0 0 140 120" fill="none" aria-hidden="true">
@@ -225,6 +226,11 @@ export const EliminationOverlay: React.FC<EliminationOverlayProps> = ({
 
         {/* Victim Mughal pawn knocked diagonally toward Home portal */}
         <div className="elim-pawn elim-victim" aria-hidden="true">
+          <div className="elim-victim-stars" aria-hidden="true">
+            <span className="elim-daze-star s1" />
+            <span className="elim-daze-star s2" />
+            <span className="elim-daze-star s3" />
+          </div>
           <VictoryMughalPawnSvg color={victimKey} uid={`elim-vic-${Math.floor(event.id * 1000)}`} />
         </div>
 

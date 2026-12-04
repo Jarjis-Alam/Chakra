@@ -1080,6 +1080,167 @@ main.rv-home::after {
   }
 }
 
+/* ==========================================================================
+   MASSIVE HOMESCREEN OVERHAUL: Full-Room Theme Worlds, Parallax & Entrance
+   ========================================================================== */
+
+main.rv-home {
+  --hx: 0;
+  --hy: 0;
+}
+
+/* Full Theme Chamber Adaptations (Midnight / Jaipur / Royal Jade) */
+main.rv-home[data-board-theme='midnight'] {
+  background: #0a152b;
+  color: #f8f2e4;
+}
+
+main.rv-home[data-board-theme='midnight'] .home-profile-chip,
+main.rv-home[data-board-theme='midnight'] .home-profile-name-row,
+main.rv-home[data-board-theme='midnight'] .home-subtitle {
+  color: #fff6df;
+}
+
+main.rv-home[data-board-theme='midnight'] .home-profile-level {
+  color: #c2d4ed;
+}
+
+main.rv-home[data-board-theme='midnight'] .home-square-btn,
+main.rv-home[data-board-theme='midnight'] .home-tile-card {
+  background: rgba(16, 36, 68, 0.92);
+  border-color: rgba(244, 191, 55, 0.72);
+  color: #fff6df;
+  box-shadow: 0 4px 0 #050b16;
+}
+
+main.rv-home[data-board-theme='midnight'] .home-tile-card:hover,
+main.rv-home[data-board-theme='midnight'] .home-square-btn:hover {
+  background: rgba(25, 54, 98, 0.96);
+}
+
+main.rv-home[data-board-theme='midnight'] .home-chamber-strip {
+  background: rgba(11, 24, 48, 0.85);
+  border-color: rgba(244, 191, 55, 0.36);
+}
+
+main.rv-home[data-board-theme='midnight'] .home-chamber-pill {
+  color: #dbe8fa;
+}
+
+main.rv-home[data-board-theme='midnight'] .home-chamber-pill.is-active {
+  background: linear-gradient(135deg, #f5c342, #d99818);
+  color: #0e2744;
+}
+
+main.rv-home[data-board-theme='sandstone'] {
+  background: #f5d3c2;
+}
+
+main.rv-home[data-board-theme='sandstone'] .home-square-btn,
+main.rv-home[data-board-theme='sandstone'] .home-tile-card {
+  background: #fdf2ec;
+  border-color: #4f221c;
+  box-shadow: 0 4px 0 #4f221c;
+}
+
+main.rv-home[data-board-theme='jade'] {
+  background: #d8efe2;
+}
+
+main.rv-home[data-board-theme='jade'] .home-square-btn,
+main.rv-home[data-board-theme='jade'] .home-tile-card {
+  background: #f2fbf6;
+  border-color: #103d2e;
+  box-shadow: 0 4px 0 #103d2e;
+}
+
+/* Layered Pointer Parallax across Backdrop, Leaves & Centerpiece */
+@media (hover: hover) and (min-width: 901px) {
+  .home-palace-horizon.home-palace-desktop {
+    transform: translate3d(calc(var(--hx, 0) * -6px), calc(var(--hy, 0) * -4px), 0) scale(1.018);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .home-centerpiece-svg {
+    transform: translate3d(calc(var(--hx, 0) * 6px), calc(var(--hy, 0) * 4px), 0);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .home-leaf-left {
+    transform: translate3d(calc(var(--hx, 0) * 4px), calc(var(--hy, 0) * 2px), 0);
+  }
+
+  .home-leaf-right {
+    transform: translate3d(calc(var(--hx, 0) * -4px), calc(var(--hy, 0) * 2px), 0);
+  }
+}
+
+@keyframes homeSkyBirdsGlide {
+  0%, 100% { transform: translateX(0px) translateY(0px); }
+  50% { transform: translateX(18px) translateY(-4px); }
+}
+
+.home-sky-birds {
+  animation: homeSkyBirdsGlide 22s ease-in-out infinite;
+}
+
+.home-centerpiece-svg .hc-piece.is-wave-hopping {
+  animation: hcTapHop 0.45s cubic-bezier(0.22, 1.15, 0.36, 1) !important;
+}
+.home-centerpiece-svg .hc-pawn-red.is-wave-hopping { animation-delay: 0ms !important; }
+.home-centerpiece-svg .hc-pawn-blue.is-wave-hopping { animation-delay: 65ms !important; }
+.home-centerpiece-svg .hc-pawn-yellow.is-wave-hopping { animation-delay: 130ms !important; }
+.home-centerpiece-svg .hc-pawn-green.is-wave-hopping { animation-delay: 195ms !important; }
+
+/* Hover Halo Lift & Contact Shadow Scale */
+.home-centerpiece-svg .hc-piece:hover {
+  filter: drop-shadow(0 8px 14px rgba(246, 185, 43, 0.42));
+}
+
+/* Chamber Strip Divider & Diamond Pawn Finish Pill */
+.home-chamber-divider {
+  width: 1px;
+  height: 14px;
+  background: rgba(14, 39, 68, 0.2);
+}
+
+main.rv-home[data-board-theme='midnight'] .home-chamber-divider {
+  background: rgba(255, 224, 140, 0.28);
+}
+
+.home-chamber-dot.is-diamond {
+  border-radius: 3px;
+  transform: rotate(45deg) scale(0.86);
+}
+
+/* Choreographed Launch Cascade (fast settle so visual checks remain crisp) */
+@keyframes homeStageReveal {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.home-hero-brand {
+  animation: homeStageReveal 0.34s ease-out both;
+}
+
+.home-centerpiece {
+  animation: homeStageReveal 0.38s 0.06s ease-out both;
+}
+
+.home-cta-row {
+  animation: homeStageReveal 0.38s 0.12s ease-out both;
+}
+
+.home-tiles-grid {
+  animation: homeStageReveal 0.4s 0.18s ease-out both;
+}
+
+main.rv-home.reduced-motion *,
+main.rv-home.reduced-motion .home-palace-horizon,
+main.rv-home.reduced-motion .home-centerpiece-svg {
+  transform: none !important;
+}
+
 /* Primary CTA Foil Sheen & Tile Card Jewelry Trim */
 .home-cta-create {
   position: relative;
