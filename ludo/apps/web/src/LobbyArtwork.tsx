@@ -53,7 +53,7 @@ const VictoryApexDiamondSvg: React.FC<{ x: number; y: number }> = ({ x, y }) => 
  * Architectural midnight Jharokha scalloped-arch frame that smoothly wraps
  * its host shell at measured pixel dimensions without stretching strokes.
  */
-export const LobbyJharokhaFrame: React.FC<{ apexVariant?: 'lotus' | 'diamond'; idPrefix?: string }> = ({
+export const LobbyJharokhaFrame: React.FC<{ apexVariant?: 'lotus' | 'diamond'; idPrefix?: string }> = React.memo(({
   apexVariant = 'lotus',
   idPrefix = 'lobby',
 }) => {
@@ -206,7 +206,7 @@ export const LobbyJharokhaFrame: React.FC<{ apexVariant?: 'lotus' | 'diamond'; i
       </svg>
     </div>
   );
-};
+});
 
 /** Corner floral petal mandala for all four corners of the midnight lobby sky. */
 const LobbyCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -231,7 +231,7 @@ const LobbyCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '
 );
 
 /** Midnight or theme-matched twilight palace backdrop: jali lattice, side mandalas, domes & date palms, glowing sunset orb, and floral corners. */
-export const LobbyPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = ({ boardTheme = 'ivory' }) => (
+export const LobbyPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React.memo(({ boardTheme = 'ivory' }) => (
   <div className="lobby-palace-bg-layer" data-board-theme={boardTheme} aria-hidden="true">
     {/* Subtle sapphire horizon sunset wash on lower left & right */}
     <div className="lobby-twilight-wash" />
@@ -338,7 +338,7 @@ export const LobbyPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = ({ b
     <LobbyCornerMandalaSvg className="lobby-corner-mandala lcm-bl" />
     <LobbyCornerMandalaSvg className="lobby-corner-mandala lcm-br" />
   </div>
-);
+));
 
 /** Decorative half-mandala watermark tucked on the right side of each seat slot card. */
 export const LobbySlotMandalaSvg: React.FC = () => (

@@ -89,6 +89,7 @@ type PawnView = {
   threatened: boolean;
   selected: boolean;
   hover: boolean;
+  hoverBlend: number;
   flying: boolean;
   visible: boolean;
 };
@@ -220,6 +221,8 @@ export class BoardScene {
 
   private currentBoardTheme: BoardThemeId = 'ivory';
   private currentPawnSkin: PawnSkinId = 'lacquer';
+  private boardLayerCached = false;
+  private pawnTextureCache = new Map<PawnSkinId, Texture[]>();
   private pawnTextures: Texture[] = [];
   private glowTexture: Texture | null = null;
   private shadowTexture: Texture | null = null;
@@ -236,8 +239,10 @@ export class BoardScene {
   private lastMoveTrail: { points: UnitPoint[]; color: number; ageMs: number; durationMs: number } | null = null;
   private effects: Effect[] = [];
   private particles: Particle[] = [];
+  private particlePool: Graphics[] = [];
   private callouts: CalloutEffect[] = [];
   private afterimages: AfterimageEffect[] = [];
+  private afterimagePool: Sprite[] = [];
   private pulse = 0;
   private captureImpulseMs = 0;
   private rootCenterX = 0;
@@ -298,7 +303,7 @@ export class BoardScene {
     this.app.stage.addChild(this.root);
     this.pawnLayer.sortableChildren = true;
 
-    this.pawnTextures = createPawnTextures(this.app.renderer, this.currentPawnSkin);
+    this.pawnTextures = this.getPawnTextures(this.currentPawnSkin);
     this.glowTexture = createGlowTexture();
     this.shadowTexture = createShadowTexture();
 
@@ -447,13 +452,18 @@ export class BoardScene {
     if (api && (api as { scene?: unknown }).scene === this) {
       delete (window as unknown as { __LUDO_BOARD__?: unknown }).__LUDO_BOARD__;
     }
+    if (this.boardLayerCached) {
+      this.boardLayer.cacheAsTexture?.(false);
+      this.boardLayerCached = false;
+    }
     try {
       this.app.ticker?.remove(this.tick);
       this.app.destroy({ removeView: true }, { children: true });
     } catch (error) {
       console.warn('[BoardScene] teardown failed', error);
     }
-    this.pawnTextures.forEach((texture) => texture.destroy(true));
+    this.pawnTextureCache.forEach((textures) => textures.forEach((texture) => texture.destroy(true)));
+    this.pawnTextureCache.clear();
     this.pawnTextures = [];
     this.glowTexture?.destroy(true);
     this.glowTexture = null;
@@ -462,8 +472,10 @@ export class BoardScene {
     this.pawns = [];
     this.effects = [];
     this.particles = [];
+    this.particlePool = [];
     this.callouts = [];
     this.afterimages = [];
+    this.afterimagePool = [];
     this.stackBadges = [];
     this.previewGhostSprite = null;
     this.captureImpulseMs = 0;
@@ -481,7 +493,19 @@ export class BoardScene {
     return resolveBoardTheme(this.currentBoardTheme);
   }
 
+  private getPawnTextures(skin: PawnSkinId): Texture[] {
+    const cached = this.pawnTextureCache.get(skin);
+    if (cached) return cached;
+    const created = createPawnTextures(this.app.renderer, skin);
+    this.pawnTextureCache.set(skin, created);
+    return created;
+  }
+
   private rebuildBoardThemeVisuals(): void {
+    if (this.boardLayerCached) {
+      this.boardLayer.cacheAsTexture?.(false);
+      this.boardLayerCached = false;
+    }
     const oldChildren = this.boardLayer.removeChildren();
     oldChildren.forEach((child) => child.destroy({ children: true }));
     this.buildBoard();
@@ -493,13 +517,11 @@ export class BoardScene {
   }
 
   private rebuildPawnSkinTextures(): void {
-    const oldTextures = this.pawnTextures;
-    this.pawnTextures = createPawnTextures(this.app.renderer, this.currentPawnSkin);
+    this.pawnTextures = this.getPawnTextures(this.currentPawnSkin);
     this.pawns.forEach((pawn) => {
       pawn.sprite.texture = this.pawnTextures[pawn.seat] ?? this.pawnTextures[0];
     });
     this.updateLandingPreview();
-    oldTextures.forEach((tex) => tex.destroy(true));
   }
 
   private buildBoard(): void {
@@ -574,6 +596,8 @@ export class BoardScene {
       alpha: 0.34,
     });
     this.boardLayer.addChild(g);
+    this.boardLayer.cacheAsTexture?.({ resolution: 1, antialias: false });
+    this.boardLayerCached = true;
   }
 
   private paintCell(
@@ -1068,6 +1092,7 @@ export class BoardScene {
           threatened: false,
           selected: false,
           hover: false,
+          hoverBlend: 0,
           flying: false,
           visible: true,
         };
@@ -1099,12 +1124,11 @@ export class BoardScene {
           view.hover = true;
           this.updateLandingPreview();
           this.ensureTicker();
-          this.renderNow();
         });
         sprite.on('pointerout', () => {
           view.hover = false;
           this.updateLandingPreview();
-          this.renderNow();
+          this.ensureTicker();
         });
 
         this.pawnLayer.addChild(shadow, glow, sprite);
@@ -1749,6 +1773,7 @@ export class BoardScene {
       const progress = Math.min(1, t / flight.moveDuration);
       const eased = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
       const sample = samplePath(flight.points, flight.lengths, flight.total, eased);
+      const glide = smoothCornerPosition(flight.points, sample);
       const arc = Math.sin(Math.PI * sample.u);
       const squash = sample.u > 0.86 ? Math.sin(Math.PI * ((sample.u - 0.86) / 0.14)) : 0;
       const launchScale =
@@ -1757,12 +1782,13 @@ export class BoardScene {
       const pTo = flight.points[Math.min(flight.points.length - 1, sample.segment + 1)] ?? sample;
       const segDx = pTo.x - pFrom.x;
       const leanDir = Math.abs(segDx) > 4 ? Math.sign(segDx) : 0;
+      const targetRot = leanDir * 0.13 * arc;
       view.sprite.position.set(
-        sample.x,
-        sample.y - arc * flight.hop
+        glide.x,
+        glide.y - arc * flight.hop
       );
-      view.sprite.rotation = leanDir * 0.14 * arc;
-      view.shadow.position.set(sample.x, sample.y + flight.targetSize * 0.34);
+      view.sprite.rotation += (targetRot - view.sprite.rotation) * Math.min(1, deltaMs / 55);
+      view.shadow.position.set(glide.x, glide.y + flight.targetSize * 0.34);
       const shadowFactor = Math.max(0.55, 1 - 0.38 * arc);
       view.shadow.scale.set(view.shadowScaleX * shadowFactor, view.shadowScaleY * shadowFactor);
       view.shadow.alpha = Math.max(0.18, 1 - 0.65 * arc);
@@ -1927,7 +1953,7 @@ export class BoardScene {
     if (now < this.lockedUntil) return;
     if (now - this.lastActivation < 220) return;
     this.lastActivation = now;
-    this.lockedUntil = now + 450;
+    this.lockedUntil = now + 300;
     this.onActivate(tokenIdx);
   }
 
@@ -1972,7 +1998,12 @@ export class BoardScene {
         const s = 1 - 0.55 * progress;
         p.graphic.scale.set(s, s);
         if (progress >= 1) {
-          p.graphic.destroy();
+          p.graphic.visible = false;
+          if (this.particlePool.length < 48) {
+            this.particlePool.push(p.graphic);
+          } else {
+            p.graphic.destroy();
+          }
           return false;
         }
         return true;
@@ -2002,7 +2033,12 @@ export class BoardScene {
         const progress = Math.min(1, ghost.elapsed / ghost.duration);
         ghost.sprite.alpha = ghost.startAlpha * (1 - progress);
         if (progress >= 1) {
-          ghost.sprite.destroy();
+          ghost.sprite.visible = false;
+          if (this.afterimagePool.length < 12) {
+            this.afterimagePool.push(ghost.sprite);
+          } else {
+            ghost.sprite.destroy();
+          }
           return false;
         }
         return true;
@@ -2040,12 +2076,19 @@ export class BoardScene {
     });
     this.pawns.forEach((pawn) => {
       if (pawn.flying) return;
-      if (!pawn.legal && !pawn.threatened && !pawn.selected) {
+      const targetHover = pawn.hover && pawn.legal ? 1 : 0;
+      if (reduced) {
+        pawn.hoverBlend = targetHover;
+      } else {
+        pawn.hoverBlend += (targetHover - pawn.hoverBlend) * Math.min(1, delta / 55);
+        if (Math.abs(targetHover - pawn.hoverBlend) < 0.01) pawn.hoverBlend = targetHover;
+      }
+      if (!pawn.legal && !pawn.threatened && !pawn.selected && pawn.hoverBlend === 0) {
         if (pawn.glow.visible) pawn.glow.visible = false;
         return;
       }
       const bob = pawn.legal ? -7 - 6 * (0.5 + 0.5 * pulseSin) : 0;
-      const lift = pawn.selected ? 1.08 : pawn.hover && pawn.legal ? 1.07 : 1;
+      const lift = pawn.selected ? 1.08 : 1 + 0.07 * pawn.hoverBlend;
       const pulseScale = pawn.legal ? 1 + 0.03 * (0.5 + 0.5 * pulseSin) : 1;
       pawn.sprite.position.set(pawn.restX, pawn.restY + bob);
       pawn.sprite.scale.set(
@@ -2374,7 +2417,7 @@ export class BoardScene {
   }
 
   private needsPulse(): boolean {
-    return this.pawns.some((pawn) => !pawn.flying && (pawn.legal || pawn.threatened || pawn.selected));
+    return this.pawns.some((pawn) => !pawn.flying && (pawn.legal || pawn.threatened || pawn.selected || pawn.hoverBlend > 0));
   }
 
   private spawnRing(x: number, y: number, color: number, duration: number, scaleTo: number): void {
@@ -2443,11 +2486,19 @@ export class BoardScene {
     if (this.state?.reducedMotion || prefersReducedMotion()) return;
     for (let i = 0; i < count; i += 1) {
       const angle = (i * Math.PI * 2) / count + ((i % 2) * 0.25);
-      const g = new Graphics();
-      g.moveTo(0, -7).lineTo(5, 0).lineTo(0, 7).lineTo(-5, 0).closePath();
-      g.fill({ color, alpha: 0.95 }).stroke({ width: 1.5, color: 0xfff9e6, alpha: 0.9 });
+      let g = this.particlePool.pop();
+      if (!g) {
+        g = new Graphics();
+        g.moveTo(0, -7).lineTo(5, 0).lineTo(0, 7).lineTo(-5, 0).closePath();
+        g.fill({ color: 0xffffff, alpha: 0.95 }).stroke({ width: 1.5, color: 0xfff9e6, alpha: 0.9 });
+        g.eventMode = 'none';
+        this.fxLayer.addChild(g);
+      }
+      g.tint = color;
+      g.alpha = 1;
+      g.scale.set(1);
       g.position.set(x, y);
-      this.fxLayer.addChild(g);
+      g.visible = true;
       const v = speed * (0.75 + ((i * 37) % 10) * 0.04);
       this.particles.push({
         graphic: g,
@@ -2506,18 +2557,26 @@ export class BoardScene {
   /** Lightweight fading comet silhouette spawned behind fast multi-cell hops. */
   private spawnAfterimage(view: PawnView, x: number, y: number): void {
     if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    let ghost: Sprite | undefined;
     if (this.afterimages.length >= 6) {
       const oldest = this.afterimages.shift();
-      oldest?.sprite.destroy();
+      if (oldest) ghost = oldest.sprite;
+    } else {
+      ghost = this.afterimagePool.pop();
     }
-    const ghost = new Sprite(view.sprite.texture);
-    ghost.anchor.set(0.5, 0.8);
+    if (!ghost) {
+      ghost = new Sprite(view.sprite.texture);
+      ghost.anchor.set(0.5);
+      ghost.eventMode = 'none';
+      this.fxLayer.addChild(ghost);
+    } else {
+      ghost.texture = view.sprite.texture;
+    }
     ghost.position.set(x, y);
     ghost.scale.set(view.baseScaleX * 0.94, view.baseScaleY * 0.94);
     ghost.tint = seatStyle(view.seat).glow;
     ghost.alpha = 0.42;
-    ghost.eventMode = 'none';
-    this.fxLayer.addChild(ghost);
+    ghost.visible = true;
     this.afterimages.push({ sprite: ghost, elapsed: 0, duration: 240, startAlpha: 0.42 });
     this.ensureTicker();
   }
@@ -2703,4 +2762,52 @@ function samplePath(
     u,
     segment,
   };
+}
+
+/** C1-continuous quadratic corner rounding across 90-degree board turns without splitting segments. */
+function smoothCornerPosition(
+  points: UnitPoint[],
+  sample: { x: number; y: number; u: number; segment: number }
+): { x: number; y: number } {
+  const span = 0.26;
+  const idx = sample.segment;
+  if (points.length < 3) return { x: sample.x, y: sample.y };
+
+  if (sample.u > 1 - span && idx + 2 < points.length) {
+    const a = points[idx];
+    const b = points[idx + 1];
+    const c = points[idx + 2];
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(cross) > 10) {
+      const p0x = b.x - (b.x - a.x) * span;
+      const p0y = b.y - (b.y - a.y) * span;
+      const p2x = b.x + (c.x - b.x) * span;
+      const p2y = b.y + (c.y - b.y) * span;
+      const s = (sample.u - (1 - span)) / (span * 2);
+      const inv = 1 - s;
+      return {
+        x: inv * inv * p0x + 2 * inv * s * b.x + s * s * p2x,
+        y: inv * inv * p0y + 2 * inv * s * b.y + s * s * p2y,
+      };
+    }
+  } else if (sample.u < span && idx > 0) {
+    const a = points[idx - 1];
+    const b = points[idx];
+    const c = points[idx + 1];
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(cross) > 10) {
+      const p0x = b.x - (b.x - a.x) * span;
+      const p0y = b.y - (b.y - a.y) * span;
+      const p2x = b.x + (c.x - b.x) * span;
+      const p2y = b.y + (c.y - b.y) * span;
+      const s = 0.5 + sample.u / (span * 2);
+      const inv = 1 - s;
+      return {
+        x: inv * inv * p0x + 2 * inv * s * b.x + s * s * p2x,
+        y: inv * inv * p0y + 2 * inv * s * b.y + s * s * p2y,
+      };
+    }
+  }
+
+  return { x: sample.x, y: sample.y };
 }

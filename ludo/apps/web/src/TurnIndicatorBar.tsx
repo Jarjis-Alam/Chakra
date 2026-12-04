@@ -17,7 +17,7 @@ export interface TurnIndicatorBarProps {
   className?: string;
 }
 
-export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = ({
+export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = React.memo(({
   playerName,
   seat,
   isMyTurn,
@@ -109,4 +109,4 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = ({
       </div>
     </div>
   );
-};
+});

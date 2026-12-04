@@ -35,7 +35,7 @@ const BoardEdgeLotusSvg: React.FC<{ className?: string }> = ({ className = '' })
 );
 
 /** Overlaid directly on `.ludo-arena-frame` perimeter; pointer-events disabled so tiles/pawns stay unaffected. */
-export const BoardBezelOrnaments: React.FC = () => (
+export const BoardBezelOrnaments: React.FC = React.memo(() => (
   <div className="board-bezel-ornaments" aria-hidden="true">
     <BoardCornerRosetteSvg className="board-corner-rosette ro-tl" />
     <BoardCornerRosetteSvg className="board-corner-rosette ro-tr" />
@@ -46,7 +46,7 @@ export const BoardBezelOrnaments: React.FC = () => (
     <BoardEdgeLotusSvg className="board-edge-lotus lotus-bottom" />
     <BoardEdgeLotusSvg className="board-edge-lotus lotus-left" />
   </div>
-);
+));
 
 /** Embossed 12-petal Indian lotus mandala aura framed cleanly behind the die stage. */
 export const DiceLotusMandalaAura: React.FC = () => (
@@ -123,7 +123,7 @@ const MatchCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '
 );
 
 /** Subtle carved midnight sapphire or theme-matched chamber backdrop: jali filigree, skyline, table runner & turn spotlight. */
-export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = ({ boardTheme = 'ivory' }) => (
+export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React.memo(({ boardTheme = 'ivory' }) => (
   <div className="match-palace-bg-layer" data-board-theme={boardTheme} aria-hidden="true">
     {/* Seamless subtle Indian jali / 8-point star filigree lattice across the entire viewport */}
     <svg className="match-jali-lattice" width="100%" height="100%">
@@ -309,10 +309,10 @@ export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = ({ b
     <MatchCornerMandalaSvg className="match-corner-mandala mcm-bl" />
     <MatchCornerMandalaSvg className="match-corner-mandala mcm-br" />
   </div>
-);
+));
 
 /** Desktop Left-Rail Cream/Gold Brand Lockup matching the dark sapphire mockup. */
-export const MatchBrandHeaderSvg: React.FC = () => (
+export const MatchBrandHeaderSvg: React.FC = React.memo(() => (
   <div className="match-brand-lockup">
     <img
       className="match-brand-wordmark match-chakra-logo"
@@ -320,6 +320,7 @@ export const MatchBrandHeaderSvg: React.FC = () => (
       alt="Chakra"
       width={661}
       height={568}
+      decoding="async"
     />
     <p className="match-brand-subtitle">
       <span className="match-brand-star" aria-hidden="true">✦</span>
@@ -327,7 +328,7 @@ export const MatchBrandHeaderSvg: React.FC = () => (
       <span className="match-brand-star" aria-hidden="true">✦</span>
     </p>
   </div>
-);
+));
 
 export const MatchChatSvg: React.FC = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

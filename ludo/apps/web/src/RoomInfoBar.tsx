@@ -14,7 +14,7 @@ export interface RoomInfoBarProps {
   className?: string;
 }
 
-export const RoomInfoBar: React.FC<RoomInfoBarProps> = ({
+export const RoomInfoBar: React.FC<RoomInfoBarProps> = React.memo(({
   roomCode,
   playerCount,
   maxPlayers = 4,
@@ -115,4 +115,4 @@ export const RoomInfoBar: React.FC<RoomInfoBarProps> = ({
       </div>
     </div>
   );
-};
+});

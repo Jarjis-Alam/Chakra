@@ -281,7 +281,7 @@ export function useDiceSettleWaveKey(rolling: boolean, reducedMotion: boolean): 
  * Desktop & Tablet Royal Dice Tray component featuring elevated violet stage,
  * tactile 3D ivory dice cube, and golden-yellow primary action button.
  */
-export const DiceRoller: React.FC<DiceRollerProps> = ({
+export const DiceRoller: React.FC<DiceRollerProps> = React.memo(({
   value,
   activeDice,
   rolling,
@@ -295,21 +295,14 @@ export const DiceRoller: React.FC<DiceRollerProps> = ({
   reducedMotion = false,
   streakCue = null,
 }) => {
-  const [displayVal, setDisplayVal] = useState<number>(value || 6);
+  const displayVal = typeof value === 'number' && value >= 1 && value <= 6 ? value : 6;
   const settleWaveKey = useDiceSettleWaveKey(rolling, reducedMotion);
 
   useEffect(() => {
     if (rolling) {
       AudioEngine.playDiceRoll();
-      if (reducedMotion) return;
-      const interval = setInterval(() => {
-        setDisplayVal(Math.floor(Math.random() * 6) + 1);
-      }, 65);
-      return () => clearInterval(interval);
-    } else if (typeof value === 'number' && value >= 1 && value <= 6) {
-      setDisplayVal(value);
     }
-  }, [rolling, value, reducedMotion]);
+  }, [rolling]);
 
   const isUrgent = timeLeft <= 5 && timeLeft > 0;
   const isSixRolled = !rolling && activeDice === 6;
@@ -405,4 +398,4 @@ export const DiceRoller: React.FC<DiceRollerProps> = ({
       </div>
     </div>
   );
-};
+});

@@ -275,7 +275,7 @@ const SCENIC_PALETTES: Record<
  * Full-bleed palace backdrop responsive to active boardTheme across Desktop & Mobile horizons:
  * domes, clouds, bushes, drifting sky birds, leafy side stems, perspective grid, and corner mandalas.
  */
-export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = ({
+export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React.memo(({
   boardTheme = 'ivory',
 }) => {
   const pal = SCENIC_PALETTES[boardTheme] ?? SCENIC_PALETTES.ivory;
@@ -510,7 +510,7 @@ export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = ({
     <TopCenterArchSvg />
   </div>
   );
-};
+});
 
 /**
  * Illustrated smiling bearded player avatar inside a thick navy ring.
@@ -568,7 +568,7 @@ export const CrownEmojiBadge: React.FC = () => (
 /**
  * Hero Chakra Crest Emblem + Diamond-ruled Subtitle
  */
-export const HomeHeroHeader: React.FC = () => (
+export const HomeHeroHeader: React.FC = React.memo(() => (
   <div className="home-hero-brand">
     <h1 className="home-wordmark-heading">
       <span className="sr-only">Chakra — Multiplayer Board Game</span>
@@ -578,6 +578,7 @@ export const HomeHeroHeader: React.FC = () => (
         alt="Chakra"
         width={661}
         height={568}
+        decoding="async"
       />
     </h1>
 
@@ -602,7 +603,7 @@ export const HomeHeroHeader: React.FC = () => (
       <span className="home-divider-line" />
     </div>
   </div>
-);
+));
 
 /**
  * Centerpiece 2.5D Illustrated Scene:
@@ -667,7 +668,7 @@ export const HomeCenterpieceIllustration: React.FC<{
   boardTheme?: BoardThemeId;
   pawnSkin?: PawnSkinId;
   reducedMotion?: boolean;
-}> = ({ boardTheme = 'ivory', pawnSkin = 'lacquer', reducedMotion = false }) => {
+}> = React.memo(({ boardTheme = 'ivory', pawnSkin = 'lacquer', reducedMotion = false }) => {
   const [hoppedPiece, setHoppedPiece] = useState<string | null>(null);
   const [waveHop, setWaveHop] = useState(false);
   const [heroDieFace, setHeroDieFace] = useState<number>(5);
@@ -1006,7 +1007,7 @@ export const HomeCenterpieceIllustration: React.FC<{
     </svg>
   </div>
   );
-};
+});
 
 /** Crisp solid navy/white icons matching the reference controls */
 export const HomeTrophySvg: React.FC = () => (

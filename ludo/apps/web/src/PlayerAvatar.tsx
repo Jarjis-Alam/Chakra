@@ -45,7 +45,7 @@ const SEAT_BG_COLORS = ['#3D1E2A', '#1E382B', '#3D311A', '#1A294A'];
  * Illustrated Chakra Palace Avatar portraits supporting both seat colors and
  * customizable royal character selections.
  */
-export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
+export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(({
   seat = 0,
   name = 'Player',
   avatarId,
@@ -237,4 +237,4 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
       )}
     </div>
   );
-};
+});

@@ -393,7 +393,7 @@ function useIsDesktop(): boolean {
 /**
  * Desktop Side Panel Player Telemetry Card
  */
-const PlayerTelemetryCard: React.FC<{
+const PlayerTelemetryCard = React.memo<{
   player: ClientPlayer;
   isLocal: boolean;
   isHost: boolean;
@@ -403,7 +403,7 @@ const PlayerTelemetryCard: React.FC<{
   turnTimeLeft: number;
   turnMaxSeconds: number;
   reaction?: TableReaction | null;
-}> = ({
+}>(({
   player,
   isLocal,
   isHost,
@@ -489,11 +489,11 @@ const PlayerTelemetryCard: React.FC<{
         </div>
       </div>
     );
-  };
+  });
 
 const SEAT_COLOR_ORDER = ['red', 'green', 'yellow', 'blue'] as const;
 
-const VacantSeatCard: React.FC<{ seat: number; onInvite: () => void }> = ({ seat, onInvite }) => (
+const VacantSeatCard = React.memo<{ seat: number; onInvite: () => void }>(({ seat, onInvite }) => (
   <button
     type="button"
     className="vacant-seat-card"
@@ -509,7 +509,76 @@ const VacantSeatCard: React.FC<{ seat: number; onInvite: () => void }> = ({ seat
     </span>
     <span className="vacant-seat-label">Vacant</span>
   </button>
-);
+));
+
+const QueueCountdownSeconds = React.memo<{ waitEndsAt?: number; serverNow?: number }>(({ waitEndsAt, serverNow }) => {
+  const [secs, setSecs] = useState(0);
+
+  useEffect(() => {
+    if (!waitEndsAt) {
+      setSecs(0);
+      return;
+    }
+    const skew = typeof serverNow === 'number' ? serverNow - Date.now() : 0;
+    const tick = () => {
+      const rem = waitEndsAt - (Date.now() + skew);
+      setSecs(Math.max(0, Math.ceil(rem / 1000)));
+    };
+    tick();
+    const iv = window.setInterval(tick, 250);
+    return () => window.clearInterval(iv);
+  }, [waitEndsAt, serverNow]);
+
+  return <strong>{secs}s</strong>;
+});
+
+const BlitzTimerStrip = React.memo<{
+  blitzEndsAt?: number | null;
+  serverNow?: number;
+  players: ClientPlayer[];
+  scores?: number[];
+}>(({ blitzEndsAt, serverNow, players, scores }) => {
+  const [blitzSecs, setBlitzSecs] = useState(0);
+
+  useEffect(() => {
+    if (!blitzEndsAt) {
+      setBlitzSecs(0);
+      return;
+    }
+    const skew = typeof serverNow === 'number' ? serverNow - Date.now() : 0;
+    const tick = () => {
+      const rem = blitzEndsAt - (Date.now() + skew);
+      setBlitzSecs(Math.max(0, Math.ceil(rem / 1000)));
+    };
+    tick();
+    const iv = window.setInterval(tick, 250);
+    return () => window.clearInterval(iv);
+  }, [blitzEndsAt, serverNow]);
+
+  return (
+    <div
+      className={`match-mode-hud-strip ${blitzSecs > 0 && blitzSecs <= 30 ? 'is-blitz-overdrive' : ''}`}
+      role="status"
+      aria-label="Royal Blitz scoreboard"
+    >
+      <span className="match-blitz-timer">
+        ⚡ BLITZ ⏱ {Math.floor(blitzSecs / 60)}:{String(blitzSecs % 60).padStart(2, '0')}
+      </span>
+      <div className="match-blitz-scores">
+        {players.map((p) => (
+          <span key={p.id} className="match-blitz-score-chip">
+            <span
+              className="passplay-seat-dot"
+              style={{ background: colorHex[p.color] || '#f4bf37' }}
+            />
+            <span>{p.name}:</span>
+            <strong>{scores?.[p.seat] ?? 0}</strong>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+});
 
 /**
  * Mobile Horizontal Player Ribbon
@@ -527,7 +596,7 @@ interface MobilePlayerRibbonProps {
   seatReactions?: Record<number, TableReaction | undefined>;
 }
 
-const MobilePlayerRibbon: React.FC<MobilePlayerRibbonProps> = ({
+const MobilePlayerRibbon = React.memo<MobilePlayerRibbonProps>(({
   players,
   currentPlayer,
   localSeat,
@@ -627,7 +696,7 @@ const MobilePlayerRibbon: React.FC<MobilePlayerRibbonProps> = ({
       </button>
     </div>
   );
-};
+});
 
 /**
  * Mobile Bottom Controls Area
@@ -653,7 +722,7 @@ interface MobileBottomDockProps {
   onMoveToken: (tokenIdx: number) => void;
 }
 
-const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
+const MobileBottomDock = React.memo<MobileBottomDockProps>(({
   isMyTurn,
   dice,
   displayDice,
@@ -790,7 +859,7 @@ const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
       </div>
     </div>
   );
-};
+});
 
 function App() {
   const isDesktop = useIsDesktop();
@@ -818,8 +887,6 @@ function App() {
     waitEndsAt?: number;
     serverNow?: number;
   } | null>(null);
-  const [queueSecondsLeft, setQueueSecondsLeft] = useState(0);
-  const [blitzSecondsLeft, setBlitzSecondsLeft] = useState(0);
   const [isSpectating, setIsSpectating] = useState(false);
   const [spectatePromptCode, setSpectatePromptCode] = useState<string | null>(null);
   const [createFlowMode, setCreateFlowMode] = useState<'online' | 'arena' | 'passplay'>('online');
@@ -1120,7 +1187,6 @@ function App() {
   useEffect(() => {
     if (snapshot?.status !== 'playing') {
       setTurnTimeLeft(0);
-      setBlitzSecondsLeft(0);
       return;
     }
 
@@ -1128,17 +1194,14 @@ function App() {
     let lastResyncAt = 0;
 
     const updateCountdown = () => {
-      if (snapshot.blitzEndsAt) {
+      if (snapshot.blitzEndsAt && localMatchState && localMatchState.status === 'playing') {
         const blitzRemMs = snapshot.blitzEndsAt - (Date.now() + clockSkewMs);
-        setBlitzSecondsLeft(Math.max(0, Math.ceil(blitzRemMs / 1000)));
-        if (localMatchState && blitzRemMs <= 0 && localMatchState.status === 'playing') {
+        if (blitzRemMs <= 0) {
           const finished = finishBlitzGame(localMatchState, Date.now());
           setLocalMatchState(finished);
           setSnapshot((prev) => (prev ? { ...toLocalSnapshot(finished, prev.roomCode), matchStats: prev.matchStats } : prev));
           return;
         }
-      } else {
-        setBlitzSecondsLeft(0);
       }
 
       if (typeof snapshot.turnExpiresAt !== 'number') {
@@ -1182,21 +1245,6 @@ function App() {
     snapshot?.roomCode,
     localMatchState,
   ]);
-
-  useEffect(() => {
-    if (!queueState?.queued || !queueState.waitEndsAt) {
-      setQueueSecondsLeft(0);
-      return;
-    }
-    const skew = typeof queueState.serverNow === 'number' ? queueState.serverNow - Date.now() : 0;
-    const tick = () => {
-      const rem = queueState.waitEndsAt! - (Date.now() + skew);
-      setQueueSecondsLeft(Math.max(0, Math.ceil(rem / 1000)));
-    };
-    tick();
-    const iv = window.setInterval(tick, 250);
-    return () => window.clearInterval(iv);
-  }, [queueState]);
 
   // Locked phones suspend timers and sockets, so on return pull the authoritative
   // snapshot: the countdown, current turn and dice state must never be stale.
@@ -2555,6 +2603,7 @@ function App() {
     }
     triggerHaptic('medium');
     setRolling(true);
+    const spinStartedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     let settled = false;
     const actionId = `roll_${snapshot.version}_${Date.now()}`;
     const timeoutId = window.setTimeout(() => {
@@ -2584,7 +2633,13 @@ function App() {
           triggerHaptic('success');
         }
         if (result.state) setSnapshot(result.state);
-        window.setTimeout(() => setRolling(false), 550);
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const remainingSpin = Math.max(0, 340 - (now - spinStartedAt));
+        if (remainingSpin <= 16) {
+          setRolling(false);
+        } else {
+          window.setTimeout(() => setRolling(false), remainingSpin);
+        }
       }
     );
   };
@@ -2640,11 +2695,52 @@ function App() {
     );
   };
 
-  // A stable click handler keeps the memoised board from re-rendering whenever
-  // the parent updates (countdown, toasts, dice state).
+  // Stable action handlers keep memoized board/cards/dice from churning on countdown ticks.
   const moveTokenRef = useRef(moveToken);
   moveTokenRef.current = moveToken;
   const handleTokenClick = useCallback((token: number) => moveTokenRef.current(token), []);
+  const rollDiceRef = useRef(rollDice);
+  rollDiceRef.current = rollDice;
+  const handleRollDice = useCallback(() => rollDiceRef.current(), []);
+  const copyCodeRef = useRef<() => void>(() => {});
+  const handleCopyCode = useCallback(() => copyCodeRef.current(), []);
+  const handleOpenShare = useCallback(() => setShareModalOpen(true), []);
+  const handleToggleRibbon = useCallback(() => setRibbonExpanded((prev) => !prev), []);
+  const parallaxRef = useRef<{
+    el: HTMLElement | null;
+    tx: number;
+    ty: number;
+    cx: number;
+    cy: number;
+    raf: number;
+  }>({ el: null, tx: 0, ty: 0, cx: 0, cy: 0, raf: 0 });
+  const scheduleParallax = useCallback((el: HTMLElement, tx: number, ty: number) => {
+    const p = parallaxRef.current;
+    p.el = el;
+    p.tx = tx;
+    p.ty = ty;
+    if (p.raf) return;
+    const step = () => {
+      p.raf = 0;
+      if (!p.el || !p.el.isConnected) {
+        p.el = null;
+        return;
+      }
+      p.cx += (p.tx - p.cx) * 0.22;
+      p.cy += (p.ty - p.cy) * 0.22;
+      if (Math.abs(p.tx - p.cx) < 0.002 && Math.abs(p.ty - p.cy) < 0.002) {
+        p.cx = p.tx;
+        p.cy = p.ty;
+        p.el.style.setProperty('--hx', p.cx.toFixed(3));
+        p.el.style.setProperty('--hy', p.cy.toFixed(3));
+        return;
+      }
+      p.el.style.setProperty('--hx', p.cx.toFixed(3));
+      p.el.style.setProperty('--hy', p.cy.toFixed(3));
+      p.raf = requestAnimationFrame(step);
+    };
+    p.raf = requestAnimationFrame(step);
+  }, []);
 
   const copyCode = () => {
     if (!snapshot) return;
@@ -2657,6 +2753,7 @@ function App() {
       setMessage('');
     }, 2000);
   };
+  copyCodeRef.current = copyCode;
 
   const copyInvite = () => {
     if (!snapshot) return;
@@ -3034,7 +3131,8 @@ function App() {
               {queueState.targetCount} players)
             </p>
             <p className="home-modal-hint">
-              Auto-starting with Chakra AI backfill in <strong>{queueSecondsLeft}s</strong>…
+              Auto-starting with Chakra AI backfill in{' '}
+              <QueueCountdownSeconds waitEndsAt={queueState.waitEndsAt} serverNow={queueState.serverNow} />…
             </p>
             <button type="button" className="rv-entry-submit entry-palace-submit" onClick={fillQueueWithBotsNow}>
               Start Now with AI
@@ -3105,11 +3203,9 @@ function App() {
 
     const handleHomePointerMove = (e: React.PointerEvent<HTMLElement>) => {
       if (reducedMotion || e.pointerType === 'touch') return;
-      const el = e.currentTarget;
       const nx = ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 2;
       const ny = ((e.clientY / Math.max(1, window.innerHeight)) - 0.5) * 2;
-      el.style.setProperty('--hx', nx.toFixed(3));
-      el.style.setProperty('--hy', ny.toFixed(3));
+      scheduleParallax(e.currentTarget, nx, ny);
     };
 
     return (
@@ -3120,8 +3216,7 @@ function App() {
           data-pawn-skin={pawnSkin}
           onPointerMove={handleHomePointerMove}
           onPointerLeave={(e) => {
-            e.currentTarget.style.setProperty('--hx', '0');
-            e.currentTarget.style.setProperty('--hy', '0');
+            scheduleParallax(e.currentTarget, 0, 0);
           }}
         >
           <HomeScenicBackdrop boardTheme={boardTheme} />
@@ -4580,9 +4675,9 @@ function App() {
                   maxPlayers={4}
                   latency={latency}
                   copied={copiedCode}
-                  onCopy={copyCode}
+                  onCopy={handleCopyCode}
                   openSeats={seatsLeft}
-                  onInvite={() => setShareModalOpen(true)}
+                  onInvite={handleOpenShare}
                 />
 
                 <div className="telemetry-section match-telemetry-stack">
@@ -4599,7 +4694,7 @@ function App() {
                           <VacantSeatCard
                             key={`vacant-${seatIdx}`}
                             seat={seatIdx}
-                            onInvite={() => setShareModalOpen(true)}
+                            onInvite={handleOpenShare}
                           />
                         );
                       }
@@ -4613,7 +4708,7 @@ function App() {
                           isActiveTurn={isActive}
                           dice={snapshot.dice}
                           tokens={snapshot.tokens[p.seat] || []}
-                          turnTimeLeft={turnTimeLeft}
+                          turnTimeLeft={isActive ? turnTimeLeft : 0}
                           turnMaxSeconds={turnSeconds}
                           reaction={seatReactions[p.seat]}
                         />
@@ -4635,7 +4730,7 @@ function App() {
                   turnTimeLeft={turnTimeLeft}
                   turnMaxSeconds={turnSeconds}
                   expanded={ribbonExpanded}
-                  onToggleExpanded={() => setRibbonExpanded((prev) => !prev)}
+                  onToggleExpanded={handleToggleRibbon}
                   seatReactions={seatReactions}
                 />
               )}
@@ -4659,29 +4754,12 @@ function App() {
               )}
 
               {resolveGameRules(snapshot.rules).mode === 'blitz' && (
-                <div
-                  className={`match-mode-hud-strip ${
-                    blitzSecondsLeft > 0 && blitzSecondsLeft <= 30 ? 'is-blitz-overdrive' : ''
-                  }`}
-                  role="status"
-                  aria-label="Royal Blitz scoreboard"
-                >
-                  <span className="match-blitz-timer">
-                    ⚡ BLITZ ⏱ {Math.floor(blitzSecondsLeft / 60)}:{String(blitzSecondsLeft % 60).padStart(2, '0')}
-                  </span>
-                  <div className="match-blitz-scores">
-                    {snapshot.players.map((p) => (
-                      <span key={p.id} className="match-blitz-score-chip">
-                        <span
-                          className="passplay-seat-dot"
-                          style={{ background: colorHex[p.color] || '#f4bf37' }}
-                        />
-                        <span>{p.name}:</span>
-                        <strong>{snapshot.scores?.[p.seat] ?? 0}</strong>
-                      </span>
-                    ))}
-                  </div>
-                </div>
+                <BlitzTimerStrip
+                  blitzEndsAt={snapshot.blitzEndsAt}
+                  serverNow={snapshot.serverNow}
+                  players={snapshot.players}
+                  scores={snapshot.scores}
+                />
               )}
 
               {resolveGameRules(snapshot.rules).mode === 'team' && (
@@ -4786,8 +4864,8 @@ function App() {
                     lastNotice={snapshot.lastNotice}
                     reducedMotion={reducedMotion}
                     streakCue={streakCue}
-                    onRoll={rollDice}
-                    onMoveToken={moveToken}
+                    onRoll={handleRollDice}
+                    onMoveToken={handleTokenClick}
                   />
 
                   {/* Mobile Bottom Action Bar matching the 3-4 pill strip at bottom */}
@@ -5025,7 +5103,7 @@ function App() {
                     rolling={rolling}
                     canRoll={isMyTurn && snapshot.dice === null}
                     isMyTurn={isMyTurn}
-                    onRoll={rollDice}
+                    onRoll={handleRollDice}
                     playerColor={activePlayer?.color}
                     playerName={activePlayer?.name}
                     timeLeft={turnTimeLeft}
