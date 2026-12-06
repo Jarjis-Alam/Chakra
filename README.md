@@ -29,46 +29,56 @@ Chakra is a pnpm monorepo containing a deterministic Ludo rules engine, an autho
 | Session recovery | Snapshot resynchronisation after a reconnect; optional persistent sessions when `DATABASE_URL` is set |
 | Match lifecycle | 2-player matches end on the first finish; 3–4 player matches end when second place finishes |
 | Persistence | In-memory by default; PostgreSQL when `DATABASE_URL` is present |
-| Presentation | Chakra palace landing, Midnight Palace modals, lobby, match and victory screens with tactile audio and haptics |
+| Seasonal Themes | Reversible **Winter Edition** (frosted glass UI, sculpted snow caps, crystal icicles, background snowfall, snowy Pixi board & pawns) and **Classic Edition** (original Mughal palace theme) via Settings or Homepage pill |
+| Presentation | Chakra palace landing, frosted Midnight Palace modals, lobby, match and victory screens, 2.5D tabletop tilt, 4 board materials, 4 pawn finishes, audio & haptics |
 
 ## Screenshots
 
-| Homepage (1440×900) | Matchmaking Lobby (1280×720) |
+| Winter Edition Home (1440×900) | Classic Edition Home (1440×900) |
 | :---: | :---: |
-| <img src="docs/screenshots/homepage.png" width="440" alt="Chakra palace landing page with emblem crest, Create Room and Join Room actions" /> | <img src="docs/screenshots/lobby.png" width="440" alt="Chakra Midnight Palace Jharokha arch matchmaking lobby with four seats and turn clock" /> |
+| <img src="docs/screenshots/homepage.png" width="440" alt="Chakra Winter Edition landing page with falling snow, snow-covered pines, holly boughs, and sculpted snow caps" /> | <img src="docs/screenshots/classic-homepage.png" width="440" alt="Chakra Classic Edition landing page restored to warm Mughal stonework" /> |
 
 | Create Room Modal (1440×900) | Join Room Modal (1440×900) |
 | :---: | :---: |
-| <img src="docs/screenshots/entry-create.png" width="440" alt="Midnight Palace Create Room modal with crimson cartouche, mandala input, and lotus dividers" /> | <img src="docs/screenshots/entry-join.png" width="440" alt="Midnight Palace Join Room modal with name and room code inputs" /> |
+| <img src="docs/screenshots/entry-create.png" width="440" alt="Frosted Midnight Palace Create Room modal with crimson cartouche and falling snow" /> | <img src="docs/screenshots/entry-join.png" width="440" alt="Frosted Midnight Palace Join Room modal with room code input and frosty crystal border" /> |
 
-| Desktop Match (1440×900) | Victory Scene (1440×900) |
+| Matchmaking Lobby (1440×900) | Table Settings Vault (1440×900) |
 | :---: | :---: |
-| <img src="docs/screenshots/desktop-gameplay.png" width="440" alt="Chakra desktop match with scalloped corner yards, Mughal lacquer pawns, lotus die stage and seat HUD" /> | <img src="docs/screenshots/victory.png" width="440" alt="Chakra Victory Scene with crowned hero pawn and podium strip" /> |
+| <img src="docs/screenshots/lobby.png" width="440" alt="Chakra frosted Jharokha arch matchmaking lobby with four seats, AI difficulty, house rules, and turn clock" /> | <img src="docs/screenshots/settings-vault.png" width="440" alt="Table Settings modal with Seasonal Theme Edition, 3D table toggle, Board Material, Pawn Finish, and Live Palace Vault Preview" /> |
+
+| Desktop Match — Winter Edition (1440×900) | Desktop Match — Classic Edition (1440×900) |
+| :---: | :---: |
+| <img src="docs/screenshots/desktop-gameplay.png" width="440" alt="Chakra Winter Edition match with frosted player pills, snow-cuffed board yards, icicle bezel, and snow-crowned 3D die" /> | <img src="docs/screenshots/classic-gameplay.png" width="440" alt="Chakra Classic Edition desktop match restored seamlessly from Settings" /> |
+
+| 2.5D Midnight Onyx Tabletop (1440×900) | Victory Scene (1440×900) |
+| :---: | :---: |
+| <img src="docs/screenshots/desktop-midnight-3d.png" width="440" alt="2.5D angled Midnight Onyx tabletop with Cut Gemstone pawns and Winter frost frame" /> | <img src="docs/screenshots/victory.png" width="440" alt="Chakra Winter Edition Victory Scene with crowned hero pawn and podium strip" /> |
 
 | Pawn Elimination — Desktop (1440×900) | Pawn Elimination — Mobile (390×844) |
 | :---: | :---: |
-| <img src="docs/screenshots/elimination-desktop.png" width="440" alt="Desktop pawn elimination overlay with Mughal impact animation and Home portal" /> | <img src="docs/screenshots/elimination-mobile.png" width="240" alt="Mobile pawn elimination overlay on a 390x844 viewport" /> |
+| <img src="docs/screenshots/elimination-desktop.png" width="440" alt="Desktop pawn elimination overlay with impact starburst and Home portal" /> | <img src="docs/screenshots/elimination-mobile.png" width="240" alt="Mobile pawn elimination overlay on a 390x844 viewport" /> |
 
 | Mobile Home (390×844) | Mobile Lobby (390×844) | Mobile Match (390×844) | Mobile Victory (390×844) |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/mobile-homepage.png" width="190" alt="Mobile Chakra landing page" /> | <img src="docs/screenshots/mobile-lobby.png" width="190" alt="Mobile Chakra Midnight Palace lobby" /> | <img src="docs/screenshots/mobile-gameplay.png" width="190" alt="Mobile Chakra match" /> | <img src="docs/screenshots/mobile-victory.png" width="190" alt="Mobile Chakra victory scene" /> |
+| <img src="docs/screenshots/mobile-homepage.png" width="190" alt="Mobile Winter Edition landing page" /> | <img src="docs/screenshots/mobile-lobby.png" width="190" alt="Mobile Winter Edition Jharokha lobby" /> | <img src="docs/screenshots/mobile-gameplay.png" width="190" alt="Mobile Winter Edition match with pine-lantern horizon and frosted controls" /> | <img src="docs/screenshots/mobile-victory.png" width="190" alt="Mobile Winter Edition victory podium" /> |
 
 ## Features
 
 ### Gameplay
 
 - **Server-authoritative dice and movement** — clients request an action; the server rolls, validates and broadcasts the resulting state.
+- **Game modes & house rules** — supports Classic Ludo, Team 2v2, and 5-Min Royal Blitz, plus host-configurable rules (`Quick Start`, `Strict 3 Sixes`, `Capture to Home`, `Deploy 1 or 6`, `Pair Fortress`, `Home Bonus`, `Pity 6`) and AI opponent difficulties.
 - **Full Ludo movement model** — a 52-cell circuit, six home-lane steps per colour, safe cells, captures and the exact roll needed to reach the centre goal.
-- **Bonus turns** — capturing an opponent pawn or bringing a pawn home grants an extra turn.
-- **Configurable turn clock** — 15 s / 30 s / 60 s (host-selectable, default 30 s) with authoritative timeout forfeiture and automatic play when only one move is legal.
+- **Bonus turns & turn clock** — captures or home entries grant an extra roll; 15 s / 30 s / 60 s turn clock (host-selectable) handles authoritative timeouts and single-move auto-play.
 - **Ranked multi-winner lifecycle** — finished players leave the turn rotation and take a podium place.
 
-### Interface
+### Interface & Seasonal Themes
 
-- **Palace & Midnight Navy design system** — warm cream parchment landing artwork featuring the **Chakra** royal emblem crest paired with Midnight Palace Jharokha arches for modals, lobby, match and victory screens, Indian jali latticework, palace skyline silhouettes, scalloped corner yards, Mughal gold-inlaid lacquer pawns, and safe-area handling from 320 px phones to 1440 px desktops.
-- **Guided entry flow** — illustrated **Chakra** crest and court centerpiece on the landing page, Midnight Palace create/join dialogs, room code copy and QR invite.
-- **Stable match layout** — the board keeps a fixed square footprint while turn text, timers and dice results change around it.
-- **Tactile controls and celebration FX** — elevated lotus die tray, prominent roll action, animated pawn flights, `Pawn Eliminated!` slam overlay with knockback arcs, reduced-motion mode, sound/haptic toggles and live-region turn announcements.
+- **Reversible Seasonal Theme System (`Winter Edition` & `Classic Edition`)** — switch themes live from the Homepage chamber strip or Table Settings Vault (`chakra_seasonal_edition` persisted in `localStorage`) without affecting room state, gameplay, or preferences.
+- **Winter Edition skin** — icy sky and midnight backdrop snowfall anchored behind foreground UI (`visibilitychange` pause/resume + `prefers-reduced-motion` support), frosted ice-glass cards with snowflake watermarks, multi-layered SVG snow caps, crystal bezel icicles, outer-yard snow cuffs on the Pixi board (leaving all playable cells unobstructed), and subtle snow crowns on pawns and the 3D die.
+- **Classic Edition preserved** — warm cream Mughal parchment landing artwork, original gold-trimmed midnight palace modals, lobby, match, and victory chrome remain permanently restorable in one click.
+- **Table customization & Vault preview** — four board materials (`Ivory Durbar`, `Midnight Onyx`, `Jaipur Rose`, `Royal Jade`), four Pixi pawn finishes (`Mughal Lacquer`, `Cut Gemstone`, `Royal Brass`, `Mother of Pearl`), optional **2.5D 3D table view**, capture threat hints, haptics, audio sliders, and a live preview strip in Settings.
+- **Responsive layout & tactile FX** — fixed square Pixi board stage across `320 px` to `1440 px` viewports, kinetic pawn flights, `Pawn Eliminated!` knockback overlay, and accessible reduced-motion mode.
 
 ### Engineering
 
@@ -190,17 +200,20 @@ The server reads the process environment; it does not load `.env` files itself. 
 | `DATABASE_URL` | Server | No | PostgreSQL connection string. Omit for in-memory rooms. |
 | `SESSION_SECRET` | Server | Production | HMAC key for session-token hashes, at least 32 characters. Production refuses to start without it; development falls back to an ephemeral key. |
 | `VITE_SERVER_URL` | Web build | Production | Public URL of the realtime API. Defaults to `http://localhost:3001`. |
+| `SUPABASE_URL`, `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` | Server | No | Optional Supabase auth verification config. Guest mode works locally without them. |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_ENV_STRICT` | Web build | No | Optional Supabase public client keys enabling Google sign-in; build disables Google OAuth when omitted. |
 | `LUDO_ARTIFACT_DIR` | Test scripts | No | Where Playwright audits write screenshots (defaults to `docs/artifacts`, which is git-ignored). |
 
 ## Testing
 
-Verified on this revision: `pnpm build` succeeds and `pnpm test:all` reports **90 passing tests** — 48 engine rules tests (3 files) and 42 server integration, netcode, turn-clock, auto-play, leave-match and persistence tests (8 files). Nothing is mocked at the protocol level: server tests drive real Socket.IO clients.
+Verified against the current Winter Edition & Classic Edition build: `pnpm theme:check`, `pnpm typecheck`, `pnpm build`, and `pnpm test:all` pass with **115 passing tests** — **58** engine rules tests (4 files) and **57** server integration, netcode, turn-clock, auto-play, accounts-auth, leave-match, and persistence tests (11 files). Server tests drive real Socket.IO clients against the authoritative server.
 
 ```bash
+pnpm theme:check     # Verify generated Astryx theme files match ludo-theme.ts
 pnpm typecheck       # TypeScript check of the React client
-pnpm test:engine     # engine rules (48 tests)
-pnpm test:server     # server integration and netcode (42 tests)
-pnpm test:all        # both suites (90 tests)
+pnpm test:engine     # Engine rules (58 tests)
+pnpm test:server     # Server integration and netcode (57 tests)
+pnpm test:all        # Complete workspace suite (115 tests)
 ```
 
 `.github/workflows/ci.yml` runs the install, the workspace build, `pnpm typecheck`, `pnpm test:all` and the Playwright audits on every push to `main` and on pull requests. CI installs Chromium once (`pnpm exec playwright install --with-deps chromium`) before running the audits. The test suite runs against a `postgres:16` service container, because the persistence test needs a real database. A second job builds `ludo/apps/server/Dockerfile`, starts the image and fails unless `/health` answers 200, so the deployment image is exercised without a local container runtime.
@@ -212,6 +225,9 @@ pnpm exec playwright install chromium
 
 # Every Playwright audit against the current landing page, lobby, match and victory screens
 pnpm --filter @ludo/server test:audits
+
+# Pixi pawn clickability, flight-overlap, capture-flight & reconnect recovery checks
+pnpm --filter @ludo/server exec tsx test/verify-pawn-click-regression.mts
 
 # Responsive layout audit over 8 viewports (writes captures to docs/layout-qa/after)
 pnpm --filter @ludo/server test:visual
@@ -247,10 +263,8 @@ Production requires `NODE_ENV=production`, `CLIENT_ORIGIN`, `VITE_SERVER_URL` an
 
 - Rooms live in a single server process; there is no multi-instance room coordination or sticky-session clustering.
 - Without `DATABASE_URL`, restarting the API drops rooms and sessions.
-- Identity is a guest session token — there are no accounts, profiles or cross-device logins.
-- No in-match chat, spectator mode or global leaderboard (the landing page's leaderboard entry is a placeholder sheet).
-- Browser coverage: Chrome/Safari desktop plus manual checks on one physical iPhone. No automated cross-browser matrix yet.
-- Bundle size: the client's entry is one ~574 kB JS chunk (180 kB gzip) plus a 42 kB (13 kB gzip) Socket.IO chunk; PixiJS loads its renderer chunks (~285 kB, 80 kB gzip) on demand. The app is a single route, so there is no route-level code splitting.
+- Without Supabase configuration (`SUPABASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), the client runs in local guest mode with Google OAuth disabled.
+- Browser coverage: automated Playwright audits run against Chromium across 8 viewports (`320 px` to `1440 px`); Safari and Firefox layout matrices are not automated in CI.
 
 See [STATUS.md](STATUS.md) for the verification history behind these notes.
 

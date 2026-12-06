@@ -8,7 +8,7 @@ from the repository root.
 | :--- | :--- | :--- |
 | `packages/game-engine` | `@ludo/game-engine` | Pure, deterministic Ludo rules: legal moves, state transitions, home lanes and podium ranking. |
 | `apps/server` | `@ludo/server` | Authoritative Node.js + Express + Socket.IO API with per-room action queues, turn timers and optional PostgreSQL persistence. |
-| `apps/web` | `@ludo/web` | Mobile-first React 18 + Vite client implementing the Neo Arcade design system, animated pawns and tactile audio. |
+| `apps/web` | `@ludo/web` | Mobile-first React 18 + Vite client implementing the Chakra palace design system, reversible **Winter Edition** & **Classic Edition** themes, PixiJS board renderer, and tactile audio. |
 
 ## Scripts
 
@@ -21,16 +21,20 @@ pnpm dev
 # Build the engine, client and server
 pnpm build
 
-# Type check the React client
+# Verify Astryx theme tokens and type-check the React client
+pnpm theme:check
 pnpm typecheck
 
 # Tests
-pnpm test           # Game engine rules (48 tests)
-pnpm test:server    # Server integration, netcode, turn clock and persistence (37 tests)
-pnpm test:all       # Complete workspace suite (85 tests)
+pnpm test           # Game engine rules (58 tests)
+pnpm test:server    # Server integration, netcode, turn clock and persistence (57 tests)
+pnpm test:all       # Complete workspace suite (115 tests)
 
-# Mobile scrolling & modal lock audit (Playwright, 8 viewports)
-pnpm --filter @ludo/server exec tsx test/verify-mobile-scroll.mts
+# All 7 Playwright E2E and responsive layout audits
+pnpm --filter @ludo/server test:audits
+
+# Pixi pawn clickability, flight-overlap & reconnect regression checks
+pnpm --filter @ludo/server exec tsx test/verify-pawn-click-regression.mts
 
 # Responsive visual layout audit (Playwright, 8 viewports, screenshots)
 pnpm --filter @ludo/server test:visual
