@@ -4,6 +4,7 @@ import { BoardScene, type BoardSceneState } from './board/BoardScene';
 import type { BoardThemeId, PawnSkinId } from './board/palette';
 import type { BoardPlayer, BoardToken } from './board/types';
 import { BoardBezelOrnaments } from './BoardOrnamentFrame';
+import { useSeasonalTheme, type SeasonalEditionId } from './seasonalTheme';
 
 export type { BoardPlayer, BoardToken };
 
@@ -25,12 +26,16 @@ export interface Board2DProps {
   capturedSeats?: boolean[];
   boardTheme?: BoardThemeId;
   pawnSkin?: PawnSkinId;
+  seasonalEdition?: SeasonalEditionId;
   impactShake?: boolean;
   boardTilt3D?: boolean;
   onTokenClick: (tokenIdx: number) => void;
 }
 
-const toSceneState = (props: Board2DProps): BoardSceneState => ({
+const toSceneState = (
+  props: Board2DProps,
+  seasonalEdition: SeasonalEditionId
+): BoardSceneState => ({
   players: props.players,
   tokens: props.tokens,
   currentPlayer: props.currentPlayer,
@@ -46,6 +51,7 @@ const toSceneState = (props: Board2DProps): BoardSceneState => ({
   capturedSeats: props.capturedSeats,
   boardTheme: props.boardTheme,
   pawnSkin: props.pawnSkin,
+  seasonalEdition,
 });
 
 /**
@@ -54,11 +60,15 @@ const toSceneState = (props: Board2DProps): BoardSceneState => ({
  * chat message can never re-render (and therefore interrupt) a pawn animation.
  */
 const Board2DComponent: React.FC<Board2DProps> = (props) => {
+  const { edition: contextEdition } = useSeasonalTheme();
+  const effectiveEdition = props.seasonalEdition ?? contextEdition;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<BoardScene | null>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
+  const editionRef = useRef(effectiveEdition);
+  editionRef.current = effectiveEdition;
 
   const [status, setStatus] = useState<'booting' | 'ready' | 'error'>('booting');
 
@@ -77,7 +87,7 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
       .init()
       .then(() => {
         if (cancelled) return;
-        scene.setState(toSceneState(propsRef.current));
+        scene.setState(toSceneState(propsRef.current, editionRef.current));
         setStatus('ready');
       })
       .catch((error) => {
@@ -97,7 +107,7 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
   // identical snapshots (timer ticks, chat, presence) are a no-op.
   useLayoutEffect(() => {
     if (status !== 'ready') return;
-    sceneRef.current?.setState(toSceneState(props));
+    sceneRef.current?.setState(toSceneState(props, effectiveEdition));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     status,
@@ -116,6 +126,7 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
     props.capturedSeats,
     props.boardTheme,
     props.pawnSkin,
+    effectiveEdition,
   ]);
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -143,6 +154,7 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
     <div className={`ludo-arena-container board-v2-container ${props.boardTilt3D ? 'palace-board-3d' : ''}`}>
       <div
         data-board-theme={props.boardTheme || 'ivory'}
+        data-seasonal-theme={effectiveEdition}
         className={`ludo-arena-frame board-v2-frame ${!props.compactPawns ? 'palace-board-frame' : ''} ${
           props.impactShake && !props.reducedMotion ? 'arena-impact-shake' : ''
         }`}

@@ -116,6 +116,20 @@ import {
   type PlayerProfileAccount,
   type SupabaseAuthSession,
 } from './supabaseClient';
+import {
+  SeasonalEditionSwitchPill,
+  WinterDieSnowCrown,
+  WinterFrostWatermark,
+  WinterSnowCap,
+  WinterSnowfallOverlay,
+} from './WinterPrimitives';
+import {
+  SeasonalThemeProvider,
+  persistSeasonalEdition,
+  readStoredSeasonalEdition,
+  resolveSeasonalEdition,
+  type SeasonalEditionId,
+} from './seasonalTheme';
 import type { TurnPhase } from './TurnIndicatorBar';
 import { Button } from '@astryxdesign/core/Button';
 import { Theme } from '@astryxdesign/core/theme';
@@ -131,6 +145,7 @@ import './victory-palace.css';
 import './elimination-palace.css';
 import './entry-palace.css';
 import './menu-palace.css';
+import './winter-theme.css';
 
 const socket: Socket = io(import.meta.env.VITE_SERVER_URL || 'http://localhost:3001', {
   autoConnect: false,
@@ -420,9 +435,11 @@ const PlayerTelemetryCard = React.memo<{
     return (
       <div
         data-seat-color={player.color}
-        className={`player-hud-card ${isActiveTurn ? 'active-turn' : ''} ${isUrgent ? 'urgent-border' : ''
+        className={`player-hud-card winter-cap-host ${isActiveTurn ? 'active-turn' : ''} ${isUrgent ? 'urgent-border' : ''
           } ${!player.connected ? 'player-disconnected' : ''}`}
       >
+        <WinterSnowCap variant="bar" />
+        <WinterFrostWatermark className="hud-frost-watermark" />
         {reaction && (
           <span className="player-reaction-bubble" key={reaction.id}>
             <span>{reaction.emoji}</span>
@@ -626,9 +643,11 @@ const MobilePlayerRibbon = React.memo<MobilePlayerRibbonProps>(({
           <div
             key={p.id}
             data-seat-color={p.color}
-            className={`master-player-card ${isActive ? 'card-active-glow' : ''} ${!p.connected ? 'chip-offline' : ''
+            className={`master-player-card winter-cap-host ${isActive ? 'card-active-glow' : ''} ${!p.connected ? 'chip-offline' : ''
               }`}
           >
+            <WinterSnowCap variant="bar" />
+            <WinterFrostWatermark className="mobile-card-frost-watermark" />
             {reaction && (
               <span className="player-reaction-bubble" key={reaction.id}>
                 <span>{reaction.emoji}</span>
@@ -810,7 +829,7 @@ const MobileBottomDock = React.memo<MobileBottomDockProps>(({
 
           <button
             type="button"
-            className={`master-tactile-dice-btn ${rolling && !reducedMotion ? 'rolling-tumbling' : ''} ${canRoll ? 'can-roll-pulse' : 'disabled'
+            className={`master-tactile-dice-btn winter-cap-host ${rolling && !reducedMotion ? 'rolling-tumbling' : ''} ${canRoll ? 'can-roll-pulse' : 'disabled'
               }`}
             onClick={() => {
               if (canRoll) onRoll();
@@ -820,6 +839,7 @@ const MobileBottomDock = React.memo<MobileBottomDockProps>(({
             title={canRoll ? 'Tap to roll dice' : `Dice: ${currentDiceValue}`}
           >
             <DiceCube3D value={currentDiceValue} size={58} rolling={rolling} reducedMotion={reducedMotion} />
+            <WinterDieSnowCrown rolling={rolling} />
           </button>
         </div>
 
@@ -840,11 +860,12 @@ const MobileBottomDock = React.memo<MobileBottomDockProps>(({
         {/* Golden-Yellow TAP TO ROLL Pill Button */}
         <button
           type="button"
-          className={`master-tap-roll-btn mobile-prominent-roll-btn palace-roll-pill ${canRoll ? 'btn-can-roll' : 'btn-disabled'} ${isUrgent && canRoll ? 'btn-urgent-pulse' : ''
+          className={`master-tap-roll-btn mobile-prominent-roll-btn palace-roll-pill winter-cap-host ${canRoll ? 'btn-can-roll' : 'btn-disabled'} ${isUrgent && canRoll ? 'btn-urgent-pulse' : ''
             }`}
           onClick={onRoll}
           disabled={!canRoll}
         >
+          <WinterSnowCap variant="pill" />
           <MatchMiniDieSvg />
           {rolling ? (
             <span className="animate-pulse">ROLLING…</span>
@@ -965,6 +986,9 @@ function App() {
   );
   const [boardTilt3D, setBoardTilt3D] = useState(() =>
     typeof window !== 'undefined' ? localStorage.getItem('ludo_board_tilt_3d') === 'true' : false
+  );
+  const [seasonalEdition, setSeasonalEdition] = useState<SeasonalEditionId>(() =>
+    readStoredSeasonalEdition()
   );
   const [matchRibbon, setMatchRibbon] = useState<{
     id: number;
@@ -1089,6 +1113,12 @@ function App() {
     const next = !boardTilt3D;
     setBoardTilt3D(next);
     localStorage.setItem('ludo_board_tilt_3d', String(next));
+  };
+
+  const changeSeasonalEdition = (next: SeasonalEditionId) => {
+    const resolved = resolveSeasonalEdition(next);
+    setSeasonalEdition(resolved);
+    persistSeasonalEdition(resolved);
   };
 
   useEffect(() => {
@@ -3134,7 +3164,8 @@ function App() {
               Auto-starting with Chakra AI backfill in{' '}
               <QueueCountdownSeconds waitEndsAt={queueState.waitEndsAt} serverNow={queueState.serverNow} />…
             </p>
-            <button type="button" className="rv-entry-submit entry-palace-submit" onClick={fillQueueWithBotsNow}>
+            <button type="button" className="rv-entry-submit entry-palace-submit winter-cap-host" onClick={fillQueueWithBotsNow}>
+              <WinterSnowCap variant="pill" />
               Start Now with AI
             </button>
             <button type="button" className="spectate-prompt-btn" onClick={cancelPublicQueue}>
@@ -3146,6 +3177,7 @@ function App() {
     </>
   );
 
+  const renderCurrentView = () => {
   // =========================================================================
   // VIEW 0: RESTORING A SAVED TABLE (skeletons, no layout jump)
   // =========================================================================
@@ -3153,6 +3185,7 @@ function App() {
     return (
       <GameBackground dimmed>
         <main className="match-skeleton-page" aria-busy="true" aria-label="Restoring your match">
+          <WinterSnowfallOverlay variant="bg" tone="dark" />
           {renderHeader()}
           <div className="match-skeleton">
             <div className="skeleton-info-bar skeleton-shimmer" />
@@ -3225,10 +3258,11 @@ function App() {
           <header className="home-header">
             <button
               type="button"
-              className="home-profile-chip"
+              className="home-profile-chip winter-cap-host"
               onClick={() => setInfoSheet('profile')}
               aria-label={`Player profile: ${profileDisplayName}, Level ${profileLevel}`}
             >
+              <WinterSnowCap variant="pill" />
               <span className="home-avatar-ring">
                 <PlayerAvatar
                   seat={0}
@@ -3256,38 +3290,42 @@ function App() {
             <div className="home-header-actions">
               <button
                 type="button"
-                className="home-square-btn"
+                className="home-square-btn winter-cap-host"
                 onClick={() => setInfoSheet('leaderboard')}
                 aria-label="Leaderboard"
                 title="Leaderboard"
               >
+                <WinterSnowCap variant="icon" />
                 <HomeTrophySvg />
               </button>
               <button
                 type="button"
-                className="home-square-btn"
+                className="home-square-btn winter-cap-host"
                 onClick={() => setInfoSheet('stats')}
                 aria-label="Player stats"
                 title="Player stats"
               >
+                <WinterSnowCap variant="icon" />
                 <HomeBarsSvg />
               </button>
               <button
                 type="button"
-                className="home-square-btn"
+                className="home-square-btn winter-cap-host"
                 onClick={() => setSettingsModalOpen(true)}
                 aria-label="Open settings"
                 title="Settings"
               >
+                <WinterSnowCap variant="icon" />
                 <HomeGearSvg />
               </button>
               <button
                 type="button"
-                className="home-square-btn home-desktop-only-btn"
+                className="home-square-btn home-desktop-only-btn winter-cap-host"
                 onClick={() => openEntry('join')}
                 aria-label="Join with room code"
                 title="Join with room code"
               >
+                <WinterSnowCap variant="icon" />
                 <HomeExitSvg />
               </button>
             </div>
@@ -3421,22 +3459,26 @@ function App() {
                 <span className="home-chamber-dot is-diamond" style={{ backgroundColor: activeSkinOpt.swatch }} aria-hidden="true" />
                 <span>{activeSkinOpt.label.split(' ').pop()}</span>
               </button>
+              <span className="home-chamber-divider" aria-hidden="true" />
+              <SeasonalEditionSwitchPill />
             </div>
 
             <div className="home-cta-row rv-cta-row">
               <button
                 type="button"
-                className="home-cta-btn home-cta-create"
+                className="home-cta-btn home-cta-create winter-cap-host"
                 onClick={() => openEntry('create')}
               >
+                <WinterSnowCap variant="cta-create" />
                 <HomePlusSvg />
                 <span>Create Room</span>
               </button>
               <button
                 type="button"
-                className="home-cta-btn home-cta-join"
+                className="home-cta-btn home-cta-join winter-cap-host"
                 onClick={() => openEntry('join')}
               >
+                <WinterSnowCap variant="cta-join" />
                 <HomeUsersSolidSvg />
                 <span>Join Room</span>
               </button>
@@ -3445,9 +3487,10 @@ function App() {
             <div className="home-tiles-grid" role="navigation" aria-label="Quick actions">
               <button
                 type="button"
-                className="home-tile-card"
+                className="home-tile-card winter-cap-host"
                 onClick={() => openEntry('create')}
               >
+                <WinterSnowCap variant="tile-1" />
                 <HomeUsersSolidSvg />
                 <span>
                   Play with
@@ -3457,9 +3500,10 @@ function App() {
               </button>
               <button
                 type="button"
-                className="home-tile-card"
+                className="home-tile-card winter-cap-host"
                 onClick={() => setQuickMatchSheetOpen(true)}
               >
+                <WinterSnowCap variant="tile-2" />
                 <HomeBoltSolidSvg />
                 <span>
                   Quick
@@ -3469,17 +3513,19 @@ function App() {
               </button>
               <button
                 type="button"
-                className="home-tile-card"
+                className="home-tile-card winter-cap-host"
                 onClick={() => setInfoSheet('leaderboard')}
               >
+                <WinterSnowCap variant="tile-3" />
                 <HomeCrownSolidSvg />
                 <span>Leaderboard</span>
               </button>
               <button
                 type="button"
-                className="home-tile-card"
+                className="home-tile-card winter-cap-host"
                 onClick={() => setInfoSheet('rules')}
               >
+                <WinterSnowCap variant="tile-4" />
                 <HomeBookSolidSvg />
                 <span>How to Play</span>
               </button>
@@ -3718,11 +3764,12 @@ function App() {
                   <LobbyButtonFlourishSvg side="left" />
                   <button
                     type="button"
-                    className="rv-entry-submit entry-palace-submit"
+                    className="rv-entry-submit entry-palace-submit winter-cap-host"
                     disabled={createFlowMode === 'passplay' ? false : !entryReady}
                     aria-disabled={createFlowMode === 'passplay' ? false : !entryReady}
                     onClick={() => (entryMode === 'join' ? join() : create())}
                   >
+                    <WinterSnowCap variant="pill" />
                     <EntryDoubleDiceSvg />
                     <span>
                       {entryBusy
@@ -4188,7 +4235,7 @@ function App() {
                       <div
                         key={`${seat}-${player?.id || 'vacant'}`}
                         data-seat-color={SEAT_COLOR_ORDER[seat] || 'blue'}
-                        className={`royal-slot-card master-slot-card ${player ? 'occupied lobby-seat-arrive' : 'vacant is-invite-clickable'
+                        className={`royal-slot-card master-slot-card winter-cap-host ${player ? 'occupied lobby-seat-arrive' : 'vacant is-invite-clickable'
                           } ${isSwapSource ? 'is-swap-source' : ''} ${isSwapTarget ? 'is-swap-target' : ''}`}
                         onClick={
                           isSwapTarget
@@ -4198,6 +4245,7 @@ function App() {
                               : undefined
                         }
                       >
+                        <WinterSnowCap variant="bar" />
                         <LobbySlotMandalaSvg />
                         {player ? (
                           <div className="lobby-seat-avatar-wrap">
@@ -4512,10 +4560,11 @@ function App() {
                       <LobbyButtonFlourishSvg side="left" />
                       <button
                         type="button"
-                        className="lobby-start-btn"
+                        className="lobby-start-btn winter-cap-host"
                         onClick={start}
                         disabled={startDisabled}
                       >
+                        <WinterSnowCap variant="pill" />
                         <LobbyPlaySvg />
                         <span>
                           {starting
@@ -4531,7 +4580,8 @@ function App() {
                       </button>
                       <LobbyButtonFlourishSvg side="right" />
                     </div>
-                    <button type="button" className="lobby-leave-btn" onClick={leave}>
+                    <button type="button" className="lobby-leave-btn winter-cap-host" onClick={leave}>
+                      <WinterSnowCap variant="pill" />
                       <LobbyLeaveSvg />
                       <span>Leave Lobby</span>
                     </button>
@@ -4872,7 +4922,7 @@ function App() {
                   <div className="mobile-utility-dock header-controls" role="toolbar" aria-label="Match actions">
                     <button
                       type="button"
-                      className="match-palace-icon-btn btn-feed"
+                      className="match-palace-icon-btn btn-feed winter-cap-host"
                       onClick={() => {
                         triggerHaptic('light');
                         setActivityFeedOpen((prev) => !prev);
@@ -4880,6 +4930,7 @@ function App() {
                       title="Match Activity Feed"
                       aria-label="Activity Feed"
                     >
+                      <WinterSnowCap variant="icon" />
                       <MatchChatSvg />
                       {activityLog.length > 0 && (
                         <span className="activity-unread-badge">{activityLog.length}</span>
@@ -4888,7 +4939,7 @@ function App() {
 
                     <button
                       type="button"
-                      className="match-palace-icon-btn btn-share"
+                      className="match-palace-icon-btn btn-share winter-cap-host"
                       onClick={() => {
                         triggerHaptic('light');
                         setShareModalOpen(true);
@@ -4896,22 +4947,24 @@ function App() {
                       title="Share Room / QR"
                       aria-label="Share Room"
                     >
+                      <WinterSnowCap variant="icon" />
                       <MatchInviteUsersSvg />
                     </button>
 
                     <button
                       type="button"
-                      className="match-palace-icon-btn sound-toggle-btn"
+                      className="match-palace-icon-btn sound-toggle-btn winter-cap-host"
                       onClick={toggleSound}
                       title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
                       aria-label={isMuted ? 'Unmute' : 'Mute'}
                     >
+                      <WinterSnowCap variant="icon" />
                       <SpeakerIcon muted={isMuted} />
                     </button>
 
                     <button
                       type="button"
-                      className="match-palace-icon-btn btn-settings"
+                      className="match-palace-icon-btn btn-settings winter-cap-host"
                       onClick={() => {
                         triggerHaptic('light');
                         setSettingsModalOpen(true);
@@ -4919,13 +4972,14 @@ function App() {
                       title="Game Settings"
                       aria-label="Settings"
                     >
+                      <WinterSnowCap variant="icon" />
                       <GearIcon />
                     </button>
 
                     <div className="reaction-tray-wrap">
                       <button
                         type="button"
-                        className="match-palace-icon-btn btn-emote"
+                        className="match-palace-icon-btn btn-emote winter-cap-host"
                         onClick={() => {
                           triggerHaptic('light');
                           setReactionMenuOpen((prev) => !prev);
@@ -4934,6 +4988,7 @@ function App() {
                         aria-label="Send table reaction"
                         aria-expanded={reactionMenuOpen}
                       >
+                        <WinterSnowCap variant="icon" />
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <circle cx="12" cy="12" r="9.5" />
                           <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" />
@@ -4973,11 +5028,12 @@ function App() {
 
                     <button
                       type="button"
-                      className="match-palace-icon-btn btn-header-exit"
+                      className="match-palace-icon-btn btn-header-exit winter-cap-host"
                       onClick={leave}
                       title="Exit Match"
                       aria-label="Exit Table"
                     >
+                      <WinterSnowCap variant="icon" />
                       <MatchExitDoorSvg />
                       <span>Exit</span>
                     </button>
@@ -4992,7 +5048,7 @@ function App() {
                 <div className="match-right-top-controls header-controls">
                   <button
                     type="button"
-                    className="match-palace-icon-btn btn-feed"
+                    className="match-palace-icon-btn btn-feed winter-cap-host"
                     onClick={() => {
                       triggerHaptic('light');
                       setActivityFeedOpen((prev) => !prev);
@@ -5000,6 +5056,7 @@ function App() {
                     title="Match Activity Feed"
                     aria-label="Activity Feed"
                   >
+                    <WinterSnowCap variant="icon" />
                     <MatchChatSvg />
                     {activityLog.length > 0 && (
                       <span className="activity-unread-badge">{activityLog.length}</span>
@@ -5008,7 +5065,7 @@ function App() {
 
                   <button
                     type="button"
-                    className="match-palace-icon-btn btn-share"
+                    className="match-palace-icon-btn btn-share winter-cap-host"
                     onClick={() => {
                       triggerHaptic('light');
                       setShareModalOpen(true);
@@ -5016,22 +5073,24 @@ function App() {
                     title="Share Room / Invite"
                     aria-label="Share Room"
                   >
+                    <WinterSnowCap variant="icon" />
                     <MatchInviteUsersSvg />
                   </button>
 
                   <button
                     type="button"
-                    className="match-palace-icon-btn sound-toggle-btn"
+                    className="match-palace-icon-btn sound-toggle-btn winter-cap-host"
                     onClick={toggleSound}
                     title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
                     aria-label={isMuted ? 'Unmute' : 'Mute'}
                   >
+                    <WinterSnowCap variant="icon" />
                     <SpeakerIcon muted={isMuted} />
                   </button>
 
                   <button
                     type="button"
-                    className="match-palace-icon-btn btn-settings"
+                    className="match-palace-icon-btn btn-settings winter-cap-host"
                     onClick={() => {
                       triggerHaptic('light');
                       setSettingsModalOpen(true);
@@ -5039,13 +5098,14 @@ function App() {
                     title="Game Settings"
                     aria-label="Settings"
                   >
+                    <WinterSnowCap variant="icon" />
                     <GearIcon />
                   </button>
 
                   <div className="reaction-tray-wrap">
                     <button
                       type="button"
-                      className="match-palace-icon-btn btn-emote"
+                      className="match-palace-icon-btn btn-emote winter-cap-host"
                       onClick={() => {
                         triggerHaptic('light');
                         setReactionMenuOpen((prev) => !prev);
@@ -5054,6 +5114,7 @@ function App() {
                       aria-label="Send table reaction"
                       aria-expanded={reactionMenuOpen}
                     >
+                      <WinterSnowCap variant="icon" />
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <circle cx="12" cy="12" r="9.5" />
                         <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" />
@@ -5155,6 +5216,17 @@ function App() {
         {renderModals()}
       </main>
     </GameBackground>
+  );
+  };
+
+  return (
+    <SeasonalThemeProvider
+      edition={seasonalEdition}
+      onChangeEdition={changeSeasonalEdition}
+      reducedMotion={reducedMotion}
+    >
+      {renderCurrentView()}
+    </SeasonalThemeProvider>
   );
 }
 

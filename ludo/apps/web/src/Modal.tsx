@@ -1,6 +1,7 @@
 import React from 'react';
 import { Dialog } from '@astryxdesign/core/Dialog';
 import { EntryTitleCartouche, PalaceMenuBackdropSvg } from './EntryModalArtwork';
+import { WinterModalFrostFrame } from './WinterPrimitives';
 
 export interface ModalProps {
   isOpen: boolean;
@@ -50,6 +51,7 @@ export const Modal: React.FC<ModalProps> = ({
       className={classes.join(' ')}
       aria-label={ariaLabel ?? title}
     >
+      <WinterModalFrostFrame />
       {!hideHeader && (
         <>
           <PalaceMenuBackdropSvg />

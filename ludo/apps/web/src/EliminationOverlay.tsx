@@ -1,5 +1,6 @@
 import React from 'react';
 import { VictoryMughalPawnSvg } from './VictoryArtwork';
+import { useSeasonalTheme } from './seasonalTheme';
 
 export interface EliminationEvent {
   id: number;
@@ -39,7 +40,7 @@ const ElimBannerLotusSvg: React.FC = () => (
 );
 
 /** Crimson & gold Mughal plaque backdrop with jade-turquoise side diamond gems. */
-const ElimBannerCartoucheSvg: React.FC = () => (
+const ElimBannerCartoucheSvg: React.FC<{ isWinter?: boolean }> = ({ isWinter = false }) => (
   <svg
     className="elim-banner-svg"
     viewBox="0 0 420 76"
@@ -49,14 +50,14 @@ const ElimBannerCartoucheSvg: React.FC = () => (
   >
     <defs>
       <linearGradient id="elimPlaqueGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#9D1622" />
-        <stop offset="52%" stopColor="#7A0C16" />
-        <stop offset="100%" stopColor="#56060D" />
+        <stop offset="0%" stopColor={isWinter ? '#8E2032' : '#9D1622'} />
+        <stop offset="52%" stopColor={isWinter ? '#6E1324' : '#7A0C16'} />
+        <stop offset="100%" stopColor={isWinter ? '#4C0A18' : '#56060D'} />
       </linearGradient>
       <linearGradient id="elimPlaqueGold" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stopColor="#E4A939" />
+        <stop offset="0%" stopColor={isWinter ? '#BFE2FF' : '#E4A939'} />
         <stop offset="50%" stopColor="#FFE99E" />
-        <stop offset="100%" stopColor="#E4A939" />
+        <stop offset="100%" stopColor={isWinter ? '#BFE2FF' : '#E4A939'} />
       </linearGradient>
     </defs>
     {/* Scalloped bracketed cartouche wings */}
@@ -69,14 +70,20 @@ const ElimBannerCartoucheSvg: React.FC = () => (
     />
     <path
       d="M44 14 H376 C380 22 389 27 400 29 V47 C389 49 380 54 376 62 H44 C40 54 31 49 20 47 V29 C31 27 40 22 44 14 Z"
-      stroke="#FFD977"
-      strokeOpacity="0.45"
+      stroke={isWinter ? '#BCE1FF' : '#FFD977'}
+      strokeOpacity="0.48"
       strokeWidth="1.1"
       strokeLinejoin="round"
     />
+    {isWinter && (
+      <g>
+        <path d="M46 9 C78 3 114 4 148 9 C114 10 78 10 46 9 Z" fill="#F4FAFF" stroke="#8BBAEA" strokeWidth="1" />
+        <path d="M272 9 C306 4 342 3 374 9 C342 10 306 10 272 9 Z" fill="#F4FAFF" stroke="#8BBAEA" strokeWidth="1" />
+      </g>
+    )}
     {/* Left & right turquoise-jade Mughal wingtip diamonds */}
-    <path d="M22 28 L34 38 L22 48 L10 38 Z" fill="#32B2C2" stroke="#FFE28F" strokeWidth="2.2" />
-    <path d="M398 28 L410 38 L398 48 L386 38 Z" fill="#32B2C2" stroke="#FFE28F" strokeWidth="2.2" />
+    <path d="M22 28 L34 38 L22 48 L10 38 Z" fill={isWinter ? '#66C7E8' : '#32B2C2'} stroke="#FFE28F" strokeWidth="2.2" />
+    <path d="M398 28 L410 38 L398 48 L386 38 Z" fill={isWinter ? '#66C7E8' : '#32B2C2'} stroke="#FFE28F" strokeWidth="2.2" />
     <circle cx="44" cy="38" r="2.6" fill="#FFE084" />
     <circle cx="376" cy="38" r="2.6" fill="#FFE084" />
   </svg>
@@ -166,6 +173,7 @@ export const EliminationOverlay: React.FC<EliminationOverlayProps> = ({
   event,
   reducedMotion = false,
 }) => {
+  const { isWinter } = useSeasonalTheme();
   const attackerKey = normalizeSeatColor(event.attackerColor);
   const victimKey = normalizeSeatColor(event.victimColor);
   const victimLabel = SEAT_LABELS[victimKey];
@@ -238,7 +246,7 @@ export const EliminationOverlay: React.FC<EliminationOverlayProps> = ({
         <div className="elim-caption">
           <ElimBannerLotusSvg />
           <div className="elim-banner">
-            <ElimBannerCartoucheSvg />
+            <ElimBannerCartoucheSvg isWinter={isWinter} />
             <span className="elim-banner-text">Pawn Eliminated!</span>
           </div>
           <p className="elim-sub">

@@ -10,6 +10,8 @@ import {
   VictoryRankWreathSvg,
   VictoryStageFloorSvg,
 } from './VictoryArtwork';
+import { useSeasonalTheme } from './seasonalTheme';
+import { WinterSnowCap } from './WinterPrimitives';
 
 export interface VictoryPlayer {
   id: string;
@@ -186,6 +188,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
   onLeave,
   onShare,
 }) => {
+  const { isWinter } = useSeasonalTheme();
   useEffect(() => {
     AudioEngine.playVictory();
   }, []);
@@ -271,7 +274,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                 <Laurel className="victory-laurel-left" />
                 <div className="victory-plate">
                   <VictoryCartoucheBgSvg />
-                  <h1 className="victory-title">VICTORY!</h1>
+                  <h1 className="victory-title">{isWinner || mode === 'team' ? 'VICTORY!' : isWinter ? 'WINTER MATCH' : 'VICTORY!'}</h1>
                 </div>
                 <Laurel className="victory-laurel-right" />
               </div>
@@ -429,10 +432,11 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                     {isHost ? (
                       <button
                         type="button"
-                        className="victory-btn victory-btn-primary"
+                        className="victory-btn victory-btn-primary winter-cap-host"
                         onClick={onRematch}
                         disabled={rematching}
                       >
+                        <WinterSnowCap variant="cta-create" />
                         <PlayIcon />
                         {rematching
                           ? 'Starting…'
@@ -443,15 +447,17 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                     ) : (
                       <button
                         type="button"
-                        className={`victory-btn ${amReady ? 'victory-btn-ready-active' : 'victory-btn-primary'}`}
+                        className={`victory-btn winter-cap-host ${amReady ? 'victory-btn-ready-active' : 'victory-btn-primary'}`}
                         onClick={onToggleReady || onRematch}
                         disabled={rematching}
                       >
+                        <WinterSnowCap variant="cta-create" />
                         <PlayIcon />
                         {amReady ? '✓ Ready for Rematch' : 'Ready for Rematch'}
                       </button>
                     )}
-                    <button type="button" className="victory-btn victory-btn-secondary" onClick={onLeave}>
+                    <button type="button" className="victory-btn victory-btn-secondary winter-cap-host" onClick={onLeave}>
+                      <WinterSnowCap variant="pill" />
                       <HomeIcon />
                       Back to Lobby
                     </button>

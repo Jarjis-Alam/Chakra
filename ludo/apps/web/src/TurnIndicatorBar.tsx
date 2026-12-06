@@ -1,6 +1,7 @@
 import React from 'react';
 import { SeatGlyph } from './SeatGlyph';
 import { MatchCrownGoldSvg } from './BoardOrnamentFrame';
+import { WinterFrostWatermark, WinterIcicleEdge, WinterSnowCap } from './WinterPrimitives';
 
 export type TurnPhase = 'roll' | 'select' | 'waiting' | 'extra' | 'notice' | 'passed';
 
@@ -65,10 +66,13 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = React.memo(({
 
   return (
     <div
-      className={`turn-indicator-bar-container ${isMyTurn ? 'my-turn-glow' : ''} ${
+      className={`turn-indicator-bar-container winter-cap-host ${isMyTurn ? 'my-turn-glow' : ''} ${
         isExtra ? 'turn-extra-calm' : ''
       } ${phase === 'notice' ? 'turn-notice' : ''} ${isUrgent && isMyTurn ? 'turn-urgent' : ''} ${className}`}
     >
+      <WinterSnowCap variant="bar" />
+      <WinterIcicleEdge variant="compact" className="turn-bar-icicles" />
+      <WinterFrostWatermark className="turn-bar-frost-watermark" />
       <div className="turn-indicator-left">
         <span className="turn-crown-icon" aria-hidden="true">
           <MatchCrownGoldSvg />

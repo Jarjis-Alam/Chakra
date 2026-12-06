@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { useSeasonalTheme } from './seasonalTheme';
 
 /** Corner crimson-gold lotus corner petal ornament inside Midnight Palace dialog frames. */
 const EntryCornerFloralSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -34,6 +35,7 @@ const MandalaPatternSvg: React.FC<{ className?: string }> = ({ className = '' })
 
 /** Decorative midnight background inside the Create/Join Palace card: jali mandala + twilight palace domes. */
 export const EntryPalaceBackdropSvg: React.FC = () => {
+  const { isWinter } = useSeasonalTheme();
   const uid = useId().replace(/:/g, '');
   return (
     <div className="entry-palace-bg" aria-hidden="true">
@@ -42,8 +44,8 @@ export const EntryPalaceBackdropSvg: React.FC = () => {
       <svg className="entry-palace-skyline" viewBox="0 0 540 120" preserveAspectRatio="xMidYMax slice" fill="none">
         <defs>
           <linearGradient id={`entryHorizon-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#9A4834" stopOpacity="0" />
-            <stop offset="62%" stopColor="#8F4332" stopOpacity="0.28" />
+            <stop offset="0%" stopColor={isWinter ? '#366FA8' : '#9A4834'} stopOpacity="0" />
+            <stop offset="62%" stopColor={isWinter ? '#235184' : '#8F4332'} stopOpacity="0.28" />
             <stop offset="100%" stopColor="#09172C" stopOpacity="0.92" />
           </linearGradient>
         </defs>
@@ -54,6 +56,7 @@ export const EntryPalaceBackdropSvg: React.FC = () => {
           <rect x="55" y="26" width="6" height="14" rx="3" />
           <path d="M96 118 V68 L102 54 L108 68 V118 Z" />
           <path d="M48 116 V92 C48 84 68 84 68 92 V116 Z" fill="#F29E38" fillOpacity="0.24" />
+          {isWinter && <path d="M28 76 C28 56 44 46 58 38 C72 46 88 56 88 76 C75 70 65 71 58 75 C49 70 38 71 28 76 Z" fill="#EAF5FF" opacity="0.88" />}
         </g>
         <g fill="#0A1930" opacity="0.92">
           <path d="M432 118 V68 L438 54 L444 68 V118 Z" />
@@ -61,8 +64,23 @@ export const EntryPalaceBackdropSvg: React.FC = () => {
           <rect x="479" y="26" width="6" height="14" rx="3" />
           <path d="M516 118 V62 L522 48 L528 62 V118 Z" />
           <path d="M472 116 V92 C472 84 492 84 492 92 V116 Z" fill="#F29E38" fillOpacity="0.26" />
+          {isWinter && <path d="M452 76 C452 56 468 46 482 38 C496 46 512 56 512 76 C499 70 489 71 482 75 C473 70 462 71 452 76 Z" fill="#EAF5FF" opacity="0.88" />}
         </g>
+        {isWinter && (
+          <g fill="#FFFFFF" stroke="#E4F4FF">
+            <path d="M18 82 L6 112 H30 Z" fill="#123A4A" stroke="none" />
+            <path d="M18 82 L10 100 Q18 103 26 100 Z" fill="#F2F9FF" stroke="none" />
+            <path d="M522 82 L510 112 H534 Z" fill="#123A4A" stroke="none" />
+            <path d="M522 82 L514 100 Q522 103 530 100 Z" fill="#F2F9FF" stroke="none" />
+            <circle cx="144" cy="26" r="1.8" opacity="0.82" stroke="none" />
+            <circle cx="386" cy="22" r="2" opacity="0.85" stroke="none" />
+            <circle cx="242" cy="18" r="1.5" opacity="0.72" stroke="none" />
+            <g transform="translate(178, 42)" strokeWidth="1.2" opacity="0.78"><path d="M0 -5 V5 M-4.3 -2.5 L4.3 2.5 M-4.3 2.5 L4.3 -2.5" /></g>
+            <g transform="translate(362, 46)" strokeWidth="1.2" opacity="0.78"><path d="M0 -5 V5 M-4.3 -2.5 L4.3 2.5 M-4.3 2.5 L4.3 -2.5" /></g>
+          </g>
+        )}
         <path d="M0 98 Q140 80 270 98 T540 94 V120 H0 Z" fill="#071326" />
+        {isWinter && <path d="M0 98 Q140 80 270 98 T540 94 L540 100 T270 104 Q140 86 0 104 Z" fill="#CFE7FB" opacity="0.52" />}
       </svg>
 
       <EntryCornerFloralSvg className="entry-corner-floral ecf-tl" />
@@ -77,6 +95,7 @@ export const EntryPalaceBackdropSvg: React.FC = () => {
  * Taj/palace skyline silhouette with glowing waves, bottom lotus gem, and 3 corner florals.
  */
 export const PalaceMenuBackdropSvg: React.FC = () => {
+  const { isWinter } = useSeasonalTheme();
   const uid = useId().replace(/:/g, '');
   return (
     <div className="entry-palace-bg palace-menu-bg" aria-hidden="true">
@@ -88,13 +107,13 @@ export const PalaceMenuBackdropSvg: React.FC = () => {
         <defs>
           <linearGradient id={`menuPalaceGlow-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#071426" stopOpacity="0" />
-            <stop offset="55%" stopColor="#0C2140" stopOpacity="0.55" />
+            <stop offset="55%" stopColor={isWinter ? '#194578' : '#0C2140'} stopOpacity="0.55" />
             <stop offset="100%" stopColor="#051020" stopOpacity="0.96" />
           </linearGradient>
           <linearGradient id={`menuGoldPalace-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FFE17D" />
-            <stop offset="55%" stopColor="#F2B43B" />
-            <stop offset="100%" stopColor="#BD7816" />
+            <stop offset="0%" stopColor={isWinter ? '#E8F5FF' : '#FFE17D'} />
+            <stop offset="55%" stopColor={isWinter ? '#A4D4FA' : '#F2B43B'} />
+            <stop offset="100%" stopColor={isWinter ? '#4C8AC9' : '#BD7816'} />
           </linearGradient>
         </defs>
         <rect width="540" height="124" fill={`url(#menuPalaceGlow-${uid})`} />
@@ -120,9 +139,21 @@ export const PalaceMenuBackdropSvg: React.FC = () => {
         </g>
 
         {/* Fine golden wave horizons */}
-        <path d="M10 92 Q135 112 270 96 T530 94" stroke="#EAB84E" strokeOpacity="0.48" strokeWidth="1.3" fill="none" />
-        <path d="M18 106 Q165 86 270 104 T522 100" stroke="#F4C764" strokeOpacity="0.32" strokeWidth="1" fill="none" />
+        <path d="M10 92 Q135 112 270 96 T530 94" stroke={isWinter ? '#B8E0FF' : '#EAB84E'} strokeOpacity="0.54" strokeWidth="1.3" fill="none" />
+        <path d="M18 106 Q165 86 270 104 T522 100" stroke={isWinter ? '#89C8FB' : '#F4C764'} strokeOpacity="0.38" strokeWidth="1" fill="none" />
+        {isWinter && (
+          <g fill="#FFFFFF" stroke="#E4F4FF">
+            <path d="M238 66 C238 48 256 36 270 25 C284 36 302 48 302 66 C290 60 280 61 270 65 C258 60 248 61 238 66 Z" fill="#F2F9FF" opacity="0.88" stroke="none" />
+            <path d="M30 88 L16 116 H44 Z" fill="#123A4A" stroke="none" />
+            <path d="M30 88 L21 104 Q30 107 39 104 Z" fill="#F2F9FF" stroke="none" />
+            <path d="M510 88 L496 116 H524 Z" fill="#123A4A" stroke="none" />
+            <path d="M510 88 L501 104 Q510 107 519 104 Z" fill="#F2F9FF" stroke="none" />
+            <g transform="translate(132, 46)" strokeWidth="1.3" opacity="0.82"><path d="M0 -6 V6 M-5.2 -3 L5.2 3 M-5.2 3 L5.2 -3" /></g>
+            <g transform="translate(408, 46)" strokeWidth="1.3" opacity="0.82"><path d="M0 -6 V6 M-5.2 -3 L5.2 3 M-5.2 3 L5.2 -3" /></g>
+          </g>
+        )}
         <path d="M0 100 Q135 84 270 100 T540 97 V124 H0 Z" fill="#061224" opacity="0.78" />
+        {isWinter && <path d="M0 100 Q135 84 270 100 T540 97 L540 104 T270 107 Q135 90 0 106 Z" fill="#CBE7FE" opacity="0.45" />}
       </svg>
 
       {/* Bottom center lotus crest jewel */}
@@ -158,6 +189,7 @@ const EntrySideLotusSvg: React.FC<{ side: 'left' | 'right' }> = ({ side }) => (
 
 /** Scalloped Crimson Mughal Title Cartouche framed with flanking lotus blossoms. */
 export const EntryTitleCartouche: React.FC<{ title: string }> = ({ title }) => {
+  const { isWinter } = useSeasonalTheme();
   const uid = useId().replace(/:/g, '');
   return (
     <div className="entry-title-cartouche-wrap">
@@ -166,14 +198,14 @@ export const EntryTitleCartouche: React.FC<{ title: string }> = ({ title }) => {
         <svg className="entry-title-cartouche-svg" viewBox="0 0 280 58" preserveAspectRatio="none" fill="none" aria-hidden="true">
           <defs>
             <linearGradient id={`plaqueGrad-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#9D1622" />
-              <stop offset="55%" stopColor="#770B14" />
-              <stop offset="100%" stopColor="#56060D" />
+              <stop offset="0%" stopColor={isWinter ? '#8E2032' : '#9D1622'} />
+              <stop offset="55%" stopColor={isWinter ? '#6E1324' : '#770B14'} />
+              <stop offset="100%" stopColor={isWinter ? '#4C0A18' : '#56060D'} />
             </linearGradient>
             <linearGradient id={`plaqueGold-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#E4A939" />
+              <stop offset="0%" stopColor={isWinter ? '#C5E4FF' : '#E4A939'} />
               <stop offset="50%" stopColor="#FFE99E" />
-              <stop offset="100%" stopColor="#E4A939" />
+              <stop offset="100%" stopColor={isWinter ? '#C5E4FF' : '#E4A939'} />
             </linearGradient>
           </defs>
           <path
@@ -185,10 +217,16 @@ export const EntryTitleCartouche: React.FC<{ title: string }> = ({ title }) => {
           />
           <path
             d="M25 11 H255 C258 19 264 23 270 25 V33 C264 35 258 39 255 47 H25 C22 39 16 35 10 33 V25 C16 23 22 19 25 11 Z"
-            stroke="#FFD977"
-            strokeOpacity="0.4"
+            stroke={isWinter ? '#C2E3FF' : '#FFD977'}
+            strokeOpacity="0.45"
             strokeWidth="1"
           />
+          {isWinter && (
+            <g>
+              <path d="M24 7 C42 2 62 3 80 7 C62 8 42 8 24 7 Z" fill="#F2F9FF" stroke="#8ABBE6" strokeWidth="0.9" />
+              <path d="M200 7 C218 3 238 2 256 7 C238 8 218 8 200 7 Z" fill="#F2F9FF" stroke="#8ABBE6" strokeWidth="0.9" />
+            </g>
+          )}
         </svg>
         <h2 className="entry-palace-title">{title}</h2>
       </div>

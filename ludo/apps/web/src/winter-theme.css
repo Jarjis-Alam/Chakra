@@ -1,0 +1,1110 @@
+/* ==========================================================================
+   CHAKRA — SEASONAL WINTER EDITION THEME
+   Centralized reversible theme layer scoped strictly under
+   `:root[data-seasonal-theme='winter']`. Switching back to Classic Edition
+   sets `data-seasonal-theme='classic'`, restoring 100% of the original UI.
+   ========================================================================== */
+
+/* ---------- 0. Reusable Edition Pill & Base Snow Cap Positioning ---------- */
+.seasonal-edition-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  background: rgba(14, 39, 68, 0.08);
+  border: 1px solid rgba(14, 39, 68, 0.14);
+}
+
+main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(244, 191, 55, 0.25);
+}
+
+.seasonal-edition-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: inherit;
+  font-family: 'Sora', var(--font-heading);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.seasonal-edition-btn:hover {
+  background: rgba(255, 255, 255, 0.52);
+}
+
+.seasonal-edition-btn.is-active {
+  background: linear-gradient(135deg, #2564b3 0%, #143f7d 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(10, 32, 64, 0.25);
+}
+
+:root[data-seasonal-theme='classic'] .seasonal-edition-btn.is-active {
+  background: linear-gradient(135deg, #f5c342 0%, #d99818 100%);
+  color: #0e2744;
+}
+
+.seasonal-edition-icon {
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* ---------- 1. Lightweight GPU-Composited Ambient Snowfall ---------- */
+.winter-snowfall-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.winter-snowfall-layer.is-bg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.winter-snowfall-layer.is-modal-snow {
+  position: absolute;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+@keyframes winterSnowFall {
+  0% {
+    transform: translate3d(0, -8vh, 0) scale(0.92);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.96;
+  }
+  86% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--snow-drift-x, 16px), 106vh, 0) scale(1.02);
+    opacity: 0;
+  }
+}
+
+@keyframes winterSnowSpin {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.92;
+  }
+  86% {
+    opacity: 0.86;
+  }
+  100% {
+    transform: translate3d(var(--snow-drift-x, 18px), 106vh, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+.winter-snowflake {
+  position: absolute;
+  top: -4vh;
+  will-change: transform, opacity;
+  animation-name: winterSnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.winter-snowflake.is-orb {
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #eaf6ff 58%, rgba(168, 218, 255, 0) 100%);
+  box-shadow: 0 0 6px rgba(96, 164, 228, 0.56);
+}
+
+.winter-snowfall-layer.is-tone-light .winter-snowflake.is-orb {
+  background: radial-gradient(circle, #ffffff 0%, #ffffff 48%, #d4e9fc 80%, rgba(154, 206, 248, 0) 100%);
+  box-shadow: 0 0 6px rgba(84, 146, 212, 0.72);
+}
+
+.winter-snowfall-layer.is-tone-light .winter-snowflake.is-crystal {
+  filter: drop-shadow(0 0 3px rgba(64, 128, 198, 0.85));
+}
+
+.winter-snowflake.is-bokeh {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(206, 236, 255, 0.48) 55%, rgba(168, 218, 255, 0) 100%);
+  box-shadow: 0 0 10px rgba(145, 206, 255, 0.42);
+}
+
+.winter-snowflake.is-crystal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  filter: drop-shadow(0 0 3px rgba(82, 152, 220, 0.72));
+  animation-name: winterSnowSpin;
+}
+
+.winter-snowflake.is-crystal .winter-crystal-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.winter-snowfall-layer.is-tab-hidden .winter-snowflake {
+  animation-play-state: paused !important;
+}
+
+@media (max-width: 900px) {
+  .winter-snowflake.is-desktop-only {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winter-snowfall-layer {
+    display: none !important;
+  }
+}
+
+/* ---------- 2. Sculpted Real-Ice & Snow Caps + Watermarks (Non-Reflow Overlay) ---------- */
+:root[data-seasonal-theme='winter'] .winter-cap-host {
+  position: relative;
+  overflow: visible !important;
+}
+
+:root[data-seasonal-theme='winter'] .winter-snow-cap {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(10, 32, 64, 0.24));
+}
+
+:root[data-seasonal-theme='winter'] .winter-snow-cap--cta-create,
+:root[data-seasonal-theme='winter'] .winter-snow-cap--cta-join {
+  top: -13px;
+  left: -3px;
+  right: -3px;
+  width: calc(100% + 6px);
+  height: 34px;
+}
+
+:root[data-seasonal-theme='winter'] .winter-snow-cap--tile-1,
+:root[data-seasonal-theme='winter'] .winter-snow-cap--tile-2,
+:root[data-seasonal-theme='winter'] .winter-snow-cap--tile-3,
+:root[data-seasonal-theme='winter'] .winter-snow-cap--tile-4 {
+  top: -11px;
+  left: -3px;
+  right: -3px;
+  width: calc(100% + 6px);
+  height: 28px;
+}
+
+:root[data-seasonal-theme='winter'] .winter-snow-cap--icon {
+  top: -8px;
+  left: -2px;
+  right: -2px;
+  width: calc(100% + 4px);
+  height: 17px;
+}
+
+:root[data-seasonal-theme='winter'] .winter-snow-cap--pill {
+  top: -10px;
+  left: 3px;
+  right: 3px;
+  width: calc(100% - 6px);
+  height: 22px;
+}
+
+:root[data-seasonal-theme='winter'] .winter-snow-cap--bar {
+  top: -11px;
+  left: 4px;
+  right: 4px;
+  width: calc(100% - 8px);
+  height: 22px;
+}
+
+/* Delicate snowflake watermark tucked inside Winter cards */
+:root[data-seasonal-theme='winter'] .winter-frost-watermark {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  color: #e4f5ff;
+  opacity: 0.26;
+  pointer-events: none;
+  z-index: 1;
+}
+
+:root[data-seasonal-theme='winter'] .winter-frost-watermark .winter-watermark-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+:root[data-seasonal-theme='winter'] .player-hud-card.active-turn .winter-frost-watermark {
+  right: 54px;
+  opacity: 0.14;
+}
+
+:root[data-seasonal-theme='winter'] .mobile-card-frost-watermark {
+  width: 17px;
+  height: 17px;
+  right: 8px;
+  opacity: 0.28;
+}
+
+:root[data-seasonal-theme='winter'] .mobile-player-ribbon .master-player-card.card-active-glow .mobile-card-frost-watermark {
+  display: none;
+}
+
+:root[data-seasonal-theme='winter'] .home-profile-chip .winter-snow-cap--pill {
+  top: -9px;
+  left: 4px;
+  right: 4px;
+  width: calc(100% - 8px);
+  height: 18px;
+}
+
+:root[data-seasonal-theme='winter'] .turn-bar-frost-watermark {
+  left: 10px;
+  right: auto;
+  top: 8px;
+  transform: none;
+  width: 18px;
+  height: 18px;
+  opacity: 0.22;
+}
+
+/* Frosted crystal overlay & top icicles inside open modals */
+:root[data-seasonal-theme='winter'] .winter-modal-frost-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  z-index: 0;
+}
+
+:root[data-seasonal-theme='winter'] .winter-modal-frost-corners {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+:root[data-seasonal-theme='winter'] .winter-modal-top-icicles {
+  top: -1px;
+  left: 16px;
+  width: calc(100% - 76px);
+  height: 15px;
+  opacity: 0.65;
+}
+
+/* ---------- 3. HOMEPAGE (Ivory Snowy Courtyard & Midnight/Vault Coexistence) ---------- */
+:root[data-seasonal-theme='winter'] main.rv-home {
+  background: #d5e5f4;
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home[data-board-theme='midnight'] {
+  background: #091830;
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home[data-board-theme='sandstone'] {
+  background: #dce5f2;
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home[data-board-theme='jade'] {
+  background: #cae2e7;
+}
+
+:root[data-seasonal-theme='winter'] .home-crest-lockup {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+
+:root[data-seasonal-theme='winter'] .home-crest-snow-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+:root[data-seasonal-theme='winter'] .winter-ribbon-wrap {
+  margin-top: -8px;
+  margin-bottom: 2px;
+  line-height: 0;
+  z-index: 3;
+}
+
+:root[data-seasonal-theme='winter'] .winter-ribbon-svg {
+  width: clamp(168px, 16vw, 224px);
+  height: auto;
+  filter: drop-shadow(0 3px 6px rgba(10, 30, 62, 0.25));
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-profile-chip {
+  background:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.94) 0%, rgba(226, 243, 255, 0.84) 55%, rgba(200, 231, 255, 0.82) 100%);
+  border: 1.5px solid rgba(132, 192, 245, 0.88);
+  box-shadow:
+    0 5px 14px rgba(14, 42, 76, 0.16),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -2px 5px rgba(142, 198, 248, 0.34);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 4px 12px 4px 6px;
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home[data-board-theme='midnight'] .home-profile-chip {
+  background: linear-gradient(180deg, rgba(20, 48, 86, 0.86) 0%, rgba(12, 31, 60, 0.84) 100%);
+  border-color: rgba(164, 212, 252, 0.52);
+  box-shadow: 0 4px 14px rgba(2, 10, 24, 0.35), inset 0 1px 0 rgba(210, 238, 255, 0.3);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-square-btn {
+  background: linear-gradient(180deg, #ffffff 0%, #ebf4fd 100%);
+  border: 2px solid #0e2744;
+  box-shadow: 0 3px 0 #0e2744, inset 0 1px 0 #ffffff;
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home[data-board-theme='midnight'] .home-square-btn {
+  background: linear-gradient(180deg, rgba(26, 60, 108, 0.94) 0%, rgba(15, 36, 70, 0.94) 100%);
+  border-color: rgba(168, 214, 252, 0.78);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-auth-pill {
+  background: linear-gradient(180deg, #163663 0%, #0d2447 100%);
+  border: 1.5px solid rgba(164, 213, 252, 0.72);
+  color: #f4f9ff;
+  box-shadow: 0 4px 12px rgba(10, 28, 56, 0.28), inset 0 1px 0 rgba(220, 242, 255, 0.35);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-chamber-strip {
+  background: rgba(255, 255, 255, 0.76);
+  border: 1.5px solid rgba(132, 180, 224, 0.56);
+  box-shadow: 0 4px 14px rgba(14, 39, 68, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home[data-board-theme='midnight'] .home-chamber-strip {
+  background: rgba(12, 31, 60, 0.85);
+  border-color: rgba(162, 210, 250, 0.45);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-divider-line {
+  background: linear-gradient(90deg, transparent 0%, #86b7e3 100%);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-divider-line:last-child {
+  background: linear-gradient(90deg, #86b7e3 0%, transparent 100%);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-cta-create {
+  background: linear-gradient(180deg, #ffd84f 0%, #ffb91c 100%);
+  box-shadow: 0 5px 0 #0e2744, 0 10px 20px rgba(24, 62, 112, 0.16);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-cta-create::after {
+  display: none;
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-cta-join {
+  background: linear-gradient(180deg, #2171cb 0%, #104e99 100%);
+  box-shadow: 0 5px 0 #0e2744, 0 10px 20px rgba(16, 62, 128, 0.22);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-tile-card {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.98) 0%, rgba(236, 246, 255, 0.95) 56%, rgba(214, 235, 253, 0.95) 100%);
+  border: 2px solid #163e70;
+  color: #0e2744;
+  box-shadow:
+    0 5px 0 #0e2744,
+    0 10px 18px rgba(18, 56, 102, 0.16),
+    inset 0 0 0 2px rgba(164, 214, 255, 0.72),
+    inset 0 2px 6px rgba(255, 255, 255, 0.95);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home .home-tile-card:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #f7fbff 60%, #eaf4fe 100%);
+  box-shadow:
+    0 5px 0 #0e2744,
+    inset 0 0 0 2px rgba(124, 186, 242, 0.78);
+}
+
+:root[data-seasonal-theme='winter'] main.rv-home[data-board-theme='midnight'] .home-tile-card {
+  background: linear-gradient(180deg, rgba(24, 56, 102, 0.94) 0%, rgba(14, 34, 66, 0.96) 100%);
+  border-color: rgba(164, 212, 252, 0.75);
+  color: #f4f9ff;
+  box-shadow:
+    0 4px 0 #050b16,
+    inset 0 0 0 1.5px rgba(186, 224, 255, 0.26);
+}
+
+:root[data-seasonal-theme='winter'] .home-hero-sunhalo {
+  background: radial-gradient(circle, rgba(255, 248, 232, 0.85) 0%, rgba(186, 224, 255, 0.32) 48%, transparent 74%);
+}
+
+:root[data-seasonal-theme='winter'] .home-mote {
+  background: radial-gradient(circle, #ffffff 0%, rgba(186, 224, 255, 0.4) 65%, transparent 100%);
+}
+
+:root[data-seasonal-theme='winter'] .home-recovery-strip {
+  background: linear-gradient(180deg, rgba(19, 49, 88, 0.94) 0%, rgba(11, 30, 58, 0.96) 100%);
+  border: 1.5px solid rgba(162, 214, 255, 0.72);
+  color: #f0f7ff;
+  box-shadow: 0 10px 26px rgba(6, 20, 44, 0.35), inset 0 1px 0 rgba(220, 242, 255, 0.35);
+}
+
+/* ---------- 4. MODALS, DIALOGS, SETTINGS, LEADERBOARD, SHARE, RULES, FEED ---------- */
+:root[data-seasonal-theme='winter'] dialog.palace-menu-modal-card,
+:root[data-seasonal-theme='winter'] dialog.entry-palace-modal-card {
+  border: 2px solid #b8e1ff !important;
+  background:
+    linear-gradient(155deg, rgba(168, 220, 255, 0.14) 0%, rgba(28, 72, 132, 0.28) 28%, transparent 56%),
+    radial-gradient(ellipse 96% 72% at 50% 14%, rgba(56, 122, 198, 0.9) 0%, rgba(16, 44, 84, 0.97) 58%, #071934 100%) !important;
+  box-shadow:
+    0 26px 60px rgba(4, 14, 34, 0.84),
+    0 0 28px rgba(132, 206, 255, 0.34),
+    0 0 0 1.5px rgba(226, 245, 255, 0.45),
+    inset 0 2px 1px rgba(242, 250, 255, 0.56),
+    inset 0 -3px 12px rgba(95, 180, 255, 0.22) !important;
+}
+
+:root[data-seasonal-theme='winter'] dialog.palace-menu-modal-card > :not(.winter-modal-frost-frame):not(.entry-palace-bg),
+:root[data-seasonal-theme='winter'] dialog.entry-palace-modal-card > :not(.winter-modal-frost-frame):not(.entry-palace-bg) {
+  position: relative;
+  z-index: 2;
+}
+
+:root[data-seasonal-theme='winter'] dialog.palace-menu-modal-card::backdrop,
+:root[data-seasonal-theme='winter'] dialog.entry-palace-modal-card::backdrop {
+  background: radial-gradient(circle at 50% 38%, rgba(14, 42, 82, 0.72) 0%, rgba(5, 16, 36, 0.84) 100%);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+:root[data-seasonal-theme='winter'] .entry-palace-close-btn {
+  border-color: rgba(182, 224, 255, 0.82);
+  background: rgba(13, 34, 66, 0.92);
+}
+
+:root[data-seasonal-theme='winter'] .palace-edition-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+:root[data-seasonal-theme='winter'] .palace-edition-badge {
+  background: rgba(114, 194, 255, 0.22);
+  border: 1px solid rgba(164, 218, 255, 0.55);
+  color: #e6f5ff;
+  border-radius: 9999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+:root[data-seasonal-theme='classic'] .palace-edition-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+:root[data-seasonal-theme='classic'] .palace-edition-badge {
+  background: rgba(244, 191, 55, 0.16);
+  border: 1px solid rgba(244, 191, 55, 0.45);
+  color: #ffe396;
+  border-radius: 9999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .setting-row,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .share-code-box,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .share-qr-section,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .home-leaderboard-row,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .home-stat-box,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .profile-xp-panel,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .profile-achievement-card,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .profile-history-row,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .profile-quest-card,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .rv-info-list li,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .quick-match-card,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .account-link-card {
+  background:
+    linear-gradient(128deg, rgba(196, 232, 255, 0.16) 0%, rgba(28, 70, 126, 0.74) 48%, rgba(12, 34, 68, 0.88) 100%);
+  border-color: rgba(176, 224, 255, 0.56);
+  box-shadow:
+    inset 0 1.5px 0 rgba(232, 247, 255, 0.34),
+    inset 0 -1px 4px rgba(112, 188, 252, 0.18),
+    0 6px 16px rgba(4, 16, 36, 0.32);
+}
+
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .quick-match-card:hover {
+  border-color: rgba(182, 226, 255, 0.85);
+  background: linear-gradient(180deg, rgba(32, 74, 128, 0.82) 0%, rgba(17, 44, 84, 0.9) 100%);
+}
+
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .home-leaderboard-row.is-you {
+  border-color: #a6d8ff;
+  background: linear-gradient(180deg, rgba(44, 98, 166, 0.48) 0%, rgba(22, 56, 104, 0.68) 100%);
+}
+
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .palace-swatch-btn.is-active,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .profile-avatar-option.is-selected {
+  border-color: #a9d9ff;
+  box-shadow: 0 0 0 1px rgba(190, 230, 255, 0.55), 0 4px 12px rgba(8, 26, 52, 0.45);
+}
+
+:root[data-seasonal-theme='winter'] .palace-live-preview {
+  border-color: rgba(164, 215, 255, 0.48);
+  box-shadow: inset 0 1px 0 rgba(225, 244, 255, 0.25);
+}
+
+:root[data-seasonal-theme='winter'] .entry-palace-modal-card .entry-mode-tabs,
+:root[data-seasonal-theme='winter'] .entry-palace-modal-card .royal-input,
+:root[data-seasonal-theme='winter'] .entry-palace-modal-card .passplay-seat-row,
+:root[data-seasonal-theme='winter'] .entry-palace-modal-card .lobby-house-rules {
+  border-color: rgba(154, 208, 250, 0.4);
+  background-color: rgba(12, 34, 66, 0.82);
+}
+
+:root[data-seasonal-theme='winter'] .entry-palace-modal-card .entry-mode-tab.is-active {
+  background: linear-gradient(180deg, #ffffff 0%, #dbeeff 100%);
+  color: #0e2744;
+}
+
+:root[data-seasonal-theme='winter'] .rv-entry-submit.entry-palace-submit {
+  box-shadow: 0 5px 0 #091d3a, 0 0 0 1px rgba(172, 218, 255, 0.45);
+}
+
+:root[data-seasonal-theme='winter'] .activity-feed-drawer {
+  border-color: rgba(168, 218, 255, 0.72) !important;
+  background: radial-gradient(ellipse 92% 72% at 50% 18%, rgba(34, 80, 138, 0.88) 0%, #091d3a 100%) !important;
+}
+
+:root[data-seasonal-theme='winter'] .activity-feed-drawer .feed-item,
+:root[data-seasonal-theme='winter'] .activity-feed-drawer .feed-turn-group {
+  border-color: rgba(154, 208, 250, 0.3);
+  background: rgba(14, 39, 74, 0.74);
+}
+
+/* ---------- 5. RESTORING / LOADING SKELETON VIEW ---------- */
+:root[data-seasonal-theme='winter'] .game-master-backdrop:has(.match-skeleton-page),
+:root[data-seasonal-theme='winter'] .match-skeleton-page {
+  background: radial-gradient(ellipse at 50% 35%, #173d6e 0%, #0b2242 64%, #061428 100%);
+}
+
+:root[data-seasonal-theme='winter'] .match-skeleton .skeleton-shimmer {
+  border: 1px solid rgba(164, 216, 255, 0.32);
+  background: linear-gradient(100deg, rgba(22, 52, 92, 0.75) 20%, rgba(86, 152, 224, 0.32) 50%, rgba(22, 52, 92, 0.75) 80%);
+  background-size: 200% 100%;
+}
+
+/* ---------- 6. ROOM LOBBY ---------- */
+:root[data-seasonal-theme='winter'] .game-master-backdrop:has(.lobby-page-root),
+:root[data-seasonal-theme='winter'] .lobby-page-root {
+  background:
+    radial-gradient(ellipse 92% 72% at 50% 24%, rgba(38, 92, 160, 0.76) 0%, rgba(14, 38, 72, 0.92) 58%, #071932 100%),
+    #071932;
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root[data-board-theme='midnight'] {
+  background:
+    radial-gradient(ellipse 92% 72% at 50% 22%, rgba(30, 74, 146, 0.78) 0%, rgba(9, 24, 52, 0.94) 58%, #040d20 100%),
+    #040d20;
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root .master-app-header {
+  background: rgba(8, 25, 50, 0.88);
+  border-bottom-color: rgba(168, 218, 255, 0.56);
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root .master-circle-btn {
+  background: rgba(14, 42, 80, 0.92);
+  border-color: rgba(168, 218, 255, 0.72);
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root .master-badge-multiplayer {
+  border-color: rgba(168, 218, 255, 0.7);
+  color: #d6edff;
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root .master-slot-card.winter-cap-host .lobby-slot-mandala {
+  clip-path: inset(9px 28px 9px 0 round 0 14px 14px 0);
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root .master-slot-card.occupied {
+  border-color: rgba(188, 230, 255, 0.86);
+  box-shadow:
+    inset 0 2px 0 rgba(242, 250, 255, 0.44),
+    inset 0 -3px 8px rgba(130, 200, 255, 0.2),
+    0 0 16px rgba(124, 202, 255, 0.22),
+    0 8px 20px rgba(4, 15, 34, 0.48);
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root .master-slot-card.vacant {
+  background:
+    linear-gradient(135deg, rgba(164, 218, 255, 0.16) 0%, rgba(18, 52, 96, 0.74) 55%, rgba(10, 29, 58, 0.88) 100%);
+  border-color: rgba(176, 224, 255, 0.56);
+  box-shadow:
+    inset 0 1.5px 0 rgba(235, 248, 255, 0.34),
+    0 6px 16px rgba(4, 15, 34, 0.38);
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root .lobby-pill-action-btn,
+:root[data-seasonal-theme='winter'] .lobby-page-root .lobby-mode-pill,
+:root[data-seasonal-theme='winter'] .lobby-page-root .lobby-style-chip,
+:root[data-seasonal-theme='winter'] .lobby-page-root .lobby-rule-pill {
+  border-color: rgba(162, 214, 255, 0.42);
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root .lobby-mode-pill.is-active,
+:root[data-seasonal-theme='winter'] .lobby-page-root .lobby-style-chip.is-active {
+  border-color: #bfe4ff;
+  box-shadow: 0 0 0 1px rgba(190, 232, 255, 0.45), 0 4px 12px rgba(6, 22, 46, 0.4);
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root .lobby-house-rules {
+  background: rgba(12, 34, 64, 0.78);
+  border-color: rgba(154, 208, 250, 0.34);
+}
+
+/* ---------- 7. ACTIVE MATCH, BOARD FRAME, PLAYER CARDS, TURN BAR & DICE ---------- */
+:root[data-seasonal-theme='winter'] .game-master-backdrop:has(.match-palace-screen) {
+  background: radial-gradient(ellipse at 50% 42%, #1a477b 0%, #0d274a 58%, #071932 100%);
+}
+
+:root[data-seasonal-theme='winter'] .game-master-backdrop:has(.match-palace-screen[data-board-theme='midnight']) {
+  background: radial-gradient(ellipse at 50% 36%, #132d58 0%, #081833 60%, #040c1d 100%);
+}
+
+:root[data-seasonal-theme='winter'] .game-master-backdrop:has(.match-palace-screen[data-board-theme='sandstone']) {
+  background: radial-gradient(ellipse at 50% 40%, #3d2c48 0%, #241930 60%, #120c1c 100%);
+}
+
+:root[data-seasonal-theme='winter'] .game-master-backdrop:has(.match-palace-screen[data-board-theme='jade']) {
+  background: radial-gradient(ellipse at 50% 40%, #12484d 0%, #092c34 60%, #041920 100%);
+}
+
+:root[data-seasonal-theme='winter'] .lobby-twilight-wash {
+  background:
+    radial-gradient(ellipse 42% 74% at 10% 94%, rgba(124, 196, 255, 0.28) 0%, rgba(62, 132, 210, 0.14) 50%, transparent 80%),
+    radial-gradient(ellipse 42% 74% at 90% 94%, rgba(124, 196, 255, 0.28) 0%, rgba(62, 132, 210, 0.14) 50%, transparent 80%);
+}
+
+:root[data-seasonal-theme='winter'] .game-master-backdrop:has(.match-palace-screen)::after,
+:root[data-seasonal-theme='winter'] .lobby-page-root::after,
+:root[data-seasonal-theme='winter'] .victory-page-root::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 92% 78% at 50% 50%, transparent 60%, rgba(148, 214, 255, 0.16) 100%),
+    linear-gradient(180deg, rgba(210, 240, 255, 0.08) 0%, transparent 18%, transparent 82%, rgba(180, 226, 255, 0.1) 100%);
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-desktop-skyline {
+  height: clamp(255px, 38vh, 368px);
+}
+
+:root[data-seasonal-theme='winter'] .ludo-arena-frame.palace-board-frame {
+  box-shadow:
+    inset 0 0 0 3.5px #ebf7ff,
+    inset 0 0 0 6px #10325f,
+    0 0 38px rgba(148, 216, 255, 0.44),
+    0 0 76px rgba(92, 178, 255, 0.2),
+    0 24px 56px rgba(3, 12, 28, 0.86);
+}
+
+/* Luminous ice frost crystals & sparkles framing outside board grid corners */
+:root[data-seasonal-theme='winter'] .board-winter-bezel-frost {
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+:root[data-seasonal-theme='winter'] .board-frost-corner {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.82) 0%, rgba(172, 224, 255, 0.36) 52%, transparent 74%);
+}
+
+:root[data-seasonal-theme='winter'] .bfc-tl { top: 0; left: 0; }
+:root[data-seasonal-theme='winter'] .bfc-tr { top: 0; right: 0; }
+:root[data-seasonal-theme='winter'] .bfc-bl { bottom: 0; left: 0; }
+:root[data-seasonal-theme='winter'] .bfc-br { bottom: 0; right: 0; }
+
+/* Outer frame snow drifts (top & upper sides) & bottom multi-tier crystal icicles */
+:root[data-seasonal-theme='winter'] .board-winter-frame-snow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+:root[data-seasonal-theme='winter'] .board-top-snow-drift {
+  position: absolute;
+  top: -14px;
+  width: 40%;
+  height: 28px;
+  filter: drop-shadow(0 3px 5px rgba(8, 24, 52, 0.42));
+}
+
+:root[data-seasonal-theme='winter'] .board-top-snow-drift.drift-left {
+  left: 4%;
+}
+
+:root[data-seasonal-theme='winter'] .board-top-snow-drift.drift-right {
+  right: 4%;
+}
+
+:root[data-seasonal-theme='winter'] .board-side-snow-drift {
+  position: absolute;
+  top: 12%;
+  width: 13px;
+  height: 28%;
+  filter: drop-shadow(0 2px 3px rgba(8, 24, 52, 0.35));
+}
+
+:root[data-seasonal-theme='winter'] .board-side-snow-drift.drift-left {
+  left: -7px;
+}
+
+:root[data-seasonal-theme='winter'] .board-side-snow-drift.drift-right {
+  right: -7px;
+}
+
+:root[data-seasonal-theme='winter'] .winter-icicle-edge {
+  position: absolute;
+  pointer-events: none;
+  display: block;
+}
+
+:root[data-seasonal-theme='winter'] .board-bottom-icicles {
+  bottom: -24px;
+  width: 42%;
+  height: 26px;
+  filter: drop-shadow(0 3px 6px rgba(6, 20, 44, 0.46));
+}
+
+:root[data-seasonal-theme='winter'] .board-bottom-icicles.icicles-left {
+  left: 4%;
+}
+
+:root[data-seasonal-theme='winter'] .board-bottom-icicles.icicles-right {
+  right: 4%;
+  transform: scaleX(-1);
+}
+
+:root[data-seasonal-theme='winter'] .turn-bar-icicles {
+  bottom: -16px;
+  left: 4px;
+  right: 4px;
+  width: calc(100% - 8px);
+  height: 17px;
+  opacity: 0.96;
+  filter: drop-shadow(0 2px 4px rgba(6, 20, 44, 0.42));
+}
+
+/* Sculpted 3D snow cap perched atop the interactive 3D dice cube */
+:root[data-seasonal-theme='winter'] .dice-cube-btn.winter-cap-host,
+:root[data-seasonal-theme='winter'] .master-tactile-dice-btn.winter-cap-host {
+  position: relative;
+  overflow: visible !important;
+  box-shadow: 0 0 24px rgba(164, 222, 255, 0.46), 0 6px 14px rgba(4, 14, 32, 0.5) !important;
+}
+
+:root[data-seasonal-theme='winter'] .winter-die-snow-crown {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 96%;
+  height: auto;
+  pointer-events: none;
+  z-index: 6;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  filter: drop-shadow(0 3px 4px rgba(8, 24, 52, 0.36));
+}
+
+:root[data-seasonal-theme='winter'] .winter-die-snow-crown.is-rolling {
+  opacity: 0;
+  transform: translateX(-50%) scale(0.8);
+}
+
+/* Frosted Ice Glass Styling across Player Cards, Turn Banner, Action Controls & Die Stage */
+:root[data-seasonal-theme='winter'] .match-palace-screen .room-info-bar-container,
+:root[data-seasonal-theme='winter'] .match-palace-screen .player-hud-card,
+:root[data-seasonal-theme='winter'] .match-palace-screen .vacant-seat-card,
+:root[data-seasonal-theme='winter'] .match-palace-screen .turn-indicator-bar-container,
+:root[data-seasonal-theme='winter'] .match-palace-screen .dice-tray-card,
+:root[data-seasonal-theme='winter'] .match-palace-screen .match-pill-action,
+:root[data-seasonal-theme='winter'] .match-palace-screen .match-palace-icon-btn {
+  border-color: rgba(186, 230, 255, 0.78);
+  box-shadow:
+    inset 0 2px 1px rgba(242, 250, 255, 0.44),
+    inset 0 -3px 8px rgba(108, 188, 255, 0.22),
+    0 0 16px rgba(124, 204, 255, 0.22),
+    0 8px 20px rgba(4, 16, 36, 0.46);
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .player-hud-card,
+:root[data-seasonal-theme='winter'] .match-palace-screen .room-info-bar-container,
+:root[data-seasonal-theme='winter'] .match-palace-screen .turn-indicator-bar-container,
+:root[data-seasonal-theme='winter'] .match-palace-screen .dice-tray-card,
+:root[data-seasonal-theme='winter'] .match-palace-screen .match-palace-icon-btn:not(.btn-header-exit) {
+  background:
+    linear-gradient(128deg, rgba(186, 228, 255, 0.24) 0%, rgba(30, 78, 138, 0.86) 44%, rgba(11, 32, 66, 0.94) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .player-hud-card.active-turn {
+  border-color: #d8f1ff !important;
+  background:
+    linear-gradient(128deg, rgba(208, 240, 255, 0.34) 0%, rgba(44, 102, 174, 0.9) 46%, rgba(16, 46, 92, 0.96) 100%);
+  box-shadow:
+    0 0 0 2px rgba(200, 236, 255, 0.68),
+    0 0 22px rgba(132, 212, 255, 0.46),
+    inset 0 2px 1px rgba(245, 251, 255, 0.56);
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .turn-indicator-bar-container.my-turn-glow {
+  border-color: #d4efff;
+  box-shadow:
+    0 0 0 2px rgba(196, 235, 255, 0.65),
+    0 0 28px rgba(124, 206, 255, 0.46),
+    inset 0 2px 2px rgba(246, 252, 255, 0.54),
+    inset 0 -3px 8px rgba(110, 192, 255, 0.28);
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .turn-indicator-bar-container.turn-urgent {
+  border-color: #fda4af;
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .turn-timer-badge {
+  background: rgba(9, 27, 56, 0.9);
+  border: 1.5px solid rgba(184, 228, 255, 0.72);
+  box-shadow: inset 0 1px 0 rgba(235, 248, 255, 0.4), 0 0 10px rgba(132, 208, 255, 0.24);
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .match-reaction-popover {
+  background: linear-gradient(180deg, rgba(20, 52, 94, 0.96) 0%, rgba(9, 26, 52, 0.98) 100%);
+  border-color: rgba(172, 222, 255, 0.62);
+}
+
+:root[data-seasonal-theme='winter'] .reconnect-floating-banner,
+:root[data-seasonal-theme='winter'] .reconnect-success-toast,
+:root[data-seasonal-theme='winter'] .auto-move-toast {
+  border-color: rgba(172, 220, 255, 0.65);
+  box-shadow: 0 10px 26px rgba(4, 15, 34, 0.52), inset 0 1px 0 rgba(235, 248, 255, 0.3);
+}
+
+/* ---------- 8. MOBILE MATCH DOCKS & RIBBONS ---------- */
+:root[data-seasonal-theme='winter'] .mobile-unified-control-card {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-mobile-skyline {
+  height: clamp(220px, 31vh, 278px);
+}
+
+:root[data-seasonal-theme='winter'] .mobile-player-ribbon .master-player-card,
+:root[data-seasonal-theme='winter'] .landscape-seat-strip .landscape-seat {
+  background:
+    linear-gradient(128deg, rgba(186, 228, 255, 0.26) 0%, rgba(28, 74, 134, 0.86) 44%, rgba(11, 32, 66, 0.94) 100%);
+  border-color: rgba(188, 230, 255, 0.8) !important;
+  box-shadow:
+    inset 0 2px 1px rgba(242, 250, 255, 0.48),
+    inset 0 -3px 6px rgba(108, 188, 255, 0.24),
+    0 0 14px rgba(124, 204, 255, 0.24),
+    0 8px 20px rgba(4, 16, 36, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+:root[data-seasonal-theme='winter'] .mobile-player-ribbon .master-player-card.card-active-glow {
+  border-color: #dcf2ff !important;
+  background:
+    linear-gradient(128deg, rgba(212, 242, 255, 0.34) 0%, rgba(44, 102, 174, 0.9) 46%, rgba(16, 46, 92, 0.96) 100%);
+  box-shadow:
+    0 0 0 2px rgba(200, 236, 255, 0.72),
+    0 0 18px rgba(132, 212, 255, 0.48),
+    inset 0 2px 1px rgba(246, 252, 255, 0.56);
+}
+
+:root[data-seasonal-theme='winter'] .mobile-roll-pill.winter-cap-host,
+:root[data-seasonal-theme='winter'] .roll-action-pill.winter-cap-host {
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.52),
+    0 0 22px rgba(145, 215, 255, 0.32),
+    0 6px 14px rgba(5, 14, 30, 0.52);
+}
+
+:root[data-seasonal-theme='winter'] .winter-snow-cap--bar {
+  height: 19px;
+  top: -10px;
+}
+
+/* ---------- 9. ELIMINATION OVERLAY ---------- */
+:root[data-seasonal-theme='winter'] .elim-impact-tile {
+  border-color: #bfe4ff;
+  box-shadow: 0 0 24px rgba(148, 216, 255, 0.82), 0 8px 18px rgba(4, 10, 22, 0.6);
+}
+
+:root[data-seasonal-theme='winter'] .elim-shatter-ring {
+  border-color: rgba(176, 226, 255, 0.95);
+  box-shadow: 0 0 22px rgba(124, 204, 255, 0.78), inset 0 0 12px rgba(225, 246, 255, 0.42);
+}
+
+/* ---------- 10. VICTORY & DEFEAT PODIUM ---------- */
+:root[data-seasonal-theme='winter'] .victory-page-root {
+  background:
+    radial-gradient(ellipse 92% 72% at 50% 24%, rgba(36, 88, 156, 0.78) 0%, rgba(13, 36, 70, 0.9) 56%, #06162d 100%),
+    #06162d;
+}
+
+:root[data-seasonal-theme='winter'] .victory-page-root .master-app-header {
+  background: rgba(8, 25, 50, 0.88);
+  border-bottom-color: rgba(168, 218, 255, 0.56);
+}
+
+:root[data-seasonal-theme='winter'] .victory-page-root .master-circle-btn {
+  background: rgba(14, 42, 80, 0.92);
+  border-color: rgba(168, 218, 255, 0.72);
+}
+
+:root[data-seasonal-theme='winter'] .victory-page-root .master-badge-multiplayer {
+  border-color: rgba(168, 218, 255, 0.7);
+  color: #d6edff;
+}
+
+:root[data-seasonal-theme='winter'] .victory-page-root .particle-0 { background: #ffffff; }
+:root[data-seasonal-theme='winter'] .victory-page-root .particle-1 { background: #9fd8ff; }
+:root[data-seasonal-theme='winter'] .victory-page-root .particle-2 { background: #ffe084; }
+:root[data-seasonal-theme='winter'] .victory-page-root .particle-3 { background: #cdeaff; }
+:root[data-seasonal-theme='winter'] .victory-page-root .particle-4 { background: #74c0fc; }
+
+:root[data-seasonal-theme='winter'] .victory-statcard,
+:root[data-seasonal-theme='winter'] .victory-rank-entry,
+:root[data-seasonal-theme='winter'] .victory-award-chip {
+  border-color: rgba(182, 226, 255, 0.62);
+  background:
+    linear-gradient(132deg, rgba(192, 232, 255, 0.16) 0%, rgba(24, 64, 118, 0.84) 48%, rgba(10, 29, 58, 0.94) 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(235, 248, 255, 0.36),
+    inset 0 -2px 6px rgba(110, 188, 255, 0.18),
+    0 8px 18px rgba(4, 15, 34, 0.4);
+}
+
+:root[data-seasonal-theme='winter'] .victory-btn-secondary {
+  border-color: rgba(182, 226, 255, 0.72) !important;
+  background: linear-gradient(132deg, rgba(186, 228, 255, 0.2) 0%, rgba(22, 58, 108, 0.9) 55%, rgba(11, 30, 62, 0.96) 100%) !important;
+  box-shadow: inset 0 1.5px 0 rgba(235, 248, 255, 0.42), 0 6px 16px rgba(4, 15, 34, 0.42);
+}
+
+:root[data-seasonal-theme='winter'] .victory-rank-entry.is-first {
+  border-color: #bfe4ff;
+  box-shadow: 0 0 0 1px rgba(190, 232, 255, 0.42), 0 8px 20px rgba(8, 28, 58, 0.5);
+}
+
+/* ---------- 11. MOBILE RESPONSIVE FINISHING TOUCHES ---------- */
+@media (max-width: 900px) {
+  :root[data-seasonal-theme='winter'] main.rv-home {
+    gap: 6px;
+    padding-top: max(14px, calc(env(safe-area-inset-top, 0px) + 10px));
+    padding-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+  }
+
+  :root[data-seasonal-theme='winter'] .home-wordmark-svg {
+    width: clamp(134px, 34vw, 174px);
+  }
+
+  :root[data-seasonal-theme='winter'] .winter-ribbon-wrap {
+    margin-top: -6px;
+    margin-bottom: 1px;
+  }
+
+  :root[data-seasonal-theme='winter'] .winter-ribbon-svg {
+    width: clamp(144px, 37vw, 178px);
+  }
+
+  :root[data-seasonal-theme='winter'] .home-centerpiece {
+    width: clamp(232px, 60vw, 290px);
+    margin: 0;
+  }
+
+  :root[data-seasonal-theme='winter'] .home-chamber-strip {
+    padding: 3px 8px;
+    gap: 4px;
+  }
+
+  :root[data-seasonal-theme='winter'] .home-cta-row {
+    gap: 10px;
+    margin-top: 2px;
+  }
+
+  :root[data-seasonal-theme='winter'] .home-cta-btn {
+    min-height: 48px;
+  }
+
+  :root[data-seasonal-theme='winter'] .home-tiles-grid {
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  :root[data-seasonal-theme='winter'] .home-tile-card {
+    min-height: 70px;
+    padding: 8px 6px;
+  }
+
+  :root[data-seasonal-theme='winter'] .winter-snow-cap--cta-create,
+  :root[data-seasonal-theme='winter'] .winter-snow-cap--cta-join {
+    top: -12px;
+    height: 29px;
+  }
+
+  :root[data-seasonal-theme='winter'] .winter-snow-cap--tile-1,
+  :root[data-seasonal-theme='winter'] .winter-snow-cap--tile-2,
+  :root[data-seasonal-theme='winter'] .winter-snow-cap--tile-3,
+  :root[data-seasonal-theme='winter'] .winter-snow-cap--tile-4 {
+    top: -10px;
+    height: 24px;
+  }
+
+  :root[data-seasonal-theme='winter'] .mobile-player-ribbon .winter-snow-cap--bar {
+    height: 15px;
+    top: -8px;
+  }
+}

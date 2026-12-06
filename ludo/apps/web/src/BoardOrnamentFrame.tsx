@@ -1,5 +1,7 @@
 import React from 'react';
 import type { BoardThemeId } from './board/palette';
+import { useSeasonalTheme } from './seasonalTheme';
+import { WinterBoardFrameSnow, WinterRibbonBanner, WinterSnowfallOverlay } from './WinterPrimitives';
 
 /** Compact ornate floral rosette medallion placed on the 4 corners of the board bezel. */
 const BoardCornerRosetteSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -35,7 +37,9 @@ const BoardEdgeLotusSvg: React.FC<{ className?: string }> = ({ className = '' })
 );
 
 /** Overlaid directly on `.ludo-arena-frame` perimeter; pointer-events disabled so tiles/pawns stay unaffected. */
-export const BoardBezelOrnaments: React.FC = React.memo(() => (
+export const BoardBezelOrnaments: React.FC = React.memo(() => {
+  const { isWinter } = useSeasonalTheme();
+  return (
   <div className="board-bezel-ornaments" aria-hidden="true">
     <BoardCornerRosetteSvg className="board-corner-rosette ro-tl" />
     <BoardCornerRosetteSvg className="board-corner-rosette ro-tr" />
@@ -45,36 +49,63 @@ export const BoardBezelOrnaments: React.FC = React.memo(() => (
     <BoardEdgeLotusSvg className="board-edge-lotus lotus-right" />
     <BoardEdgeLotusSvg className="board-edge-lotus lotus-bottom" />
     <BoardEdgeLotusSvg className="board-edge-lotus lotus-left" />
+    {isWinter && (
+      <>
+        <WinterBoardFrameSnow />
+        <div className="board-winter-bezel-frost">
+          <span className="board-frost-corner bfc-tl" />
+          <span className="board-frost-corner bfc-tr" />
+          <span className="board-frost-corner bfc-bl" />
+          <span className="board-frost-corner bfc-br" />
+        </div>
+      </>
+    )}
   </div>
-));
+  );
+});
 
 /** Embossed 12-petal Indian lotus mandala aura framed cleanly behind the die stage. */
-export const DiceLotusMandalaAura: React.FC = () => (
+export const DiceLotusMandalaAura: React.FC = () => {
+  const { isWinter } = useSeasonalTheme();
+  return (
   <svg className="dice-lotus-mandala-aura" viewBox="0 0 220 220" fill="none" aria-hidden="true" focusable="false">
     <defs>
       <radialGradient id="diceMandalaGlow" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#265A99" stopOpacity="0.68" />
-        <stop offset="68%" stopColor="#173C6A" stopOpacity="0.34" />
+        <stop offset="0%" stopColor={isWinter ? '#5EB0FF' : '#265A99'} stopOpacity={isWinter ? '0.8' : '0.68'} />
+        <stop offset="68%" stopColor={isWinter ? '#2364AE' : '#173C6A'} stopOpacity="0.38" />
         <stop offset="100%" stopColor="#0D2542" stopOpacity="0" />
       </radialGradient>
     </defs>
-    <circle cx="110" cy="110" r="102" fill="url(#diceMandalaGlow)" />
-    <circle cx="110" cy="110" r="88" stroke="#366BA8" strokeWidth="1.5" strokeDasharray="4 6" opacity="0.55" />
+    <circle cx="110" cy="110" r="104" fill="url(#diceMandalaGlow)" />
+    <circle cx="110" cy="110" r="88" stroke={isWinter ? '#BCE3FF' : '#366BA8'} strokeWidth="1.6" strokeDasharray="4 6" opacity="0.68" />
     {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
       <path
         key={deg}
         d="M110 20 C123 48 123 76 110 92 C97 76 97 48 110 20 Z"
-        fill="#1E4B80"
-        fillOpacity="0.48"
-        stroke="#467EC0"
-        strokeOpacity="0.45"
+        fill={isWinter ? '#3984CE' : '#1E4B80'}
+        fillOpacity={isWinter ? '0.56' : '0.48'}
+        stroke={isWinter ? '#D6EEFF' : '#467EC0'}
+        strokeOpacity={isWinter ? '0.66' : '0.48'}
         strokeWidth="1.4"
         transform={`rotate(${deg} 110 110)`}
       />
     ))}
-    <circle cx="110" cy="110" r="64" fill="#133660" fillOpacity="0.4" stroke="#F6B92B" strokeOpacity="0.24" strokeWidth="1.4" />
+    <circle cx="110" cy="110" r="64" fill="#133660" fillOpacity="0.4" stroke={isWinter ? '#DCF1FF' : '#F6B92B'} strokeOpacity={isWinter ? '0.55' : '0.32'} strokeWidth="1.5" />
+    {isWinter && (
+      <g stroke="#E6F5FF" strokeWidth="1.5" strokeLinecap="round" opacity="0.92">
+        <g transform="translate(20, 108)">
+          <path d="M0 -12 V12 M-10.4 -6 L10.4 6 M-10.4 6 L10.4 -6" />
+          <path d="M-3 -8 L0 -5 L3 -8 M-3 8 L0 5 L3 8" />
+        </g>
+        <g transform="translate(200, 108)">
+          <path d="M0 -12 V12 M-10.4 -6 L10.4 6 M-10.4 6 L10.4 -6" />
+          <path d="M-3 -8 L0 -5 L3 -8 M-3 8 L0 5 L3 8" />
+        </g>
+      </g>
+    )}
   </svg>
-);
+  );
+};
 
 /** Rich multi-petal Indian floral corner mandala for the midnight match backdrop. */
 const MatchCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -123,7 +154,9 @@ const MatchCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '
 );
 
 /** Subtle carved midnight sapphire or theme-matched chamber backdrop: jali filigree, skyline, table runner & turn spotlight. */
-export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React.memo(({ boardTheme = 'ivory' }) => (
+export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React.memo(({ boardTheme = 'ivory' }) => {
+  const { isWinter } = useSeasonalTheme();
+  return (
   <div className="match-palace-bg-layer" data-board-theme={boardTheme} aria-hidden="true">
     {/* Seamless subtle Indian jali / 8-point star filigree lattice across the entire viewport */}
     <svg className="match-jali-lattice" width="100%" height="100%">
@@ -237,6 +270,17 @@ export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = Reac
         <path d="M114 292 V246 C114 232 126 222 126 222 C126 222 138 232 138 246 V292 Z" />
         <path d="M346 292 V250 C346 237 358 228 358 228 C358 228 370 237 370 250 V292 Z" />
       </g>
+      {isWinter && (
+        <>
+          <g fill="#E7F3FF" opacity="0.9">
+            <path d="M180 182 C180 128 210 100 242 86 C274 100 304 128 304 182 C280 171 262 174 242 180 C222 173 202 173 180 182 Z" />
+            <path d="M98 196 C98 164 112 146 126 136 C140 146 154 164 154 196 C140 189 124 190 98 196 Z" />
+            <path d="M332 200 C332 170 345 152 358 142 C371 152 384 170 384 200 C368 193 350 194 332 200 Z" />
+            <path d="M44 218 C44 198 54 184 64 178 C74 184 84 198 84 218 C74 213 64 214 44 218 Z" />
+            <path d="M396 240 C396 220 412 208 426 202 C440 208 456 220 456 240 C440 233 416 234 396 240 Z" />
+          </g>
+        </>
+      )}
 
       {/* Right Palace Complex */}
       <g fill="url(#palaceSkylineGrad)" stroke="#3166A3" strokeWidth="1.6" strokeOpacity="0.72">
@@ -259,6 +303,62 @@ export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = Reac
         <path d="M1302 292 V246 C1302 232 1314 222 1314 222 C1314 222 1326 232 1326 246 V292 Z" />
         <path d="M1070 292 V250 C1070 237 1082 228 1082 228 C1082 228 1094 237 1094 250 V292 Z" />
       </g>
+      {isWinter && (
+        <>
+          <g fill="#E7F3FF" opacity="0.9">
+            <path d="M1136 182 C1136 128 1166 100 1198 86 C1230 100 1260 128 1260 182 C1236 171 1218 174 1198 180 C1178 173 1158 173 1136 182 Z" />
+            <path d="M1286 196 C1286 164 1300 146 1314 136 C1328 146 1342 164 1342 196 C1328 189 1312 190 1286 196 Z" />
+            <path d="M1056 200 C1056 170 1069 152 1082 142 C1095 152 1108 170 1108 200 C1092 193 1074 194 1056 200 Z" />
+            <path d="M1356 218 C1356 198 1366 184 1376 178 C1386 184 1396 198 1396 218 C1386 213 1376 214 1356 218 Z" />
+            <path d="M984 240 C984 220 1000 208 1014 202 C1028 208 1044 220 1044 240 C1028 233 1004 234 984 240 Z" />
+          </g>
+          {/* Desktop winter evergreens, glowing golden lanterns & deep rolling snowdrifts */}
+          <g className="match-winter-pines-and-lanterns">
+            <path d="M0 306 Q180 264 390 308 T780 318 T1160 304 T1440 296 V360 H0 Z" fill="#C4E1FA" opacity="0.28" />
+            {/* Left pines */}
+            <g fill="#123A4A">
+              <path d="M58 176 L32 238 H84 Z" />
+              <path d="M58 214 L22 292 H94 Z" />
+              <path d="M114 202 L86 266 H142 Z" />
+              <path d="M114 240 L76 312 H152 Z" />
+              <path d="M312 222 L286 286 H338 Z" />
+              <path d="M312 256 L278 320 H346 Z" />
+            </g>
+            <g fill="#F0F8FF" opacity="0.94">
+              <path d="M58 176 L41 215 Q58 221 75 215 Z" />
+              <path d="M26 276 Q58 288 90 276 Q58 266 26 276 Z" />
+              <path d="M114 202 L97 240 Q114 246 131 240 Z" />
+              <path d="M80 298 Q114 310 148 298 Q114 288 80 298 Z" />
+              <path d="M312 222 L296 260 Q312 266 328 260 Z" />
+            </g>
+            {/* Right pines */}
+            <g fill="#123A4A">
+              <path d="M1382 176 L1356 238 H1408 Z" />
+              <path d="M1382 214 L1346 292 H1418 Z" />
+              <path d="M1326 202 L1298 266 H1354 Z" />
+              <path d="M1326 240 L1288 312 H1364 Z" />
+              <path d="M1128 222 L1102 286 H1154 Z" />
+              <path d="M1128 256 L1094 320 H1162 Z" />
+            </g>
+            <g fill="#F0F8FF" opacity="0.94">
+              <path d="M1382 176 L1365 215 Q1382 221 1399 215 Z" />
+              <path d="M1350 276 Q1382 288 1414 276 Q1382 266 1350 276 Z" />
+              <path d="M1326 202 L1309 240 Q1326 246 1343 240 Z" />
+              <path d="M1292 298 Q1326 310 1360 298 Q1326 288 1292 298 Z" />
+              <path d="M1128 222 L1112 260 Q1128 266 1144 260 Z" />
+            </g>
+            <path d="M0 330 Q240 302 520 334 T1060 326 T1440 322 V360 H0 Z" fill="#F2F9FF" opacity="0.44" />
+            {/* Left lantern glow */}
+            <circle cx="176" cy="284" r="42" fill="#FFD264" opacity="0.3" />
+            <rect x="166" y="271" width="20" height="26" rx="4.5" fill="#FFD269" stroke="#0B2242" strokeWidth="2.2" />
+            <path d="M163 272 Q176 262 189 272 Z" fill="#F5FBFF" stroke="#85B6E2" strokeWidth="1" />
+            {/* Right lantern glow */}
+            <circle cx="1264" cy="284" r="42" fill="#FFD264" opacity="0.3" />
+            <rect x="1254" y="271" width="20" height="26" rx="4.5" fill="#FFD269" stroke="#0B2242" strokeWidth="2.2" />
+            <path d="M1251 272 Q1264 262 1277 272 Z" fill="#F5FBFF" stroke="#85B6E2" strokeWidth="1" />
+          </g>
+        </>
+      )}
     </svg>
 
     {/* Mobile Portrait Mughal Palace Skyline flanking bottom corners behind buttons & die */}
@@ -291,12 +391,49 @@ export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = Reac
         <path d="M46 236 V196 C46 184 58 176 58 176 C58 176 70 184 70 196 V236 Z" />
         <path d="M360 236 V196 C360 184 372 176 372 176 C372 176 384 184 384 196 V236 Z" />
       </g>
+      {isWinter && (
+        <g className="mobile-winter-horizon-scene">
+          {/* Dome snow caps */}
+          <path d="M24 160 C24 130 41 114 58 106 C75 114 92 130 92 160 C78 153 66 155 58 158 C46 153 34 154 24 160 Z" fill="#EBF5FF" opacity="0.88" />
+          <path d="M338 160 C338 130 355 114 372 106 C389 114 406 130 406 160 C392 153 380 155 372 158 C360 153 348 154 338 160 Z" fill="#EBF5FF" opacity="0.88" />
+          {/* Left & Right snow-laden pines flanking die dock cleanly above corner mandalas */}
+          <g fill="#194452">
+            <path d="M28 66 L10 108 H46 Z" />
+            <path d="M28 96 L4 146 H52 Z" />
+            <path d="M68 110 L48 152 H88 Z" />
+            <path d="M402 66 L384 108 H420 Z" />
+            <path d="M402 96 L378 146 H426 Z" />
+            <path d="M362 110 L342 152 H382 Z" />
+          </g>
+          <g fill="#EEF7FF" opacity="0.92">
+            <path d="M28 66 L17 90 Q28 94 39 90 Z" />
+            <path d="M10 106 Q28 114 46 106 Q28 100 10 106 Z" />
+            <path d="M51 148 Q68 156 85 148 Q68 143 51 148 Z" />
+            <path d="M402 66 L391 90 Q402 94 413 90 Z" />
+            <path d="M384 106 Q402 114 420 106 Q402 100 384 106 Z" />
+            <path d="M345 148 Q362 156 379 148 Q362 143 345 148 Z" />
+          </g>
+          {/* Warm glowing snow-topped pine lanterns on left & right beside die stage */}
+          <circle cx="48" cy="144" r="28" fill="#FFCC55" opacity="0.32" />
+          <rect x="40" y="133" width="16" height="22" rx="3.5" fill="#FFD269" stroke="#102C50" strokeWidth="1.8" />
+          <path d="M38 134 Q48 126 58 134 Z" fill="#F2FAFF" />
+          <circle cx="382" cy="144" r="28" fill="#FFCC55" opacity="0.32" />
+          <rect x="374" y="133" width="16" height="22" rx="3.5" fill="#FFD269" stroke="#102C50" strokeWidth="1.8" />
+          <path d="M372 134 Q382 126 392 134 Z" fill="#F2FAFF" />
+          {/* Sweeping snowy horizon banks behind TAP TO ROLL */}
+          <path d="M0 162 Q92 140 172 166 Q215 178 258 166 Q338 140 430 162 V280 H0 Z" fill="#EBF5FF" opacity="0.22" />
+          <path d="M0 184 Q116 164 215 188 Q314 164 430 184 V280 H0 Z" fill="#FFFFFF" opacity="0.28" />
+        </g>
+      )}
     </svg>
+
+    {/* Continuous Winter snowfall across Match background sky */}
+    <WinterSnowfallOverlay variant="bg" tone="dark" />
 
     {/* Warm desktop palace lantern bokeh motes (pointer-events none, disabled in reduced-motion) */}
     <div className="match-bokeh-layer" aria-hidden="true">
-      <span className="match-bokeh-mote mote-1" />
-      <span className="match-bokeh-mote mote-2" />
+        <span className="match-bokeh-mote mote-1" />
+        <span className="match-bokeh-mote mote-2" />
       <span className="match-bokeh-mote mote-3" />
       <span className="match-bokeh-mote mote-4" />
       <span className="match-bokeh-mote mote-5" />
@@ -309,7 +446,8 @@ export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = Reac
     <MatchCornerMandalaSvg className="match-corner-mandala mcm-bl" />
     <MatchCornerMandalaSvg className="match-corner-mandala mcm-br" />
   </div>
-));
+  );
+});
 
 /** Desktop Left-Rail Cream/Gold Brand Lockup matching the dark sapphire mockup. */
 export const MatchBrandHeaderSvg: React.FC = React.memo(() => (
@@ -322,6 +460,7 @@ export const MatchBrandHeaderSvg: React.FC = React.memo(() => (
       height={568}
       decoding="async"
     />
+    <WinterRibbonBanner />
     <p className="match-brand-subtitle">
       <span className="match-brand-star" aria-hidden="true">✦</span>
       <span>Multiplayer Board Game</span>

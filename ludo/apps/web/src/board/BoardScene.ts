@@ -49,6 +49,7 @@ import {
   type PawnSkinId,
 } from './palette';
 import { PAWN_TEXTURE_ASPECT, createGlowTexture, createPawnTextures, createShadowTexture } from './pawnTexture';
+import { resolveSeasonalEdition, type SeasonalEditionId } from '../seasonalTheme';
 import type { BoardPlayer, BoardToken, PawnSizes } from './types';
 
 export type BoardSceneState = {
@@ -67,6 +68,7 @@ export type BoardSceneState = {
   capturedSeats?: boolean[];
   boardTheme?: BoardThemeId;
   pawnSkin?: PawnSkinId;
+  seasonalEdition?: SeasonalEditionId;
 };
 
 type PawnKind = 'track' | 'cluster' | 'base' | 'goal';
@@ -221,8 +223,9 @@ export class BoardScene {
 
   private currentBoardTheme: BoardThemeId = 'ivory';
   private currentPawnSkin: PawnSkinId = 'lacquer';
+  private currentSeasonalEdition: SeasonalEditionId = 'classic';
   private boardLayerCached = false;
-  private pawnTextureCache = new Map<PawnSkinId, Texture[]>();
+  private pawnTextureCache = new Map<string, Texture[]>();
   private pawnTextures: Texture[] = [];
   private glowTexture: Texture | null = null;
   private shadowTexture: Texture | null = null;
@@ -303,7 +306,7 @@ export class BoardScene {
     this.app.stage.addChild(this.root);
     this.pawnLayer.sortableChildren = true;
 
-    this.pawnTextures = this.getPawnTextures(this.currentPawnSkin);
+    this.pawnTextures = this.getPawnTextures(this.currentPawnSkin, this.currentSeasonalEdition);
     this.glowTexture = createGlowTexture();
     this.shadowTexture = createShadowTexture();
 
@@ -339,17 +342,20 @@ export class BoardScene {
 
     const nextTheme = resolveBoardTheme(next.boardTheme).id;
     const nextSkin = resolvePawnSkin(next.pawnSkin);
+    const nextSeasonal = resolveSeasonalEdition(next.seasonalEdition);
     let visualsChanged = false;
-    if (nextTheme !== this.currentBoardTheme) {
+    if (nextTheme !== this.currentBoardTheme || nextSeasonal !== this.currentSeasonalEdition) {
       this.currentBoardTheme = nextTheme;
+      this.currentSeasonalEdition = nextSeasonal;
       this.rebuildBoardThemeVisuals();
+      this.rebuildPawnSkinTextures();
       visualsChanged = true;
-    }
-    if (nextSkin !== this.currentPawnSkin) {
+    } else if (nextSkin !== this.currentPawnSkin) {
       this.currentPawnSkin = nextSkin;
       this.rebuildPawnSkinTextures();
       visualsChanged = true;
     }
+    this.currentPawnSkin = nextSkin;
 
     const previous = this.state;
     this.state = next;
@@ -493,11 +499,12 @@ export class BoardScene {
     return resolveBoardTheme(this.currentBoardTheme);
   }
 
-  private getPawnTextures(skin: PawnSkinId): Texture[] {
-    const cached = this.pawnTextureCache.get(skin);
+  private getPawnTextures(skin: PawnSkinId, edition: SeasonalEditionId = this.currentSeasonalEdition): Texture[] {
+    const cacheKey = `${skin}:${edition}`;
+    const cached = this.pawnTextureCache.get(cacheKey);
     if (cached) return cached;
-    const created = createPawnTextures(this.app.renderer, skin);
-    this.pawnTextureCache.set(skin, created);
+    const created = createPawnTextures(this.app.renderer, skin, edition);
+    this.pawnTextureCache.set(cacheKey, created);
     return created;
   }
 
@@ -517,7 +524,7 @@ export class BoardScene {
   }
 
   private rebuildPawnSkinTextures(): void {
-    this.pawnTextures = this.getPawnTextures(this.currentPawnSkin);
+    this.pawnTextures = this.getPawnTextures(this.currentPawnSkin, this.currentSeasonalEdition);
     this.pawns.forEach((pawn) => {
       pawn.sprite.texture = this.pawnTextures[pawn.seat] ?? this.pawnTextures[0];
     });
@@ -551,7 +558,8 @@ export class BoardScene {
             : 0xc29b61;
       for (let v = 0; v < 8; v += 1) {
         const startY = 120 + v * 185;
-        g.moveTo(0, startY)
+        g.beginPath()
+          .moveTo(0, startY)
           .bezierCurveTo(
             BOARD_DESIGN * 0.34,
             startY - 68,
@@ -592,9 +600,41 @@ export class BoardScene {
     this.paintCentre(g);
     g.roundRect(4, 4, BOARD_DESIGN - 8, BOARD_DESIGN - 8, 34).stroke({
       width: 4,
-      color: 0xf4c24d,
-      alpha: 0.34,
+      color: this.currentSeasonalEdition === 'winter' ? 0xa9d8fc : 0xf4c24d,
+      alpha: this.currentSeasonalEdition === 'winter' ? 0.56 : 0.34,
     });
+
+    // Frosted outer perimeter rim, icy glints & billowing corner snow cushions strictly outside playable cells
+    if (this.currentSeasonalEdition === 'winter') {
+      g.roundRect(7, 7, BOARD_DESIGN - 14, BOARD_DESIGN - 14, 30).stroke({
+        width: 4,
+        color: 0xe6f4ff,
+        alpha: 0.72,
+      });
+      g.roundRect(11, 11, BOARD_DESIGN - 22, BOARD_DESIGN - 22, 27).stroke({
+        width: 1.5,
+        color: 0x9ed0f5,
+        alpha: 0.55,
+      });
+      const drawOuterSnowCorner = (ox: number, oy: number, sx: number, sy: number) => {
+        g.beginPath()
+          .moveTo(ox, oy + sy * 48)
+          .bezierCurveTo(ox + sx * 10, oy + sy * 34, ox + sx * 24, oy + sy * 16, ox + sx * 48, oy)
+          .lineTo(ox + sx * 18, oy)
+          .quadraticCurveTo(ox + sx * 4, oy + sy * 4, ox, oy + sy * 18)
+          .closePath()
+          .fill({ color: 0xf7fbff, alpha: 0.95 });
+        g.beginPath()
+          .moveTo(ox + sx * 5, oy + sy * 36)
+          .quadraticCurveTo(ox + sx * 14, oy + sy * 15, ox + sx * 36, oy + sy * 5)
+          .stroke({ width: 3.2, color: 0x9acaf0, alpha: 0.9, cap: 'round' });
+      };
+      drawOuterSnowCorner(4, 4, 1, 1);
+      drawOuterSnowCorner(BOARD_DESIGN - 4, 4, -1, 1);
+      drawOuterSnowCorner(4, BOARD_DESIGN - 4, 1, -1);
+      drawOuterSnowCorner(BOARD_DESIGN - 4, BOARD_DESIGN - 4, -1, -1);
+    }
+
     this.boardLayer.addChild(g);
     this.boardLayer.cacheAsTexture?.({ resolution: 1, antialias: false });
     this.boardLayerCached = true;
@@ -681,7 +721,8 @@ export class BoardScene {
     });
     for (let i = 0; i < 8; i += 1) {
       const a = (i * Math.PI) / 4;
-      g.moveTo(cx + Math.cos(a) * 28, cy + Math.sin(a) * 28)
+      g.beginPath()
+        .moveTo(cx + Math.cos(a) * 28, cy + Math.sin(a) * 28)
         .lineTo(cx + Math.cos(a) * 37, cy + Math.sin(a) * 37)
         .stroke({ width: 2.2, color: theme.safeStar, alpha: 0.6, cap: 'round' });
     }
@@ -747,13 +788,15 @@ export class BoardScene {
 
     // Corner gold/cream Mughal leaf flourishes tucked into the 4 corners of the yard
     const drawCornerLeaf = (ox: number, oy: number, dx: number, dy: number) => {
-      g.moveTo(ox, oy)
+      g.beginPath()
+        .moveTo(ox, oy)
         .quadraticCurveTo(ox + dx * 48, oy + dy * 6, ox + dx * 56, oy + dy * 56)
         .quadraticCurveTo(ox + dx * 6, oy + dy * 48, ox, oy)
         .closePath()
         .fill({ color: '#f7b928', alpha: 0.88 })
         .stroke({ width: 1.5, color: 0x0e2744, alpha: 0.55 });
-      g.moveTo(ox + dx * 8, oy + dy * 18)
+      g.beginPath()
+        .moveTo(ox + dx * 8, oy + dy * 18)
         .quadraticCurveTo(ox + dx * 28, oy + dy * 16, ox + dx * 44, oy + dy * 44)
         .stroke({ width: 2, color: '#fff8ea', alpha: 0.7 });
     };
@@ -766,6 +809,7 @@ export class BoardScene {
     const petalOuter = size * 0.455;
     const petalShoulder = size * 0.435;
     const cuspInner = size * 0.365;
+    g.beginPath();
     g.moveTo(cx + cuspInner, cy);
     for (let i = 0; i < 4; i += 1) {
       const a0 = (i * Math.PI) / 2;
@@ -809,13 +853,114 @@ export class BoardScene {
       g.circle(sx, sy, radius).fill({ color: style.yard[2], alpha: 0.28 });
       g.circle(sx, sy, radius * 0.78).fill({ color: '#ffffff', alpha: 0.24 });
       g.circle(sx, sy, radius).stroke({ width: 4.5, color: style.socketRim, alpha: 0.72 });
-      g.arc(sx, sy, radius - 3, Math.PI * 1.12, Math.PI * 1.88).stroke({
-        width: 2.5,
-        color: 0x000000,
-        alpha: 0.24,
-        cap: 'round',
-      });
+      g.beginPath()
+        .arc(sx, sy, radius - 3, Math.PI * 1.12, Math.PI * 1.88)
+        .stroke({
+          width: 2.5,
+          color: 0x000000,
+          alpha: 0.24,
+          cap: 'round',
+        });
     });
+
+    // Rich Winter Edition yard frost drifts, icy plate rim & corner crystal snowflakes (keeping sockets/leaves clear)
+    if (this.currentSeasonalEdition === 'winter') {
+      const isTopYard = rect.y === 0;
+      const isLeftYard = rect.x === 0;
+
+      // Subtle cool icy frost bevel highlight along outer yard perimeter
+      g.roundRect(x + 6, y + 6, size - 12, size - 12, 28).stroke({
+        width: 3,
+        color: 0xdcf1ff,
+        alpha: 0.46,
+      });
+
+      // Frothy billowy snow drifts along ALL 4 corners flanking nameplate & outer borders
+      const drawYardSnowBank = (ox: number, oy: number, dx: number, dy: number, wide: boolean) => {
+        const reachX = wide ? 172 : 128;
+        const reachY = 58;
+        g.beginPath()
+          .moveTo(ox, oy + dy * reachY)
+          .bezierCurveTo(
+            ox + dx * 18,
+            oy + dy * 42,
+            ox + dx * 32,
+            oy + dy * 18,
+            ox + dx * reachX,
+            oy
+          )
+          .lineTo(ox + dx * 24, oy)
+          .quadraticCurveTo(ox + dx * 5, oy + dy * 5, ox, oy + dy * 24)
+          .closePath()
+          .fill({ color: 0xf5fbff, alpha: 0.93 });
+
+        // Fluffy intermediate snow wave contour with glacial blue shading
+        g.beginPath()
+          .moveTo(ox + dx * 14, oy + dy * (reachY - 12))
+          .quadraticCurveTo(ox + dx * 36, oy + dy * 30, ox + dx * 72, oy + dy * 20)
+          .quadraticCurveTo(ox + dx * 106, oy + dy * 12, ox + dx * (reachX - 24), oy + dy * 6)
+          .stroke({ width: 3.4, color: 0xa2cef2, alpha: 0.85, cap: 'round' });
+      };
+
+      drawYardSnowBank(x + 2, y + 2, 1, 1, isTopYard);
+      drawYardSnowBank(x + size - 2, y + 2, -1, 1, isTopYard);
+      drawYardSnowBank(x + 2, y + size - 2, 1, -1, !isTopYard);
+      drawYardSnowBank(x + size - 2, y + size - 2, -1, -1, !isTopYard);
+
+      // Gentle frost sheen tracing inner scalloped court plate edge + crystal diamond glints
+      g.beginPath();
+      g.moveTo(cx + cuspInner, cy);
+      for (let i = 0; i < 4; i += 1) {
+        const a0 = (i * Math.PI) / 2;
+        const aNext = ((i + 1) * Math.PI) / 2;
+        const aMid = a0 + Math.PI / 4;
+        const aLeft = a0 + Math.PI / 8;
+        const aRight = aNext - Math.PI / 8;
+        g.bezierCurveTo(
+          cx + Math.cos(aLeft) * petalShoulder,
+          cy + Math.sin(aLeft) * petalShoulder,
+          cx + Math.cos(aMid) * petalOuter,
+          cy + Math.sin(aMid) * petalOuter,
+          cx + Math.cos(aRight) * petalShoulder,
+          cy + Math.sin(aRight) * petalShoulder
+        );
+        g.quadraticCurveTo(
+          cx + Math.cos(aRight + 0.08) * (cuspInner * 1.05),
+          cy + Math.sin(aRight + 0.08) * (cuspInner * 1.05),
+          cx + Math.cos(aNext) * cuspInner,
+          cy + Math.sin(aNext) * cuspInner
+        );
+      }
+      g.closePath();
+      g.stroke({ width: 4, color: 0xdff3ff, alpha: 0.56 });
+
+      // Crisp 6-spoke crystal snowflake painted cleanly inside corner snow bank edge
+      const flakeX = isLeftYard ? x + size - 118 : x + 118;
+      const flakeY = isTopYard ? y + size - 24 : y + 24;
+      const fr = 15;
+      for (let k = 0; k < 3; k += 1) {
+        const ang = (k * Math.PI) / 3;
+        const fx = Math.cos(ang) * fr;
+        const fy = Math.sin(ang) * fr;
+        g.beginPath()
+          .moveTo(flakeX - fx, flakeY - fy)
+          .lineTo(flakeX + fx, flakeY + fy)
+          .stroke({ width: 2.2, color: 0xffffff, alpha: 0.9, cap: 'round' });
+      }
+      g.circle(flakeX, flakeY, 3.2).fill({ color: 0xe6f5ff, alpha: 0.95 });
+
+      // Delicate 4-point frost sparkles in open yard margins
+      const drawSparkle = (sx: number, sy: number, r: number) => {
+        g.beginPath()
+          .moveTo(sx - r, sy)
+          .lineTo(sx + r, sy)
+          .moveTo(sx, sy - r)
+          .lineTo(sx, sy + r)
+          .stroke({ width: 2, color: 0xffffff, alpha: 0.84, cap: 'round' });
+      };
+      drawSparkle(isLeftYard ? x + 106 : x + size - 106, isTopYard ? y + size - 28 : y + 28, 7);
+      drawSparkle(cx, isTopYard ? y + size - 22 : y + 22, 5.5);
+    }
   }
 
   private paintCentre(g: Graphics): void {
@@ -849,11 +994,16 @@ export class BoardScene {
       ]).fill({ color: style.lane[0], alpha: 0.34 });
     });
     // Braided diagonal gold seams framing all four goal triangles
-    g.moveTo(x, y).lineTo(x + size, y + size).moveTo(x + size, y).lineTo(x, y + size).stroke({
-      width: 2.4,
-      color: 0xf7cf6c,
-      alpha: 0.65,
-    });
+    g.beginPath()
+      .moveTo(x, y)
+      .lineTo(x + size, y + size)
+      .moveTo(x + size, y)
+      .lineTo(x, y + size)
+      .stroke({
+        width: 2.4,
+        color: 0xf7cf6c,
+        alpha: 0.65,
+      });
     g.rect(x, y, size, size).stroke({ width: 4, color: 0x0e2744 });
 
     // 16-petal Imperial Floral Rosette Medallion at the center of the board
@@ -2681,6 +2831,7 @@ export class BoardScene {
       tickerRunning: this.app.ticker.started,
       boardTheme: this.currentBoardTheme,
       pawnSkin: this.currentPawnSkin,
+      seasonalEdition: this.currentSeasonalEdition,
       seat: state.localSeat,
       currentPlayer: state.currentPlayer,
       legal: state.legal.slice(),

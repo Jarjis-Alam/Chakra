@@ -1,5 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { BoardThemeId } from './board/palette';
+import { useSeasonalTheme } from './seasonalTheme';
+import { WinterSnowfallOverlay } from './WinterPrimitives';
 
 /** Crown lotus bud perched at the apex of the Jharokha arch frame. */
 const LobbyCrownLotusSvg: React.FC<{ x: number; y: number }> = ({ x, y }) => (
@@ -57,6 +59,7 @@ export const LobbyJharokhaFrame: React.FC<{ apexVariant?: 'lotus' | 'diamond'; i
   apexVariant = 'lotus',
   idPrefix = 'lobby',
 }) => {
+  const { isWinter } = useSeasonalTheme();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState<{ w: number; h: number }>({ w: 740, h: 590 });
 
@@ -149,18 +152,18 @@ export const LobbyJharokhaFrame: React.FC<{ apexVariant?: 'lotus' | 'diamond'; i
       <svg className="lobby-jharokha-svg" viewBox={`0 0 ${w} ${h}`} fill="none">
         <defs>
           <linearGradient id={goldId} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FFE89E" />
+            <stop offset="0%" stopColor={isWinter ? '#F0F8FF' : '#FFE89E'} />
             <stop offset="30%" stopColor="#F4C14F" />
-            <stop offset="70%" stopColor="#D69428" />
+            <stop offset="70%" stopColor={isWinter ? '#8DC2EC' : '#D69428'} />
             <stop offset="100%" stopColor="#F2C15A" />
           </linearGradient>
           <linearGradient id={chamberId} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#0D2240" stopOpacity="0.93" />
-            <stop offset="55%" stopColor="#091830" stopOpacity="0.94" />
-            <stop offset="100%" stopColor="#061225" stopOpacity="0.96" />
+            <stop offset="0%" stopColor={isWinter ? '#112E54' : '#0D2240'} stopOpacity="0.93" />
+            <stop offset="55%" stopColor={isWinter ? '#0B203E' : '#091830'} stopOpacity="0.94" />
+            <stop offset="100%" stopColor={isWinter ? '#07162C' : '#061225'} stopOpacity="0.96" />
           </linearGradient>
           <radialGradient id={domeId} cx="50%" cy="18%" r="45%">
-            <stop offset="0%" stopColor="#26548D" stopOpacity="0.45" />
+            <stop offset="0%" stopColor={isWinter ? '#3978BA' : '#26548D'} stopOpacity="0.45" />
             <stop offset="100%" stopColor="#0D2240" stopOpacity="0" />
           </radialGradient>
         </defs>
@@ -188,7 +191,43 @@ export const LobbyJharokhaFrame: React.FC<{ apexVariant?: 'lotus' | 'diamond'; i
 
         {/* Outer bright gold border + inner recessed hairline */}
         <path d={outerArch} stroke={`url(#${goldId})`} strokeWidth={isCompact ? 3 : 3.4} strokeLinejoin="round" />
-        <path d={innerArch} stroke="#E4AF48" strokeOpacity="0.48" strokeWidth="1.15" strokeLinejoin="round" />
+        <path d={innerArch} stroke={isWinter ? '#A7D7FA' : '#E4AF48'} strokeOpacity="0.52" strokeWidth="1.2" strokeLinejoin="round" />
+
+        {isWinter && (
+          <g className="jharokha-winter-snow" opacity="0.96">
+            {/* Lush sculpted snow drifts crowning left & right arch shoulders */}
+            <path
+              d={`M ${(padX + span * 0.06).toFixed(1)} ${(shoulderY - 68).toFixed(1)} C ${(padX + span * 0.12).toFixed(1)} ${(shoulderY - 122).toFixed(1)}, ${(padX + span * 0.22).toFixed(1)} ${(shoulderY - 154).toFixed(1)}, ${(padX + span * 0.37).toFixed(1)} ${(shoulderY - 155).toFixed(1)} C ${(padX + span * 0.31).toFixed(1)} ${(shoulderY - 144).toFixed(1)}, ${(padX + span * 0.21).toFixed(1)} ${(shoulderY - 130).toFixed(1)}, ${(padX + span * 0.06).toFixed(1)} ${(shoulderY - 68).toFixed(1)} Z`}
+              fill="#F6FBFF"
+              stroke="#89C0EB"
+              strokeWidth="1.6"
+            />
+            <path
+              d={`M ${(w - padX - span * 0.06).toFixed(1)} ${(shoulderY - 68).toFixed(1)} C ${(w - padX - span * 0.12).toFixed(1)} ${(shoulderY - 122).toFixed(1)}, ${(w - padX - span * 0.22).toFixed(1)} ${(shoulderY - 154).toFixed(1)}, ${(w - padX - span * 0.37).toFixed(1)} ${(shoulderY - 155).toFixed(1)} C ${(w - padX - span * 0.31).toFixed(1)} ${(shoulderY - 144).toFixed(1)}, ${(w - padX - span * 0.21).toFixed(1)} ${(shoulderY - 130).toFixed(1)}, ${(w - padX - span * 0.06).toFixed(1)} ${(shoulderY - 68).toFixed(1)} Z`}
+              fill="#F6FBFF"
+              stroke="#89C0EB"
+              strokeWidth="1.6"
+            />
+            {/* Hanging translucent crystal icicles flanking upper arch eaves */}
+            <path
+              d={`M ${(padX + span * 0.17).toFixed(1)} ${(shoulderY - 131).toFixed(1)} L ${(padX + span * 0.18).toFixed(1)} ${(shoulderY - 110).toFixed(1)} L ${(padX + span * 0.19).toFixed(1)} ${(shoulderY - 133).toFixed(1)} M ${(padX + span * 0.26).toFixed(1)} ${(shoulderY - 144).toFixed(1)} L ${(padX + span * 0.268).toFixed(1)} ${(shoulderY - 126).toFixed(1)} L ${(padX + span * 0.276).toFixed(1)} ${(shoulderY - 146).toFixed(1)}`}
+              fill="#D4ECFF"
+              stroke="#9FD2FA"
+              strokeWidth="1"
+            />
+            <path
+              d={`M ${(w - padX - span * 0.17).toFixed(1)} ${(shoulderY - 131).toFixed(1)} L ${(w - padX - span * 0.18).toFixed(1)} ${(shoulderY - 110).toFixed(1)} L ${(w - padX - span * 0.19).toFixed(1)} ${(shoulderY - 133).toFixed(1)} M ${(w - padX - span * 0.26).toFixed(1)} ${(shoulderY - 144).toFixed(1)} L ${(w - padX - span * 0.268).toFixed(1)} ${(shoulderY - 126).toFixed(1)} L ${(w - padX - span * 0.276).toFixed(1)} ${(shoulderY - 146).toFixed(1)}`}
+              fill="#D4ECFF"
+              stroke="#9FD2FA"
+              strokeWidth="1"
+            />
+            {/* Subtle frost crystals beside dome header */}
+            <g stroke="#DCF1FF" strokeWidth="1.3" strokeLinecap="round" opacity="0.82">
+              <g transform={`translate(${(cx - 128).toFixed(1)}, ${(peakY + 62).toFixed(1)})`}><path d="M0 -7 V7 M-6 -3.5 L6 3.5 M-6 3.5 L6 -3.5" /></g>
+              <g transform={`translate(${(cx + 128).toFixed(1)}, ${(peakY + 62).toFixed(1)})`}><path d="M0 -7 V7 M-6 -3.5 L6 3.5 M-6 3.5 L6 -3.5" /></g>
+            </g>
+          </g>
+        )}
 
         {!isCompact && (
           <>
@@ -231,7 +270,9 @@ const LobbyCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '
 );
 
 /** Midnight or theme-matched twilight palace backdrop: jali lattice, side mandalas, domes & date palms, glowing sunset orb, and floral corners. */
-export const LobbyPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React.memo(({ boardTheme = 'ivory' }) => (
+export const LobbyPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React.memo(({ boardTheme = 'ivory' }) => {
+  const { isWinter } = useSeasonalTheme();
+  return (
   <div className="lobby-palace-bg-layer" data-board-theme={boardTheme} aria-hidden="true">
     {/* Subtle sapphire horizon sunset wash on lower left & right */}
     <div className="lobby-twilight-wash" />
@@ -304,13 +345,19 @@ export const LobbyPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = Reac
         <path d="M58 175 C44 152 28 148 16 154 C30 159 42 167 55 178 Z" />
         <path d="M58 175 C72 152 88 150 98 158 C84 162 72 169 60 178 Z" />
         <path d="M58 175 C78 168 94 176 102 188 C86 184 72 183 58 182 Z" />
-        {/* Left mosque / palace domes & arches */}
+      {/* Left mosque / palace domes & arches */}
         <path d="M74 264 V212 Q84 202 94 212 V264 Z" />
         <path d="M110 264 V188 C110 158 138 140 164 128 C190 140 218 158 218 188 V264 Z" />
         <rect x="159" y="106" width="10" height="24" rx="5" />
         <path d="M236 264 V166 L246 142 L256 166 V264 Z" />
         <path d="M148 258 V226 C148 213 180 213 180 226 V258 Z" fill="#F4A53C" fillOpacity="0.28" />
         <path d="M122 258 V234 C122 225 138 225 138 234 V258 Z" fill="#F4A53C" fillOpacity="0.22" />
+        {isWinter && (
+          <g fill="#EAF4FF" opacity="0.9">
+            <path d="M110 188 C110 158 138 140 164 128 C190 140 218 158 218 188 C196 179 180 182 164 187 C146 181 128 181 110 188 Z" />
+            <path d="M74 212 Q84 202 94 212 Q84 208 74 212 Z" />
+          </g>
+        )}
       </g>
 
       {/* Right palace skyline & palm silhouette */}
@@ -325,12 +372,50 @@ export const LobbyPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = Reac
         <path d="M1380 175 C1396 152 1412 150 1424 158 C1408 162 1396 169 1382 178 Z" />
         <path d="M1380 175 C1400 168 1416 176 1426 188 C1410 184 1396 183 1382 182 Z" />
         <path d="M1274 258 V230 C1274 218 1298 218 1298 230 V258 Z" fill="#FFB957" fillOpacity="0.32" />
+        {isWinter && (
+          <g fill="#EAF4FF" opacity="0.9">
+            <path d="M1240 196 C1240 172 1264 156 1286 146 C1308 156 1332 172 1332 196 C1312 188 1298 190 1286 194 C1272 189 1256 189 1240 196 Z" />
+            <path d="M1344 206 Q1354 196 1364 206 Q1354 202 1344 206 Z" />
+          </g>
+        )}
       </g>
 
-      {/* Rolling midnight dunes across the floor */}
-      <path d="M0 262 Q220 224 460 268 T960 262 T1440 258 V340 H0 Z" fill="url(#lobbyDuneNear)" />
-      <path d="M0 294 Q340 264 720 296 T1440 290 V340 H0 Z" fill="#061224" />
+      {/* Rolling midnight dunes OR frosty snowbanks, snowy evergreens & lanterns across the floor */}
+      <path d="M0 262 Q220 224 460 268 T960 262 T1440 258 V340 H0 Z" fill={isWinter ? '#193C68' : 'url(#lobbyDuneNear)'} />
+      {isWinter && (
+        <g>
+          <path
+            d="M0 264 Q220 226 460 270 T960 264 T1440 260 L1440 278 T960 282 T460 288 Q220 244 0 280 Z"
+            fill="#DCF0FF"
+            opacity="0.54"
+          />
+          <g fill="#123A4A">
+            <path d="M46 182 L24 238 H68 Z" />
+            <path d="M46 218 L16 286 H76 Z" />
+            <path d="M278 212 L254 272 H302 Z" />
+            <path d="M1394 182 L1372 238 H1416 Z" />
+            <path d="M1394 218 L1364 286 H1424 Z" />
+            <path d="M1162 212 L1138 272 H1186 Z" />
+          </g>
+          <g fill="#F0F8FF" opacity="0.94">
+            <path d="M46 182 L31 217 Q46 222 61 217 Z" />
+            <path d="M278 212 L262 248 Q278 253 294 248 Z" />
+            <path d="M1394 182 L1379 217 Q1394 222 1409 217 Z" />
+            <path d="M1162 212 L1146 248 Q1162 253 1178 248 Z" />
+          </g>
+          <circle cx="96" cy="248" r="34" fill="#FFD264" opacity="0.28" />
+          <rect x="88" y="236" width="16" height="22" rx="4" fill="#FFD269" stroke="#0B2242" strokeWidth="2" />
+          <path d="M85 237 Q96 228 107 237 Z" fill="#F5FBFF" />
+          <circle cx="1344" cy="248" r="34" fill="#FFD264" opacity="0.28" />
+          <rect x="1336" y="236" width="16" height="22" rx="4" fill="#FFD269" stroke="#0B2242" strokeWidth="2" />
+          <path d="M1333 237 Q1344 228 1355 237 Z" fill="#F5FBFF" />
+        </g>
+      )}
+      <path d="M0 294 Q340 264 720 296 T1440 290 V340 H0 Z" fill={isWinter ? '#0B203B' : '#061224'} />
     </svg>
+
+    {/* Continuous Winter snowfall across Lobby & Victory backgrounds */}
+    <WinterSnowfallOverlay variant="bg" tone="dark" />
 
     {/* Four ornate Indian corner floral mandalas */}
     <LobbyCornerMandalaSvg className="lobby-corner-mandala lcm-tl" />
@@ -338,7 +423,8 @@ export const LobbyPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = Reac
     <LobbyCornerMandalaSvg className="lobby-corner-mandala lcm-bl" />
     <LobbyCornerMandalaSvg className="lobby-corner-mandala lcm-br" />
   </div>
-));
+  );
+});
 
 /** Decorative half-mandala watermark tucked on the right side of each seat slot card. */
 export const LobbySlotMandalaSvg: React.FC = () => (

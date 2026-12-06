@@ -1,6 +1,7 @@
 import { Texture } from 'pixi.js';
 import type { Renderer } from 'pixi.js';
 import type { PawnSkinId, SeatStyle } from './palette';
+import type { SeasonalEditionId } from '../seasonalTheme';
 
 /**
  * Mughal gold-inlaid lacquerware pawn artwork drawn in a 40x54 logical space
@@ -384,7 +385,11 @@ function fillCurvedBand(
   ctx.stroke();
 }
 
-function drawPawnCanvas(pal: PawnPalette, skin: PawnSkinId = 'lacquer'): HTMLCanvasElement {
+function drawPawnCanvas(
+  pal: PawnPalette,
+  skin: PawnSkinId = 'lacquer',
+  seasonalEdition: SeasonalEditionId = 'classic'
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = PAWN_W * CANVAS_SCALE;
   canvas.height = PAWN_H * CANVAS_SCALE;
@@ -632,11 +637,57 @@ function drawPawnCanvas(pal: PawnPalette, skin: PawnSkinId = 'lacquer'): HTMLCan
   ctx.strokeStyle = pal.ink;
   ctx.stroke();
 
+  // Subtle realistic 3D sculpted snow cap on upper sphere curve when Winter Edition is active
+  if (seasonalEdition === 'winter') {
+    ctx.save();
+    // Cast micro-shadow directly beneath the scalloped snow skirt onto glossy lacquer
+    ctx.beginPath();
+    ctx.moveTo(10.8, 9.6);
+    ctx.bezierCurveTo(13.2, 11.4, 16.5, 9.4, 20.0, 10.6);
+    ctx.bezierCurveTo(23.5, 11.8, 26.8, 9.5, 29.2, 9.6);
+    ctx.lineTo(29.0, 8.6);
+    ctx.lineTo(11.0, 8.6);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(11, 28, 52, 0.24)';
+    ctx.fill();
+
+    // Sculpted snowy dome path fitted naturally to top of spherical head
+    const capGrad = ctx.createLinearGradient(20, 2.2, 20, 10.8);
+    capGrad.addColorStop(0, '#ffffff');
+    capGrad.addColorStop(0.55, '#edf6ff');
+    capGrad.addColorStop(1, '#a9cde9');
+
+    ctx.beginPath();
+    ctx.moveTo(10.6, 9.2);
+    ctx.bezierCurveTo(12.2, 4.4, 15.8, 2.4, 20.0, 2.4);
+    ctx.bezierCurveTo(24.2, 2.4, 27.8, 4.4, 29.4, 9.2);
+    ctx.bezierCurveTo(27.6, 10.2, 25.4, 8.2, 23.0, 9.3);
+    ctx.bezierCurveTo(20.6, 10.4, 18.6, 8.2, 16.2, 9.4);
+    ctx.bezierCurveTo(13.8, 10.5, 11.8, 9.8, 10.6, 9.2);
+    ctx.closePath();
+    ctx.fillStyle = capGrad;
+    ctx.fill();
+    ctx.lineWidth = 0.72;
+    ctx.strokeStyle = '#6f9ec9';
+    ctx.stroke();
+
+    // Powdery top specular ridge
+    ctx.beginPath();
+    ctx.ellipse(17.5, 4.5, 3.2, 1.0, -0.2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    ctx.fill();
+    ctx.restore();
+  }
+
   return canvas;
 }
 
-/** One high-DPI Mughal pawn texture per seat and skin finish, cached on the renderer. */
-export function createPawnTextures(_renderer: Renderer, skin: PawnSkinId = 'lacquer'): Texture[] {
+/** One high-DPI Mughal pawn texture per seat, skin finish, and seasonal edition, cached on the renderer. */
+export function createPawnTextures(
+  _renderer: Renderer,
+  skin: PawnSkinId = 'lacquer',
+  seasonalEdition: SeasonalEditionId = 'classic'
+): Texture[] {
   const palettes =
     skin === 'gemstone'
       ? GEMSTONE_PALETTES
@@ -646,7 +697,7 @@ export function createPawnTextures(_renderer: Renderer, skin: PawnSkinId = 'lacq
           ? PEARL_PALETTES
           : PAWN_PALETTES;
   return palettes.map((pal) => {
-    const canvas = drawPawnCanvas(pal, skin);
+    const canvas = drawPawnCanvas(pal, skin, seasonalEdition);
     const texture = Texture.from(canvas);
     texture.source.scaleMode = 'linear';
     texture.source.autoGenerateMipmaps = true;

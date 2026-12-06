@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AudioEngine } from './AudioEngine';
 import { DiceLotusMandalaAura, MatchMiniDieSvg } from './BoardOrnamentFrame';
+import { useSeasonalTheme } from './seasonalTheme';
+import { WinterDieSnowCrown, WinterSnowCap } from './WinterPrimitives';
 
 interface DiceRollerProps {
   value: number | null;
@@ -68,6 +70,7 @@ export const DiceFaceSVG: React.FC<{
   value: number;
   size?: number;
 }> = ({ value = 6, size = 64 }) => {
+  const { isWinter } = useSeasonalTheme();
   const uid = useId().replace(/:/g, '');
   const val = Math.max(1, Math.min(6, value || 6));
   const coords = PIP_COORDINATES[val] || PIP_COORDINATES[6];
@@ -112,7 +115,7 @@ export const DiceFaceSVG: React.FC<{
         rx="14"
         ry="14"
         fill={`url(#${bodyGradId})`}
-        stroke={isSix ? `url(#${goldGradId})` : '#D9BA8E'}
+        stroke={isSix ? `url(#${goldGradId})` : isWinter ? '#9EC5EA' : '#D9BA8E'}
         strokeWidth={isSix ? '2.2' : '1.7'}
       />
 
@@ -125,9 +128,23 @@ export const DiceFaceSVG: React.FC<{
         rx="11.5"
         ry="11.5"
         fill="none"
-        stroke="rgba(255, 255, 255, 0.92)"
+        stroke={isWinter ? 'rgba(220, 241, 255, 0.96)' : 'rgba(255, 255, 255, 0.92)'}
         strokeWidth="1.2"
       />
+
+      {/* Light seasonal frost crust along top bezel edge — well clear of all pips (y >= 18) */}
+      {isWinter && (
+        <g aria-hidden="true">
+          <path
+            d="M11 8 C17 3 25 3.5 32 4.5 C40 5.5 47 3 53 8 C55 9.8 53 11.5 49 10.2 C43 8.2 37 10.5 32 9 C26 7.5 19 10.5 14 9.8 C11 9.4 10 8.8 11 8 Z"
+            fill="#F4FAFF"
+            stroke="#8EBCE6"
+            strokeWidth="0.9"
+          />
+          <circle cx="22" cy="6.2" r="1" fill="#FFFFFF" />
+          <circle cx="44" cy="6.4" r="1" fill="#FFFFFF" />
+        </g>
+      )}
 
       {/* Subtle brass palace corner filigree studs */}
       <g fill="#D59B2D" opacity="0.58">
@@ -351,6 +368,7 @@ export const DiceRoller: React.FC<DiceRollerProps> = React.memo(({
           <span className="dice-face-settle">
             <DiceCube3D value={displayVal} size={66} rolling={rolling} reducedMotion={reducedMotion} />
           </span>
+          <WinterDieSnowCrown rolling={rolling} />
         </button>
       </div>
 
@@ -377,13 +395,14 @@ export const DiceRoller: React.FC<DiceRollerProps> = React.memo(({
       <div className="dice-action-button-area">
         <button
           type="button"
-          className={`primary-game-btn roll-primary-btn palace-roll-pill ${canRoll ? 'btn-active' : 'btn-disabled'} ${isUrgent && canRoll ? 'btn-urgent-pulse' : ''
+          className={`primary-game-btn roll-primary-btn palace-roll-pill winter-cap-host ${canRoll ? 'btn-active' : 'btn-disabled'} ${isUrgent && canRoll ? 'btn-urgent-pulse' : ''
             }`}
           onClick={() => {
             if (canRoll && !rolling) onRoll();
           }}
           disabled={!canRoll || rolling}
         >
+          <WinterSnowCap variant="pill" />
           <MatchMiniDieSvg />
           {rolling ? (
             <span className="animate-pulse">ROLLING…</span>

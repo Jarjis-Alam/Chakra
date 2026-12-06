@@ -20,6 +20,7 @@ import {
   PalaceVolumeIcon,
 } from './EntryModalArtwork';
 import { VictoryMughalPawnSvg } from './VictoryArtwork';
+import { SEASONAL_EDITION_OPTIONS, useSeasonalTheme } from './seasonalTheme';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -73,6 +74,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   triggerHaptic,
 }) => {
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const { edition, isWinter, setEdition } = useSeasonalTheme();
 
   return (
     <Modal
@@ -85,7 +87,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       cardClassName="settings-modal-card"
     >
       <div className="settings-modal-body">
-        {/* Setting 1: Sound Effects */}
+        {/* Setting 1: Seasonal Theme Edition (Classic vs Winter) */}
+        <div className="setting-row setting-row-stacked palace-cosmetic-row winter-edition-selector-row">
+          <div className="palace-cosmetic-group">
+            <div className="palace-edition-head-row">
+              <span className="setting-label">Seasonal Theme Edition</span>
+              <span className="palace-edition-badge">{isWinter ? 'Winter Active' : 'Classic Active'}</span>
+            </div>
+            <div className="palace-cosmetic-swatches" role="radiogroup" aria-label="Seasonal theme edition">
+              {SEASONAL_EDITION_OPTIONS.map((opt) => {
+                const active = edition === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`palace-swatch-btn ${active ? 'is-active' : ''}`}
+                    onClick={() => {
+                      triggerHaptic?.('light');
+                      setEdition(opt.id);
+                    }}
+                  >
+                    <i className="palace-swatch-dot" style={{ background: opt.swatch }} aria-hidden="true" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Setting 2: Sound Effects */}
         <div className="setting-row setting-row-switch">
           <div className="palace-setting-flex">
             <PalaceMedallionBadge>
@@ -256,7 +289,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         )}
 
-        {/* Setting 7: Palace Vault — Live Preview + Board Material & Pawn Finish */}
+        {/* Setting 8: Palace Vault — Live Preview + Board Material & Pawn Finish */}
         {(onChangeBoardTheme || onChangePawnSkin) && (() => {
           const activeTheme = resolveBoardTheme(boardTheme);
           const activeSkinId = resolvePawnSkin(pawnSkin);
@@ -290,7 +323,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                 </div>
                 <div className="palace-preview-meta">
-                  <span className="palace-preview-kicker">LIVE PALACE VAULT PREVIEW</span>
+                  <span className="palace-preview-kicker">
+                    {isWinter ? 'WINTER PALACE PREVIEW' : 'LIVE PALACE VAULT PREVIEW'}
+                  </span>
                   <strong>{activeTheme.label} · {activeSkinOpt.label}</strong>
                 </div>
                 <div className={`palace-preview-pawn skin-${activeSkinId}`} aria-hidden="true">

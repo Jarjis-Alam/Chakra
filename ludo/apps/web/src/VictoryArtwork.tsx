@@ -1,4 +1,6 @@
 import React from 'react';
+import { useSeasonalTheme } from './seasonalTheme';
+import { WinterPawnSnowAccentSvg } from './WinterPrimitives';
 
 type PawnColorKey = 'red' | 'green' | 'yellow' | 'blue';
 
@@ -72,18 +74,20 @@ export const VictoryCrownSvg: React.FC<{ className?: string }> = ({ className = 
 );
 
 /** Crimson scalloped Mughal cartouche plaque framing the VICTORY! display typography. */
-export const VictoryCartoucheBgSvg: React.FC = () => (
+export const VictoryCartoucheBgSvg: React.FC = () => {
+  const { isWinter } = useSeasonalTheme();
+  return (
   <svg className="victory-plate-bg-svg" viewBox="0 0 360 88" preserveAspectRatio="none" fill="none" aria-hidden="true">
     <defs>
       <linearGradient id="vicPlaqueFill" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#991520" />
-        <stop offset="55%" stopColor="#770C15" />
-        <stop offset="100%" stopColor="#56060D" />
+        <stop offset="0%" stopColor={isWinter ? '#8E2133' : '#991520'} />
+        <stop offset="55%" stopColor={isWinter ? '#6E1324' : '#770C15'} />
+        <stop offset="100%" stopColor={isWinter ? '#4B0B19' : '#56060D'} />
       </linearGradient>
       <linearGradient id="vicPlaqueGold" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stopColor="#E4A939" />
+        <stop offset="0%" stopColor={isWinter ? '#C5E4FF' : '#E4A939'} />
         <stop offset="50%" stopColor="#FFE898" />
-        <stop offset="100%" stopColor="#E4A939" />
+        <stop offset="100%" stopColor={isWinter ? '#C5E4FF' : '#E4A939'} />
       </linearGradient>
     </defs>
     {/* Scalloped Mughal bracketed cartouche silhouette */}
@@ -96,22 +100,42 @@ export const VictoryCartoucheBgSvg: React.FC = () => (
     />
     <path
       d="M32 16 H328 C331 25 338 29 346 31 V57 C338 59 331 63 328 72 H32 C29 63 22 59 14 57 V31 C22 29 29 25 32 16 Z"
-      stroke="#FFD977"
-      strokeOpacity="0.45"
+      stroke={isWinter ? '#BCE1FF' : '#FFD977'}
+      strokeOpacity="0.48"
       strokeWidth="1.1"
       strokeLinejoin="round"
     />
+    {isWinter && (
+      <g>
+        <path d="M24 13 C46 5 76 5 98 11 C78 14 50 14 24 13 Z" fill="#F5FAFF" stroke="#85B6E2" strokeWidth="1.2" />
+        <path d="M262 11 C284 5 314 5 336 13 C310 14 282 14 262 11 Z" fill="#F5FAFF" stroke="#85B6E2" strokeWidth="1.2" />
+        <g stroke="#E4F4FF" strokeWidth="1.3" strokeLinecap="round" opacity="0.9">
+          <g transform="translate(18, 44)"><path d="M0 -7 V7 M-6 -3.5 L6 3.5 M-6 3.5 L6 -3.5" /></g>
+          <g transform="translate(342, 44)"><path d="M0 -7 V7 M-6 -3.5 L6 3.5 M-6 3.5 L6 -3.5" /></g>
+        </g>
+      </g>
+    )}
   </svg>
-);
+  );
+};
 
 /** Carved golden mandala disc resting directly under the hero podium pawns. */
-export const VictoryStageFloorSvg: React.FC = () => (
+export const VictoryStageFloorSvg: React.FC = () => {
+  const { isWinter } = useSeasonalTheme();
+  return (
   <svg className="victory-stage-mandala-svg" viewBox="0 0 420 90" fill="none" aria-hidden="true">
-    <ellipse cx="210" cy="48" rx="196" ry="34" fill="#0B1F3A" fillOpacity="0.55" stroke="#F4C14F" strokeOpacity="0.32" strokeWidth="1.4" />
-    <ellipse cx="210" cy="48" rx="154" ry="25" stroke="#F4C14F" strokeOpacity="0.28" strokeWidth="1.1" strokeDasharray="5 5" />
-    <ellipse cx="210" cy="48" rx="106" ry="16" stroke="#6FA2DC" strokeOpacity="0.28" strokeWidth="1.1" />
+    <ellipse cx="210" cy="48" rx="196" ry="34" fill={isWinter ? '#143766' : '#0B1F3A'} fillOpacity={isWinter ? '0.68' : '0.58'} stroke={isWinter ? '#BCE3FF' : '#F4C14F'} strokeOpacity={isWinter ? '0.68' : '0.4'} strokeWidth="1.6" />
+    <ellipse cx="210" cy="48" rx="154" ry="25" stroke={isWinter ? '#E8F6FF' : '#F4C14F'} strokeOpacity={isWinter ? '0.48' : '0.34'} strokeWidth="1.2" strokeDasharray="5 5" />
+    <ellipse cx="210" cy="48" rx="106" ry="16" stroke={isWinter ? '#89C8FB' : '#6FA2DC'} strokeOpacity={isWinter ? '0.48' : '0.32'} strokeWidth="1.2" />
+    {isWinter && (
+      <g stroke="#E8F6FF" strokeWidth="1.25" strokeLinecap="round" opacity="0.72">
+        <g transform="translate(40, 48)"><path d="M0 -7 V7 M-6 -3.5 L6 3.5 M-6 3.5 L6 -3.5" /></g>
+        <g transform="translate(380, 48)"><path d="M0 -7 V7 M-6 -3.5 L6 3.5 M-6 3.5 L6 -3.5" /></g>
+      </g>
+    )}
   </svg>
-);
+  );
+};
 
 /** High-detail Mughal gold-inlaid lacquer pawn SVG for the Victory podium hero & runners-up. */
 export const VictoryMughalPawnSvg: React.FC<{
@@ -255,6 +279,8 @@ export const VictoryMughalPawnSvg: React.FC<{
       {/* Glossy Head Catchlights */}
       <ellipse cx="46" cy="30" rx="8.5" ry="3.8" transform="rotate(-26 46 30)" fill="#FFFFFF" fillOpacity="0.78" />
       <circle cx="38" cy="38" r="2.6" fill="#FFFFFF" fillOpacity="0.48" />
+      {/* Outer sphere contour + winter snow cap when seasonal theme is winter */}
+      <WinterPawnSnowAccentSvg crowned={crowned} />
     </svg>
   );
 };

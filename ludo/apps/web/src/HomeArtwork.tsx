@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { AudioEngine } from './AudioEngine';
 import type { BoardThemeId, PawnSkinId } from './board/palette';
+import { useSeasonalTheme } from './seasonalTheme';
+import { WinterCrestSnowOverlay, WinterRibbonBanner, WinterSnowfallOverlay } from './WinterPrimitives';
 
 /**
  * Shallow corner mandala tailored for top corners so it frames the circular avatar
  * without extending under the player's name or XP bar.
  */
-const TopCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
+const TopCornerMandalaSvg: React.FC<{ className?: string; isWinter?: boolean }> = ({
+  className = '',
+  isWinter = false,
+}) => (
   <svg
     className={className}
     viewBox="0 0 220 150"
@@ -60,13 +65,32 @@ const TopCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '' 
       d="M92 66 L94 61 L96 66 L101 68 L96 70 L94 75 L92 70 L87 68 Z"
       fill="#FAF0DA"
     />
+    {isWinter && (
+      <g className="winter-corner-frost">
+        <path
+          d="M210 0 C192 24 166 39 132 43 C124 67 104 85 78 92 C64 117 36 136 0 144"
+          stroke="#DFF0FF"
+          strokeOpacity="0.88"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M158 18 L161 11 L164 18 L171 21 L164 24 L161 31 L158 24 L151 21 Z"
+          fill="#FFFFFF"
+          opacity="0.85"
+        />
+      </g>
+    )}
   </svg>
 );
 
 /**
  * Rich bottom-corner floral mandala medallion in deep navy, warm gold, coral red, and jade teal.
  */
-const BottomCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
+const BottomCornerMandalaSvg: React.FC<{ className?: string; isWinter?: boolean }> = ({
+  className = '',
+  isWinter = false,
+}) => (
   <svg
     className={className}
     viewBox="0 0 260 260"
@@ -147,6 +171,39 @@ const BottomCornerMandalaSvg: React.FC<{ className?: string }> = ({ className = 
     <path className="home-corner-star" d="M184 33 L188 24 L192 33 L201 37 L192 41 L188 50 L184 41 L175 37 Z" fill="#F8C23B" />
     <path className="home-corner-star star-alt" d="M114 141 L117 133 L120 141 L128 144 L120 147 L117 155 L114 147 L106 144 Z" fill="#FAF0DA" />
     <path className="home-corner-star" d="M35 204 L38 196 L41 204 L49 207 L41 210 L38 218 L35 210 L27 207 Z" fill="#F8C23B" />
+    {isWinter && (
+      <g className="winter-corner-snow-drift">
+        {/* Soft cast ice shadow under snow drift along top/outer contour (flipped Y maps +Y up on screen) */}
+        <path
+          d="M242 2 C233 24 218 50 184 68 C186 92 174 122 149 141 C150 169 130 194 102 206 C88 232 58 249 20 258 L2 260 L2 246 C44 242 74 226 88 201 C116 190 134 166 134 139 C158 122 169 94 166 68 C196 54 218 30 232 2 Z"
+          fill="rgba(14, 39, 68, 0.2)"
+        />
+        {/* Sculpted layered snow cushion perched along the arch outer ridge */}
+        <path
+          d="M245 0 C244 22 232 45 206 60 C197 65 186 67 180 76 C185 98 176 124 156 140 C158 152 152 168 140 180 C128 192 115 204 104 216 C92 239 64 256 26 260 L0 260 L0 245 C36 244 64 231 82 208 C92 195 108 188 121 174 C132 162 136 144 137 132 C158 118 168 94 163 69 C189 56 212 36 226 4 C230 -2 245 -2 245 0 Z"
+          fill="#F4FAFF"
+          stroke="#9DC2E4"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        {/* Glacial cool-blue inner contour shading giving volume to the corner snow drift */}
+        <path
+          d="M232 4 C218 34 195 54 168 67 C173 93 162 118 141 133 C140 150 133 167 120 179 C108 190 95 198 85 210 C68 232 40 246 4 249 L4 256 C40 253 68 240 87 219 C98 206 111 197 125 185 C139 172 147 154 148 136 C168 121 178 96 174 71 C200 58 223 36 237 4 Z"
+          fill="#C0DBF2"
+        />
+        {/* Fluffy sunlit snow ridges */}
+        <path
+          d="M241 6 C235 28 219 49 194 61 C186 65 180 71 178 82 C180 102 172 122 154 137 C154 152 146 169 131 182 C116 196 105 206 94 221 C78 242 50 254 12 257"
+          stroke="#FFFFFF"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+          opacity="0.92"
+        />
+        <circle cx="195" cy="54" r="3" fill="#FFFFFF" />
+        <circle cx="151" cy="148" r="2.6" fill="#FFFFFF" />
+        <circle cx="79" cy="226" r="2.8" fill="#FFFFFF" />
+      </g>
+    )}
   </svg>
 );
 
@@ -271,14 +328,148 @@ const SCENIC_PALETTES: Record<
   },
 };
 
+const WINTER_SCENIC_PALETTES: Record<
+  BoardThemeId,
+  {
+    skyTop: string;
+    skyMid: string;
+    skyBot: string;
+    floorTop: string;
+    floorMid: string;
+    floorBot: string;
+    palaceTop: string;
+    palaceBot: string;
+    archGlow: string;
+    gridStroke: string;
+    cloudFill: string;
+    beamFill: string;
+    pineDark: string;
+    pineMid: string;
+    snowMain: string;
+    snowShade: string;
+  }
+> = {
+  ivory: {
+    skyTop: '#FFF5E6',
+    skyMid: '#CBE0F5',
+    skyBot: '#A8CBEB',
+    floorTop: '#DCEAF8',
+    floorMid: '#F2F6FC',
+    floorBot: '#D1E3F5',
+    palaceTop: '#9FBEDB',
+    palaceBot: '#CCE0F3',
+    archGlow: '#FFE6A3',
+    gridStroke: '#B2CBE2',
+    cloudFill: '#EEF6FE',
+    beamFill: '#FFEBC2',
+    pineDark: '#1A4249',
+    pineMid: '#2D6266',
+    snowMain: '#FFFFFF',
+    snowShade: '#AED0EE',
+  },
+  midnight: {
+    skyTop: '#0C1E3A',
+    skyMid: '#132D54',
+    skyBot: '#1B3F72',
+    floorTop: '#16325C',
+    floorMid: '#102649',
+    floorBot: '#091832',
+    palaceTop: '#244A7E',
+    palaceBot: '#16325A',
+    archGlow: '#FFD97A',
+    gridStroke: '#5B92D0',
+    cloudFill: '#294E82',
+    beamFill: '#8AC2F8',
+    pineDark: '#0E2F3A',
+    pineMid: '#1D5260',
+    snowMain: '#EBF5FF',
+    snowShade: '#7FAFD9',
+  },
+  sandstone: {
+    skyTop: '#FDF4F1',
+    skyMid: '#DFEAF6',
+    skyBot: '#C6D9EE',
+    floorTop: '#E5DFEB',
+    floorMid: '#F5ECF0',
+    floorBot: '#D6DFEE',
+    palaceTop: '#BAACC6',
+    palaceBot: '#DFD2DE',
+    archGlow: '#FFE3A8',
+    gridStroke: '#B9B8CE',
+    cloudFill: '#F2EEF7',
+    beamFill: '#FFE6BA',
+    pineDark: '#264552',
+    pineMid: '#3C6974',
+    snowMain: '#FFFFFF',
+    snowShade: '#C1D8EF',
+  },
+  jade: {
+    skyTop: '#EFFBF7',
+    skyMid: '#CFE8EC',
+    skyBot: '#B4D6E4',
+    floorTop: '#CBE6E5',
+    floorMid: '#E9F6F5',
+    floorBot: '#BCDCE0',
+    palaceTop: '#8FBAC0',
+    palaceBot: '#BBDADF',
+    archGlow: '#FFECAD',
+    gridStroke: '#83B6BE',
+    cloudFill: '#E6F7F7',
+    beamFill: '#DFFCEE',
+    pineDark: '#13403A',
+    pineMid: '#24665B',
+    snowMain: '#FFFFFF',
+    snowShade: '#AED6DC',
+  },
+};
+
+const WinterPineTree: React.FC<{
+  x: number;
+  y: number;
+  scale?: number;
+  pineDark: string;
+  pineMid: string;
+  snowMain: string;
+  snowShade: string;
+}> = ({ x, y, scale = 1, pineDark, pineMid, snowMain, snowShade }) => (
+  <g transform={`translate(${x}, ${y}) scale(${scale})`}>
+    {/* Layered snow-weighted evergreen pine */}
+    <path d="M0 -84 L-20 -48 L20 -48 Z" fill={pineMid} />
+    <path d="M0 -60 L-29 -18 L29 -18 Z" fill={pineDark} />
+    <path d="M0 -34 L-38 14 L38 14 Z" fill={pineDark} />
+    {/* Organic snow boughs resting on each pine tier */}
+    <path
+      d="M0 -85 L-13 -62 Q-6 -56 0 -61 Q7 -56 14 -62 Z"
+      fill={snowMain}
+    />
+    <path
+      d="M-19 -44 Q-10 -34 0 -40 Q10 -34 19 -44 Q8 -49 0 -46 Q-9 -49 -19 -44 Z"
+      fill={snowMain}
+    />
+    <path
+      d="M-28 -15 Q-14 -3 0 -10 Q14 -3 28 -15 Q16 -22 0 -18 Q-16 -22 -28 -15 Z"
+      fill={snowMain}
+    />
+    <path
+      d="M-36 12 Q-18 22 0 15 Q18 22 36 12 Q18 7 0 10 Q-18 7 -36 12 Z"
+      fill={snowShade}
+      opacity="0.88"
+    />
+  </g>
+);
+
 /**
- * Full-bleed palace backdrop responsive to active boardTheme across Desktop & Mobile horizons:
- * domes, clouds, bushes, drifting sky birds, leafy side stems, perspective grid, and corner mandalas.
+ * Full-bleed palace backdrop responsive to active boardTheme and Seasonal Edition
+ * across Desktop & Mobile horizons.
  */
 export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React.memo(({
   boardTheme = 'ivory',
 }) => {
-  const pal = SCENIC_PALETTES[boardTheme] ?? SCENIC_PALETTES.ivory;
+  const { isWinter } = useSeasonalTheme();
+  const classicPal = SCENIC_PALETTES[boardTheme] ?? SCENIC_PALETTES.ivory;
+  const winterPal = WINTER_SCENIC_PALETTES[boardTheme] ?? WINTER_SCENIC_PALETTES.ivory;
+  const pal = isWinter ? winterPal : classicPal;
+
   return (
   <div className="home-scenic-layer" data-board-theme={boardTheme} aria-hidden="true">
     {/* Desktop Scenic Horizon (16:10 / 16:9 framing) */}
@@ -314,14 +505,26 @@ export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React
         <polygon points="720,60 880,560 1000,560" fill={pal.beamFill} />
       </g>
 
-      {boardTheme === 'midnight' && (
-        <g className="home-midnight-stars" fill="#FFE79A">
-          <circle cx="260" cy="112" r="2" opacity="0.7" />
-          <circle cx="468" cy="84" r="1.6" opacity="0.6" />
-          <circle cx="615" cy="148" r="1.8" opacity="0.55" />
-          <circle cx="842" cy="130" r="1.9" opacity="0.62" />
-          <circle cx="1010" cy="88" r="1.7" opacity="0.68" />
-          <circle cx="1220" cy="122" r="2.1" opacity="0.75" />
+      {(boardTheme === 'midnight' || isWinter) && (
+        <g className="home-midnight-stars" fill={isWinter ? '#FFFFFF' : '#FFE79A'}>
+          <circle cx="260" cy="112" r="2" opacity={isWinter ? 0.78 : 0.7} />
+          <circle cx="468" cy="84" r="1.6" opacity={isWinter ? 0.65 : 0.6} />
+          <circle cx="615" cy="148" r="1.8" opacity={isWinter ? 0.68 : 0.55} />
+          <circle cx="842" cy="130" r="1.9" opacity={isWinter ? 0.72 : 0.62} />
+          <circle cx="1010" cy="88" r="1.7" opacity={isWinter ? 0.75 : 0.68} />
+          <circle cx="1220" cy="122" r="2.1" opacity={isWinter ? 0.8 : 0.75} />
+          {isWinter && (
+            <>
+              <path d="M372 132 L374.5 125 L377 132 L384 134.5 L377 137 L374.5 144 L372 137 L365 134.5 Z" opacity="0.95" />
+              <path d="M1078 142 L1080.5 135 L1083 142 L1090 144.5 L1083 147 L1080.5 154 L1078 147 L1071 144.5 Z" opacity="0.95" />
+              <path d="M148 168 L150 162 L152 168 L158 170 L152 172 L150 178 L148 172 L142 170 Z" opacity="0.88" />
+              <path d="M1292 174 L1294 168 L1296 174 L1302 176 L1296 178 L1294 184 L1292 178 L1286 176 Z" opacity="0.88" />
+              <circle cx="94" cy="96" r="3" opacity="0.72" />
+              <circle cx="542" cy="108" r="2.6" opacity="0.65" />
+              <circle cx="912" cy="92" r="2.8" opacity="0.68" />
+              <circle cx="1356" cy="98" r="3" opacity="0.75" />
+            </>
+          )}
         </g>
       )}
 
@@ -355,6 +558,14 @@ export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React
           <path d="M188 462 V420 C188 406 202 397 202 397 C202 397 216 406 216 420 V462 Z" />
           <path d="M394 462 V426 C394 415 408 408 408 408 C408 408 422 415 422 426 V462 Z" />
         </g>
+        {isWinter && (
+          <g className="palace-dome-snow">
+            <path d="M238 352 C238 294 268 258 300 244 C332 258 362 294 362 352 C345 341 322 339 300 347 C276 339 254 342 238 352 Z" fill={winterPal.snowMain} opacity="0.96" />
+            <path d="M174 300 C174 275 188 258 202 250 C216 258 230 275 230 300 C218 293 204 294 192 299 C183 295 178 297 174 300 Z" fill={winterPal.snowMain} opacity="0.94" />
+            <path d="M376 348 C376 322 392 308 408 300 C424 308 440 322 440 348 C426 341 408 342 394 347 C386 343 380 345 376 348 Z" fill={winterPal.snowMain} opacity="0.92" />
+            <path d="M84 374 C84 352 98 340 112 332 C126 340 140 352 140 374 C128 367 110 368 96 373 Z" fill={winterPal.snowMain} opacity="0.9" />
+          </g>
+        )}
       </g>
 
       {/* Right Palace Cluster */}
@@ -375,15 +586,43 @@ export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React
           <path d="M1224 462 V420 C1224 406 1238 397 1238 397 C1238 397 1252 406 1252 420 V462 Z" />
           <path d="M1018 462 V426 C1018 415 1032 408 1032 408 C1032 408 1046 415 1046 426 V462 Z" />
         </g>
+        {isWinter && (
+          <g className="palace-dome-snow">
+            <path d="M1078 352 C1078 294 1108 258 1140 244 C1172 258 1202 294 1202 352 C1185 341 1162 339 1140 347 C1116 339 1094 342 1078 352 Z" fill={winterPal.snowMain} opacity="0.96" />
+            <path d="M1210 300 C1210 275 1224 258 1238 250 C1252 258 1266 275 1266 300 C1254 293 1240 294 1228 299 C1219 295 1214 297 1210 300 Z" fill={winterPal.snowMain} opacity="0.94" />
+            <path d="M1000 348 C1000 322 1016 308 1032 300 C1048 308 1064 322 1064 348 C1050 341 1032 342 1018 347 C1010 343 1004 345 1000 348 Z" fill={winterPal.snowMain} opacity="0.92" />
+            <path d="M1300 374 C1300 352 1314 340 1328 332 C1342 340 1356 352 1356 374 C1344 367 1326 368 1312 373 Z" fill={winterPal.snowMain} opacity="0.9" />
+          </g>
+        )}
       </g>
 
-      {/* Lush green bushes along horizon flanks */}
-      <g>
-        <path d="M-20 510 C20 456 96 452 138 486 C172 470 218 478 242 504 L-20 520 Z" fill="#2B8666" opacity="0.72" />
-        <path d="M-20 520 C34 480 104 476 154 502 L-20 524 Z" fill="#1A654C" opacity="0.82" />
-        <path d="M1460 510 C1420 456 1344 452 1302 486 C1268 470 1222 478 1198 504 L1460 520 Z" fill="#2B8666" opacity="0.72" />
-        <path d="M1460 520 C1406 480 1336 476 1286 502 L1460 524 Z" fill="#1A654C" opacity="0.82" />
-      </g>
+      {/* Lush horizon foliage OR Snow-covered pine evergreens & soft drifts */}
+      {isWinter ? (
+        <g>
+          <WinterPineTree x={38} y={472} scale={1.18} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+          <WinterPineTree x={108} y={456} scale={1.48} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+          <WinterPineTree x={184} y={482} scale={0.96} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+          <WinterPineTree x={256} y={492} scale={0.78} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+
+          <WinterPineTree x={1402} y={472} scale={1.18} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+          <WinterPineTree x={1332} y={456} scale={1.48} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+          <WinterPineTree x={1256} y={482} scale={0.96} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+          <WinterPineTree x={1184} y={492} scale={0.78} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+
+          {/* Sweeping snowbanks along horizon edge */}
+          <path d="M-20 492 Q130 462 320 492 L360 518 L-20 526 Z" fill={winterPal.snowMain} opacity="0.92" />
+          <path d="M-20 508 Q120 484 290 508 L-20 532 Z" fill={winterPal.snowShade} opacity="0.55" />
+          <path d="M1460 492 Q1310 462 1120 492 L1080 518 L1460 526 Z" fill={winterPal.snowMain} opacity="0.92" />
+          <path d="M1460 508 Q1320 484 1150 508 L1460 532 Z" fill={winterPal.snowShade} opacity="0.55" />
+        </g>
+      ) : (
+        <g>
+          <path d="M-20 510 C20 456 96 452 138 486 C172 470 218 478 242 504 L-20 520 Z" fill="#2B8666" opacity="0.72" />
+          <path d="M-20 520 C34 480 104 476 154 502 L-20 524 Z" fill="#1A654C" opacity="0.82" />
+          <path d="M1460 510 C1420 456 1344 452 1302 486 C1268 470 1222 478 1198 504 L1460 520 Z" fill="#2B8666" opacity="0.72" />
+          <path d="M1460 520 C1406 480 1336 476 1286 502 L1460 524 Z" fill="#1A654C" opacity="0.82" />
+        </g>
+      )}
 
       {/* Courtyard floor ellipse with perspective checkerboard grid */}
       <path d="M0 512 Q720 448 1440 512 L1440 900 L0 900 Z" fill="url(#homeFloorGradD)" />
@@ -426,6 +665,17 @@ export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React
 
       <rect width="430" height="932" fill="url(#homeParchmentGlowM)" />
 
+      {isWinter && (
+        <g fill="#FFFFFF">
+          <path d="M72 134 L74 128 L76 134 L82 136 L76 138 L74 144 L72 138 L66 136 Z" opacity="0.9" />
+          <path d="M358 148 L360 142 L362 148 L368 150 L362 152 L360 158 L358 152 L352 150 Z" opacity="0.9" />
+          <circle cx="134" cy="112" r="2.4" opacity="0.72" />
+          <circle cx="298" cy="106" r="2.6" opacity="0.75" />
+          <circle cx="44" cy="242" r="2.2" opacity="0.7" />
+          <circle cx="392" cy="236" r="2.4" opacity="0.72" />
+        </g>
+      )}
+
       {/* Soft portrait clouds */}
       <g fill={pal.cloudFill} opacity="0.72">
         <path className="home-cloud-left" d="M18 202 H98 C102 202 104 196 100 193 C96 190 90 191 86 192 C82 183 72 179 62 182 C55 184 50 189 47 193 C41 190 33 192 29 196 C24 195 20 197 18 202 Z" />
@@ -443,6 +693,12 @@ export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React
           <path d="M74 416 V382 C74 372 88 365 88 365 C88 365 102 372 102 382 V416 Z" />
           <path d="M31 416 V390 C31 382 38 377 38 377 C38 377 45 382 45 390 V416 Z" />
         </g>
+        {isWinter && (
+          <g fill={winterPal.snowMain}>
+            <path d="M56 332 C56 300 72 280 88 274 C104 280 120 300 120 332 C108 326 96 327 88 331 C78 327 66 327 56 332 Z" opacity="0.95" />
+            <path d="M22 310 C22 296 30 286 38 282 C46 286 54 296 54 310 C45 306 34 307 22 310 Z" opacity="0.92" />
+          </g>
+        )}
       </g>
 
       {/* Symmetrical Right Palace peeking behind Yellow/Green pawns */}
@@ -456,15 +712,32 @@ export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React
           <path d="M328 416 V382 C328 372 342 365 342 365 C342 365 356 372 356 382 V416 Z" />
           <path d="M385 416 V390 C385 382 392 377 392 377 C392 377 399 382 399 390 V416 Z" />
         </g>
+        {isWinter && (
+          <g fill={winterPal.snowMain}>
+            <path d="M310 332 C310 300 326 280 342 274 C358 280 374 300 374 332 C362 326 350 327 342 331 C332 327 320 327 310 332 Z" opacity="0.95" />
+            <path d="M376 310 C376 296 384 286 392 282 C400 286 408 296 408 310 C399 306 388 307 376 310 Z" opacity="0.92" />
+          </g>
+        )}
       </g>
 
-      {/* Rounded emerald bushes flanking left & right horizon edges */}
-      <g>
-        <path d="M-8 446 C8 408 42 406 66 426 C84 416 106 422 116 440 L-8 450 Z" fill="#2B8666" opacity="0.78" />
-        <path d="M-8 452 C16 424 54 424 78 442 L-8 455 Z" fill="#1A654C" opacity="0.88" />
-        <path d="M438 446 C422 408 388 406 364 426 C346 416 324 422 314 440 L438 450 Z" fill="#2B8666" opacity="0.78" />
-        <path d="M438 452 C414 424 376 424 352 442 L438 455 Z" fill="#1A654C" opacity="0.88" />
-      </g>
+      {/* Rounded emerald bushes OR snowy pines flanking portrait horizon */}
+      {isWinter ? (
+        <g>
+          <WinterPineTree x={28} y={422} scale={0.78} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+          <WinterPineTree x={74} y={432} scale={0.62} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+          <WinterPineTree x={402} y={422} scale={0.78} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+          <WinterPineTree x={356} y={432} scale={0.62} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
+          <path d="M-10 442 Q64 424 128 446 L-10 456 Z" fill={winterPal.snowMain} opacity="0.92" />
+          <path d="M440 442 Q366 424 302 446 L440 456 Z" fill={winterPal.snowMain} opacity="0.92" />
+        </g>
+      ) : (
+        <g>
+          <path d="M-8 446 C8 408 42 406 66 426 C84 416 106 422 116 440 L-8 450 Z" fill="#2B8666" opacity="0.78" />
+          <path d="M-8 452 C16 424 54 424 78 442 L-8 455 Z" fill="#1A654C" opacity="0.88" />
+          <path d="M438 446 C422 408 388 406 364 426 C346 416 324 422 314 440 L438 450 Z" fill="#2B8666" opacity="0.78" />
+          <path d="M438 452 C414 424 376 424 352 442 L438 455 Z" fill="#1A654C" opacity="0.88" />
+        </g>
+      )}
 
       {/* Curved Courtyard Floor */}
       <path d="M0 444 Q215 412 430 444 L430 932 L0 932 Z" fill="url(#homeFloorGradM)" />
@@ -478,33 +751,61 @@ export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React
       </g>
     </svg>
 
-    {/* Left botanical leaf spray */}
-    <svg className="home-leaf-spray home-leaf-left" viewBox="0 0 180 260" fill="none">
-      <path d="M-8 215 Q42 130 92 24" stroke="#18684D" strokeWidth="4.5" strokeLinecap="round" />
-      <path d="M88 28 C108 10 138 10 144 36 C122 50 98 46 88 28 Z" fill="#2A8A65" stroke="#12503B" strokeWidth="2" />
-      <path d="M72 64 C104 50 138 56 146 80 C118 92 86 84 72 64 Z" fill="#1E7555" stroke="#12503B" strokeWidth="2" />
-      <path d="M58 64 C46 32 58 8 82 4 C86 30 76 52 58 64 Z" fill="#329970" stroke="#12503B" strokeWidth="2" />
-      <path d="M46 112 C82 98 118 108 128 134 C96 146 62 136 46 112 Z" fill="#2A8A65" stroke="#12503B" strokeWidth="2" />
-      <path d="M36 114 C12 86 12 52 34 38 C52 62 50 92 36 114 Z" fill="#1E7555" stroke="#12503B" strokeWidth="2" />
-      <path d="M18 164 C52 156 84 168 92 192 C60 198 32 186 18 164 Z" fill="#1E7555" stroke="#12503B" strokeWidth="2" />
-    </svg>
+      {/* Continuous Winter snowfall behind UI foreground elements */}
+      <WinterSnowfallOverlay variant="bg" tone={boardTheme === 'midnight' ? 'dark' : 'light'} />
 
-    {/* Right botanical leaf spray */}
-    <svg className="home-leaf-spray home-leaf-right" viewBox="0 0 180 260" fill="none">
-      <path d="M188 220 Q136 135 88 28" stroke="#18684D" strokeWidth="4.5" strokeLinecap="round" />
-      <path d="M92 32 C72 14 42 14 36 40 C58 54 82 50 92 32 Z" fill="#2A8A65" stroke="#12503B" strokeWidth="2" />
-      <path d="M108 68 C76 54 42 60 34 84 C62 96 94 88 108 68 Z" fill="#1E7555" stroke="#12503B" strokeWidth="2" />
-      <path d="M122 68 C134 36 122 12 98 8 C94 34 104 56 122 68 Z" fill="#329970" stroke="#12503B" strokeWidth="2" />
-      <path d="M134 116 C98 102 62 112 52 138 C84 150 118 140 134 116 Z" fill="#2A8A65" stroke="#12503B" strokeWidth="2" />
-      <path d="M144 118 C168 90 168 56 146 42 C128 66 130 96 144 118 Z" fill="#1E7555" stroke="#12503B" strokeWidth="2" />
-      <path d="M162 168 C128 160 96 172 88 196 C120 202 148 190 162 168 Z" fill="#1E7555" stroke="#12503B" strokeWidth="2" />
-    </svg>
+      {/* Left botanical / winter holly branch spray */}
+      <svg className="home-leaf-spray home-leaf-left" viewBox="0 0 180 260" fill="none">
+        <path d="M-8 215 Q42 130 92 24" stroke={isWinter ? '#59423B' : '#18684D'} strokeWidth="4.5" strokeLinecap="round" />
+        <path d="M88 28 C108 10 138 10 144 36 C122 50 98 46 88 28 Z" fill={isWinter ? '#397367' : '#2A8A65'} stroke="#12503B" strokeWidth="2" />
+        <path d="M72 64 C104 50 138 56 146 80 C118 92 86 84 72 64 Z" fill={isWinter ? '#2E6258' : '#1E7555'} stroke="#12503B" strokeWidth="2" />
+        <path d="M58 64 C46 32 58 8 82 4 C86 30 76 52 58 64 Z" fill={isWinter ? '#4A8B7A' : '#329970'} stroke="#12503B" strokeWidth="2" />
+        <path d="M46 112 C82 98 118 108 128 134 C96 146 62 136 46 112 Z" fill={isWinter ? '#397367' : '#2A8A65'} stroke="#12503B" strokeWidth="2" />
+        <path d="M36 114 C12 86 12 52 34 38 C52 62 50 92 36 114 Z" fill={isWinter ? '#2E6258' : '#1E7555'} stroke="#12503B" strokeWidth="2" />
+        <path d="M18 164 C52 156 84 168 92 192 C60 198 32 186 18 164 Z" fill={isWinter ? '#2E6258' : '#1E7555'} stroke="#12503B" strokeWidth="2" />
+        {isWinter && (
+          <g>
+            {/* Powdery snow rests & bright crimson winter holly berries */}
+            <path d="M89 24 C104 12 132 12 140 27 C124 23 106 23 89 24 Z" fill="#F4FAFF" />
+            <path d="M74 60 C100 51 128 55 142 71 C124 66 96 63 74 60 Z" fill="#F4FAFF" />
+            <path d="M48 109 C80 99 112 106 124 124 C104 117 72 114 48 109 Z" fill="#F4FAFF" />
+            <circle cx="76" cy="48" r="6.5" fill="#D93528" stroke="#68100A" strokeWidth="1.5" />
+            <circle cx="88" cy="56" r="5.5" fill="#C9281D" stroke="#68100A" strokeWidth="1.4" />
+            <circle cx="44" cy="108" r="6" fill="#D93528" stroke="#68100A" strokeWidth="1.5" />
+            <circle cx="74" cy="46" r="1.8" fill="#FFFFFF" opacity="0.85" />
+            <circle cx="42" cy="106" r="1.6" fill="#FFFFFF" opacity="0.85" />
+          </g>
+        )}
+      </svg>
 
-    {/* 4 corner ornate floral mandala frames (sleek top, lush taller bottom) */}
-    <TopCornerMandalaSvg className="home-corner home-corner-tl" />
-    <TopCornerMandalaSvg className="home-corner home-corner-tr" />
-    <BottomCornerMandalaSvg className="home-corner home-corner-bl" />
-    <BottomCornerMandalaSvg className="home-corner home-corner-br" />
+      {/* Right botanical / winter holly branch spray */}
+      <svg className="home-leaf-spray home-leaf-right" viewBox="0 0 180 260" fill="none">
+        <path d="M188 220 Q136 135 88 28" stroke={isWinter ? '#59423B' : '#18684D'} strokeWidth="4.5" strokeLinecap="round" />
+        <path d="M92 32 C72 14 42 14 36 40 C58 54 82 50 92 32 Z" fill={isWinter ? '#397367' : '#2A8A65'} stroke="#12503B" strokeWidth="2" />
+        <path d="M108 68 C76 54 42 60 34 84 C62 96 94 88 108 68 Z" fill={isWinter ? '#2E6258' : '#1E7555'} stroke="#12503B" strokeWidth="2" />
+        <path d="M122 68 C134 36 122 12 98 8 C94 34 104 56 122 68 Z" fill={isWinter ? '#4A8B7A' : '#329970'} stroke="#12503B" strokeWidth="2" />
+        <path d="M134 116 C98 102 62 112 52 138 C84 150 118 140 134 116 Z" fill={isWinter ? '#397367' : '#2A8A65'} stroke="#12503B" strokeWidth="2" />
+        <path d="M144 118 C168 90 168 56 146 42 C128 66 130 96 144 118 Z" fill={isWinter ? '#2E6258' : '#1E7555'} stroke="#12503B" strokeWidth="2" />
+        <path d="M162 168 C128 160 96 172 88 196 C120 202 148 190 162 168 Z" fill={isWinter ? '#2E6258' : '#1E7555'} stroke="#12503B" strokeWidth="2" />
+        {isWinter && (
+          <g>
+            <path d="M91 28 C76 16 48 16 40 31 C56 27 74 27 91 28 Z" fill="#F4FAFF" />
+            <path d="M106 64 C80 55 52 59 38 75 C56 70 84 67 106 64 Z" fill="#F4FAFF" />
+            <path d="M132 113 C100 103 68 110 56 128 C76 121 108 118 132 113 Z" fill="#F4FAFF" />
+            <circle cx="104" cy="52" r="6.5" fill="#D93528" stroke="#68100A" strokeWidth="1.5" />
+            <circle cx="92" cy="60" r="5.5" fill="#C9281D" stroke="#68100A" strokeWidth="1.4" />
+            <circle cx="136" cy="112" r="6" fill="#D93528" stroke="#68100A" strokeWidth="1.5" />
+            <circle cx="102" cy="50" r="1.8" fill="#FFFFFF" opacity="0.85" />
+            <circle cx="134" cy="110" r="1.6" fill="#FFFFFF" opacity="0.85" />
+          </g>
+        )}
+      </svg>
+
+      {/* 4 corner ornate floral mandala frames (sleek top, lush taller bottom) */}
+      <TopCornerMandalaSvg className="home-corner home-corner-tl" isWinter={isWinter} />
+      <TopCornerMandalaSvg className="home-corner home-corner-tr" isWinter={isWinter} />
+      <BottomCornerMandalaSvg className="home-corner home-corner-bl" isWinter={isWinter} />
+      <BottomCornerMandalaSvg className="home-corner home-corner-br" isWinter={isWinter} />
 
     {/* Mobile-only centered top scalloped notch */}
     <TopCenterArchSvg />
@@ -566,21 +867,26 @@ export const CrownEmojiBadge: React.FC = () => (
 );
 
 /**
- * Hero Chakra Crest Emblem + Diamond-ruled Subtitle
+ * Hero Chakra Crest Emblem + Winter Edition Ribbon + Diamond-ruled Subtitle
  */
 export const HomeHeroHeader: React.FC = React.memo(() => (
   <div className="home-hero-brand">
     <h1 className="home-wordmark-heading">
       <span className="sr-only">Chakra — Multiplayer Board Game</span>
-      <img
-        className="home-wordmark-svg home-chakra-logo"
-        src="/chakra-logo.png"
-        alt="Chakra"
-        width={661}
-        height={568}
-        decoding="async"
-      />
+      <span className="home-crest-lockup">
+        <img
+          className="home-wordmark-svg home-chakra-logo"
+          src="/chakra-logo.png"
+          alt="Chakra"
+          width={661}
+          height={568}
+          decoding="async"
+        />
+        <WinterCrestSnowOverlay />
+      </span>
     </h1>
+
+    <WinterRibbonBanner />
 
     <p className="home-subtitle">
       <svg className="home-sparkle-star" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -669,6 +975,7 @@ export const HomeCenterpieceIllustration: React.FC<{
   pawnSkin?: PawnSkinId;
   reducedMotion?: boolean;
 }> = React.memo(({ boardTheme = 'ivory', pawnSkin = 'lacquer', reducedMotion = false }) => {
+  const { isWinter } = useSeasonalTheme();
   const [hoppedPiece, setHoppedPiece] = useState<string | null>(null);
   const [waveHop, setWaveHop] = useState(false);
   const [heroDieFace, setHeroDieFace] = useState<number>(5);
@@ -783,16 +1090,23 @@ export const HomeCenterpieceIllustration: React.FC<{
 
       {/* --- Wide Perspective Geometric Octagonal Star Court Floor --- */}
       <g transform="translate(320, 228) scale(1, 0.31)">
+        {isWinter && (
+          <>
+            {/* Sculpted frosty snow ring banking around the courtyard medallion */}
+            <circle r="334" fill="#B5D3EE" fillOpacity="0.45" />
+            <circle r="322" fill="#FFFFFF" fillOpacity="0.9" stroke="#8FBBE3" strokeWidth="5" />
+          </>
+        )}
         <circle
           className="hc-court-orbit"
           r="332"
           fill="none"
-          stroke={court.rim}
+          stroke={isWinter ? '#84B4E2' : court.rim}
           strokeOpacity="0.45"
           strokeWidth="2.5"
           strokeDasharray="10 14"
         />
-        <circle r="306" fill={court.outer} stroke={court.rim} strokeWidth="6" />
+        <circle r="306" fill={isWinter && boardTheme === 'ivory' ? '#EDF4FB' : court.outer} stroke={isWinter ? '#78A8D8' : court.rim} strokeWidth="6" />
         {Array.from({ length: 16 }).map((_, idx) => {
           const colors = ['#E6523A', '#F6B92B', '#185DA9', '#1E8663'];
           return (
@@ -865,6 +1179,13 @@ export const HomeCenterpieceIllustration: React.FC<{
           <path d="M-2 -0.5 C-9 -4.5 -13 -11 -12 -16 C-7 -13 -4 -7 -2 -0.5 Z" />
         </g>
         <ellipse cx="47" cy="33" rx="7.5" ry="3.4" transform="rotate(-26 47 33)" fill="#FFFFFF" fillOpacity="0.72" />
+        {isWinter && (
+          <g className="hc-pawn-snow">
+            <path d="M33 40 C37 22 48 18 60 18 C72 18 83 22 87 40 C82 43 75 37 68 40 C60 43 54 37 46 40 C39 42 35 42 33 40 Z" fill="#FFFFFF" stroke="#7DAAD4" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M36 39 C43 42 52 36 60 39 C68 42 77 36 84 39 C80 41 74 38 68 40 C60 42 54 38 46 40 C40 42 37 41 36 39 Z" fill="#B5D3EE" />
+            <ellipse cx="50" cy="25" rx="6" ry="2.2" transform="rotate(-14 50 25)" fill="#FFFFFF" />
+          </g>
+        )}
       </g>
       </g>
 
@@ -893,6 +1214,13 @@ export const HomeCenterpieceIllustration: React.FC<{
           <path d="M-2 -0.5 C-9 -4.5 -13 -11 -12 -16 C-7 -13 -4 -7 -2 -0.5 Z" />
         </g>
         <ellipse cx="47" cy="33" rx="7.5" ry="3.4" transform="rotate(-26 47 33)" fill="#FFFFFF" fillOpacity="0.76" />
+        {isWinter && (
+          <g className="hc-pawn-snow">
+            <path d="M33 40 C37 22 48 18 60 18 C72 18 83 22 87 40 C82 43 75 37 68 40 C60 43 54 37 46 40 C39 42 35 42 33 40 Z" fill="#FFFFFF" stroke="#7DAAD4" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M36 39 C43 42 52 36 60 39 C68 42 77 36 84 39 C80 41 74 38 68 40 C60 42 54 38 46 40 C40 42 37 41 36 39 Z" fill="#B5D3EE" />
+            <ellipse cx="50" cy="25" rx="6" ry="2.2" transform="rotate(-14 50 25)" fill="#FFFFFF" />
+          </g>
+        )}
       </g>
       </g>
 
@@ -923,6 +1251,13 @@ export const HomeCenterpieceIllustration: React.FC<{
           <path d="M-2 -0.5 C-9 -4.5 -13 -11 -12 -16 C-7 -13 -4 -7 -2 -0.5 Z" />
         </g>
         <ellipse cx="47" cy="32" rx="8" ry="3.6" transform="rotate(-26 47 32)" fill="#FFFFFF" fillOpacity="0.76" />
+        {isWinter && (
+          <g className="hc-pawn-snow">
+            <path d="M33 39 C37 21 48 17 60 17 C72 17 83 21 87 39 C82 42 75 36 68 39 C60 42 54 36 46 39 C39 41 35 41 33 39 Z" fill="#FFFFFF" stroke="#7DAAD4" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M36 38 C43 41 52 35 60 38 C68 41 77 35 84 38 C80 40 74 37 68 39 C60 41 54 37 46 39 C40 41 37 40 36 38 Z" fill="#B5D3EE" />
+            <ellipse cx="50" cy="24" rx="6.5" ry="2.2" transform="rotate(-14 50 24)" fill="#FFFFFF" />
+          </g>
+        )}
       </g>
       </g>
 
@@ -953,6 +1288,13 @@ export const HomeCenterpieceIllustration: React.FC<{
           <path d="M-2 -0.5 C-9 -4.5 -13 -11 -12 -16 C-7 -13 -4 -7 -2 -0.5 Z" />
         </g>
         <ellipse cx="47" cy="32" rx="8" ry="3.6" transform="rotate(-26 47 32)" fill="#FFFFFF" fillOpacity="0.76" />
+        {isWinter && (
+          <g className="hc-pawn-snow">
+            <path d="M33 39 C37 21 48 17 60 17 C72 17 83 21 87 39 C82 42 75 36 68 39 C60 42 54 36 46 39 C39 41 35 41 33 39 Z" fill="#FFFFFF" stroke="#7DAAD4" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M36 38 C43 41 52 35 60 38 C68 41 77 35 84 38 C80 40 74 37 68 39 C60 41 54 37 46 39 C40 41 37 40 36 38 Z" fill="#B5D3EE" />
+            <ellipse cx="50" cy="24" rx="6.5" ry="2.2" transform="rotate(-14 50 24)" fill="#FFFFFF" />
+          </g>
+        )}
       </g>
       </g>
 
@@ -1003,6 +1345,30 @@ export const HomeCenterpieceIllustration: React.FC<{
         <ellipse cx="332" cy="244" rx="4.5" ry="5.8" transform="rotate(14 332 244)" fill="#0E2744" />
         <ellipse cx="347" cy="224" rx="4.5" ry="5.8" transform="rotate(14 347 224)" fill="#0E2744" />
         <ellipse cx="362" cy="204" rx="4.5" ry="5.8" transform="rotate(14 362 204)" fill="#0E2744" />
+
+        {isWinter && (
+          <g className="hc-die-snow">
+            {/* Draped puffy snow frosting hugging upper die crown without obscuring any pips */}
+            <path
+              d="M250 178 C247 166 258 156 276 154 C290 152 304 146 317 146 C332 146 346 153 360 155 C375 157 385 166 382 178 C380 185 373 184 368 179 C362 173 356 177 350 182 C345 186 339 180 332 176 C324 172 315 170 306 173 C296 177 288 184 281 180 C273 175 266 177 259 183 C255 186 251 184 250 178 Z"
+              fill="#F7FBFF"
+              stroke="#7DAAD4"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M256 178 C264 172 273 173 280 178 C288 182 296 175 305 172 C315 168 325 170 333 175 C340 179 345 184 351 180 C357 175 363 172 370 177 C374 180 378 180 380 176 C377 183 372 183 367 178 C362 173 356 177 350 182 C345 186 339 180 332 176 C324 172 315 170 306 173 C296 177 288 184 281 180 C273 175 266 177 259 183 Z"
+              fill="#B3D2EE"
+            />
+            <path
+              d="M270 158 C290 153 310 149 326 150 C342 151 358 156 369 162"
+              stroke="#FFFFFF"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              opacity="0.95"
+            />
+          </g>
+        )}
       </g>
     </svg>
   </div>
