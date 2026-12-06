@@ -1,7 +1,9 @@
 import eliminationAudioUrl from './assets/pawn-eliminated.mp3';
 import bgMusicUrl from './assets/bg-music.mp3';
+import winterBgMusicUrl from './assets/winter-bg-music.mp3';
 
 const BGM_BASE_VOLUME = 0.14;
+const WINTER_BGM_BASE_VOLUME = 0.11;
 const BGM_DUCK_FACTOR = 0.35;
 
 // Web Audio API Synthesizer, Sample SFX & Ambient BGM Engine for Chakra
@@ -19,6 +21,7 @@ class AudioEngineManager {
   private activeCaptureSource: AudioBufferSourceNode | null = null;
   private activeCaptureAudioEl: HTMLAudioElement | null = null;
   private bgmEl: HTMLAudioElement | null = null;
+  private currentBgmTrack: 'classic' | 'winter' | null = null;
   private bgmStarted: boolean = false;
   private bgmDuckFactor: number = 1;
   private bgmDuckTimer: number | null = null;
@@ -131,7 +134,12 @@ class AudioEngineManager {
   }
 
   public setSeasonalEdition(edition: 'classic' | 'winter'): void {
-    this.seasonalWinterActive = edition === 'winter';
+    const nextWinter = edition === 'winter';
+    const changed = this.seasonalWinterActive !== nextWinter;
+    this.seasonalWinterActive = nextWinter;
+    if (changed) {
+      this.syncBgmState();
+    }
   }
 
   private shouldPlayWinterChime(): boolean {
@@ -179,7 +187,12 @@ class AudioEngineManager {
 
   private computeBgmVolume(): number {
     if (this.muted || !this.musicEnabled) return 0;
-    return Math.max(0, Math.min(1, this.volume * BGM_BASE_VOLUME * this.bgmDuckFactor));
+    const base = this.seasonalWinterActive ? WINTER_BGM_BASE_VOLUME : BGM_BASE_VOLUME;
+    return Math.max(0, Math.min(1, this.volume * base * this.bgmDuckFactor));
+  }
+
+  private getTargetBgmUrl(): string {
+    return this.seasonalWinterActive ? winterBgMusicUrl : bgMusicUrl;
   }
 
   private shouldPlayBgm(): boolean {
@@ -192,6 +205,9 @@ class AudioEngineManager {
 
   private syncBgmState(): void {
     if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+    const desiredTrack: 'classic' | 'winter' = this.seasonalWinterActive ? 'winter' : 'classic';
+    const targetUrl = this.getTargetBgmUrl();
+
     if (!this.shouldPlayBgm()) {
       if (this.bgmEl && !this.bgmEl.paused) {
         this.bgmEl.pause();
@@ -203,11 +219,22 @@ class AudioEngineManager {
     }
 
     if (!this.bgmEl) {
-      const audio = new Audio(bgMusicUrl);
+      const audio = new Audio(targetUrl);
       audio.loop = true;
       audio.preload = 'metadata';
       audio.setAttribute('data-bgm', 'true');
+      audio.setAttribute('data-bgm-track', desiredTrack);
       this.bgmEl = audio;
+      this.currentBgmTrack = desiredTrack;
+    } else if (this.currentBgmTrack !== desiredTrack) {
+      if (!this.bgmEl.paused) {
+        this.bgmEl.pause();
+      }
+      this.bgmEl.src = targetUrl;
+      this.bgmEl.load();
+      this.bgmEl.currentTime = 0;
+      this.bgmEl.setAttribute('data-bgm-track', desiredTrack);
+      this.currentBgmTrack = desiredTrack;
     }
 
     this.bgmEl.volume = this.computeBgmVolume();

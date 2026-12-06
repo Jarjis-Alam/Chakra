@@ -1217,3 +1217,81 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
 :root[data-seasonal-theme='winter'].reduced-motion .winter-aurora-curtain {
   animation: none !important;
 }
+
+/* ---------- 13. WINTER FULL VISUAL POLISH: 6-ROLL HALO, TURN CLOCK, VICTORY FLAKES ---------- */
+:root[data-seasonal-theme='winter'] .match-palace-screen .dice-settle-ring {
+  border-color: rgba(164, 224, 255, 0.92);
+  box-shadow: 0 0 20px rgba(124, 208, 255, 0.62);
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .dice-settle-ring.is-six-wave {
+  border-color: #e6f7ff;
+  box-shadow:
+    0 0 30px rgba(114, 212, 255, 0.92),
+    inset 0 0 16px rgba(214, 245, 255, 0.58);
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .dice-cube-btn.dice-six-glow .dice-face-settle svg {
+  filter: drop-shadow(0 0 15px rgba(116, 212, 255, 0.94));
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .sparkle-ray {
+  background: #a4dfff;
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .dice-action-sparkles.sparkles-burst .sparkle-ray {
+  background: #e6f7ff;
+  box-shadow: 0 0 10px rgba(124, 214, 255, 0.92);
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .turn-indicator-bar-container.my-turn-glow .turn-timer-badge,
+:root[data-seasonal-theme='winter'] .match-palace-screen .player-hud-card.active-turn .turn-timer-badge {
+  border-color: #b8e4ff;
+  box-shadow:
+    0 0 0 2px rgba(168, 224, 255, 0.35),
+    0 0 14px rgba(118, 208, 255, 0.45),
+    inset 0 1px 0 rgba(242, 251, 255, 0.5);
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .turn-indicator-bar-container.turn-urgent .turn-timer-badge {
+  border-color: #fecdd3;
+  box-shadow: 0 0 0 2px rgba(253, 164, 175, 0.45), 0 0 16px rgba(251, 113, 133, 0.55);
+}
+
+/* Victory Screen: Snowflake confetti + diamond crystal shards + boreal winner halo */
+:root[data-seasonal-theme='winter'] .victory-page-root .confetti-particle.is-winter-flake {
+  width: 14px;
+  height: 14px;
+  background: transparent !important;
+  color: #e6f6ff;
+  filter: drop-shadow(0 0 6px rgba(128, 214, 255, 0.78));
+}
+
+:root[data-seasonal-theme='winter'] .victory-page-root .confetti-particle.is-winter-diamond {
+  width: 10px;
+  height: 10px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  box-shadow: 0 0 8px rgba(154, 224, 255, 0.62);
+}
+
+:root[data-seasonal-theme='winter'] .victory-page-root .victory-winner-halo {
+  background: radial-gradient(circle, rgba(144, 224, 255, 0.42) 0%, rgba(78, 172, 245, 0.16) 52%, transparent 74%);
+}
+
+:root[data-seasonal-theme='winter'] .victory-page-root .victory-champion-beam {
+  background: linear-gradient(180deg, rgba(168, 232, 255, 0.34) 0%, rgba(124, 204, 255, 0.08) 65%, transparent 100%);
+}
+
+:root[data-seasonal-theme='winter'] .victory-page-root .victory-stage-spark {
+  background: #d8f2ff;
+  box-shadow: 0 0 10px rgba(132, 214, 255, 0.9);
+}
+
+/* Homepage chamber strip frost shimmer */
+:root[data-seasonal-theme='winter'] main.rv-home .home-chamber-strip {
+  box-shadow:
+    0 4px 16px rgba(14, 39, 68, 0.12),
+    0 0 16px rgba(148, 212, 255, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}

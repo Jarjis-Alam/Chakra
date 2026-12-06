@@ -609,7 +609,9 @@ export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React
           <WinterPineTree x={1256} y={482} scale={0.96} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
           <WinterPineTree x={1184} y={492} scale={0.78} pineDark={winterPal.pineDark} pineMid={winterPal.pineMid} snowMain={winterPal.snowMain} snowShade={winterPal.snowShade} />
 
-          {/* Sweeping snowbanks along horizon edge */}
+          {/* Soft low-lying winter horizon frost mist + sweeping snowbanks along horizon edge */}
+          <rect x="0" y="452" width="1440" height="72" fill="#E8F6FF" opacity="0.22" />
+          <path d="M0 478 Q320 456 720 476 T1440 468 V518 H0 Z" fill="#F2F9FF" opacity="0.26" />
           <path d="M-20 492 Q130 462 320 492 L360 518 L-20 526 Z" fill={winterPal.snowMain} opacity="0.92" />
           <path d="M-20 508 Q120 484 290 508 L-20 532 Z" fill={winterPal.snowShade} opacity="0.55" />
           <path d="M1460 492 Q1310 462 1120 492 L1080 518 L1460 526 Z" fill={winterPal.snowMain} opacity="0.92" />
@@ -1095,6 +1097,7 @@ export const HomeCenterpieceIllustration: React.FC<{
             {/* Sculpted frosty snow ring banking around the courtyard medallion */}
             <circle r="334" fill="#B5D3EE" fillOpacity="0.45" />
             <circle r="322" fill="#FFFFFF" fillOpacity="0.9" stroke="#8FBBE3" strokeWidth="5" />
+            <circle r="348" fill="none" stroke="#DDF2FF" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="6 10" />
           </>
         )}
         <circle

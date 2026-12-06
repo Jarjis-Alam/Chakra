@@ -578,6 +578,12 @@ export const WinterModalFrostFrame: React.FC = React.memo(() => {
           fill="#ECFAFF"
           opacity="0.24"
         />
+        {/* Sculpted top-left modal snow drift cushion clear of title & close [X] */}
+        <path
+          d="M0 0 H124 C106 8 92 14 74 11 C56 8 40 16 22 14 C10 13 4 19 0 26 Z"
+          fill="#F4FAFF"
+          opacity="0.88"
+        />
         <g stroke="#E6F6FF" strokeWidth="1.3" strokeLinecap="round" opacity="0.58">
           <g transform="translate(26, 464)"><path d="M0 -8 V8 M-6.9 -4 L6.9 4 M-6.9 4 L6.9 -4" /></g>
           <g transform="translate(474, 464)"><path d="M0 -8 V8 M-6.9 -4 L6.9 4 M-6.9 4 L6.9 -4" /></g>

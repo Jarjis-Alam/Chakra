@@ -77,10 +77,11 @@ export const DiceFaceSVG: React.FC<{
 
   const isAce = val === 1;
   const isSix = val === 6;
-  const pipFill = isAce ? '#c8241b' : '#181428';
+  const pipFill = isAce ? '#c8241b' : isWinter ? '#0d254a' : '#181428';
   const pipRadius = isAce ? 7.6 : isSix ? 5.1 : 5.6;
   const bodyGradId = `diceBody-${uid}`;
   const goldGradId = `diceGoldRim-${uid}`;
+  const iceSixGradId = `diceIceSix-${uid}`;
 
   return (
     <svg
@@ -92,17 +93,23 @@ export const DiceFaceSVG: React.FC<{
       style={{ display: 'block', overflow: 'visible' }}
     >
       <defs>
-        {/* Warm carved ivory/cream multi-stop slab body */}
+        {/* Warm carved ivory OR porcelain glacier ice multi-stop slab body */}
         <linearGradient id={bodyGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FFFDF8" />
-          <stop offset="48%" stopColor="#FFF2DC" />
-          <stop offset="100%" stopColor="#EFD4AA" />
+          <stop offset="0%" stopColor={isWinter ? '#FFFFFF' : '#FFFDF8'} />
+          <stop offset="50%" stopColor={isWinter ? '#E9F5FF' : '#FFF2DC'} />
+          <stop offset="100%" stopColor={isWinter ? '#C0DFF9' : '#EFD4AA'} />
         </linearGradient>
 
         <linearGradient id={goldGradId} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#F9DF8B" />
           <stop offset="50%" stopColor="#DDA020" />
           <stop offset="100%" stopColor="#B87A0B" />
+        </linearGradient>
+
+        <linearGradient id={iceSixGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#E6F7FF" />
+          <stop offset="52%" stopColor="#8FD5FF" />
+          <stop offset="100%" stopColor="#429CE6" />
         </linearGradient>
       </defs>
 
@@ -115,7 +122,15 @@ export const DiceFaceSVG: React.FC<{
         rx="14"
         ry="14"
         fill={`url(#${bodyGradId})`}
-        stroke={isSix ? `url(#${goldGradId})` : isWinter ? '#9EC5EA' : '#D9BA8E'}
+        stroke={
+          isSix
+            ? isWinter
+              ? `url(#${iceSixGradId})`
+              : `url(#${goldGradId})`
+            : isWinter
+              ? '#8CC0EC'
+              : '#D9BA8E'
+        }
         strokeWidth={isSix ? '2.2' : '1.7'}
       />
 
@@ -146,8 +161,8 @@ export const DiceFaceSVG: React.FC<{
         </g>
       )}
 
-      {/* Subtle brass palace corner filigree studs */}
-      <g fill="#D59B2D" opacity="0.58">
+      {/* Subtle brass OR frosted silver palace corner filigree studs */}
+      <g fill={isWinter ? '#78B6E8' : '#D59B2D'} opacity={isWinter ? '0.68' : '0.58'}>
         <circle cx="10.2" cy="10.2" r="1.2" />
         <circle cx="53.8" cy="10.2" r="1.2" />
         <circle cx="10.2" cy="53.8" r="1.2" />
@@ -161,7 +176,7 @@ export const DiceFaceSVG: React.FC<{
           cy="32"
           r="12.2"
           fill="none"
-          stroke={`url(#${goldGradId})`}
+          stroke={isWinter ? `url(#${iceSixGradId})` : `url(#${goldGradId})`}
           strokeWidth="1.6"
           strokeDasharray="2.5 2"
           opacity="0.88"
@@ -171,14 +186,19 @@ export const DiceFaceSVG: React.FC<{
       {/* Recessed carved dimples & glossy pips */}
       {coords.map(([cx, cy], i) => (
         <g key={i}>
-          <circle cx={cx} cy={cy} r={pipRadius + 1.4} fill="rgba(166, 122, 68, 0.34)" />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={pipRadius + 1.4}
+            fill={isWinter ? 'rgba(94, 158, 222, 0.36)' : 'rgba(166, 122, 68, 0.34)'}
+          />
           <circle cx={cx} cy={cy + 0.9} r={pipRadius} fill="rgba(0, 0, 0, 0.28)" />
           <circle
             cx={cx}
             cy={cy}
             r={pipRadius}
             fill={pipFill}
-            stroke={isSix ? '#E8B63E' : isAce ? '#FFE29A' : 'none'}
+            stroke={isSix ? (isWinter ? '#8CD6FF' : '#E8B63E') : isAce ? '#FFE29A' : 'none'}
             strokeWidth={isSix ? '0.95' : isAce ? '0.85' : '0'}
           />
           <circle

@@ -236,17 +236,28 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
       <LobbyPalaceBackdrop boardTheme={boardTheme} />
 
       <div className="victory-confetti-layer" aria-hidden="true">
-        {[...Array(24)].map((_, i) => (
-          <span
-            key={i}
-            className={`confetti-particle particle-${i % 5} ${i % 3 === 0 ? 'particle-petal' : ''}`}
-            style={{
-              left: `${(i * 4.3 + 2) % 100}%`,
-              animationDelay: `${(i * 0.24) % 4}s`,
-              animationDuration: `${2.8 + ((i * 0.31) % 2.2)}s`,
-            }}
-          />
-        ))}
+        {[...Array(24)].map((_, i) => {
+          const isWinterFlake = isWinter && i % 2 === 0;
+          return (
+            <span
+              key={i}
+              className={`confetti-particle particle-${i % 5} ${i % 3 === 0 ? 'particle-petal' : ''} ${
+                isWinter ? (isWinterFlake ? 'is-winter-flake' : 'is-winter-diamond') : ''
+              }`}
+              style={{
+                left: `${(i * 4.3 + 2) % 100}%`,
+                animationDelay: `${(i * 0.24) % 4}s`,
+                animationDuration: `${2.8 + ((i * 0.31) % 2.2)}s`,
+              }}
+            >
+              {isWinterFlake && (
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <path d="M12 2 V22 M3.34 7 L20.66 17 M3.34 17 L20.66 7" />
+                </svg>
+              )}
+            </span>
+          );
+        })}
       </div>
 
       <div className="victory-content">

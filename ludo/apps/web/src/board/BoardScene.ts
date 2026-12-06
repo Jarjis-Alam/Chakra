@@ -126,6 +126,8 @@ type Flight = {
   capture: CaptureFlight | null;
   finishAt: number;
   lastSegment: number;
+  lastWakeMs?: number;
+  lastCaptureWakeMs?: number;
   targetTokens: BoardToken[][];
 };
 
@@ -302,6 +304,9 @@ export class BoardScene {
     // The board is drawn in 0..BOARD_DESIGN coordinates; pivot on its centre so
     // the whole scene can be positioned and scaled as one unit.
     this.root.pivot.set(BOARD_DESIGN / 2, BOARD_DESIGN / 2);
+    this.fxLayer.eventMode = 'none';
+    this.fxLayer.interactiveChildren = false;
+    this.overlayLayer.interactiveChildren = false;
     this.root.addChild(this.boardLayer, this.overlayLayer, this.pawnLayer, this.fxLayer);
     this.app.stage.addChild(this.root);
     this.pawnLayer.sortableChildren = true;
@@ -374,6 +379,10 @@ export class BoardScene {
 
     if (previous.currentPlayer !== next.currentPlayer && next.currentPlayer >= 0 && !reduced) {
       this.spawnRing(BOARD_DESIGN / 2, BOARD_DESIGN / 2, seatStyle(next.currentPlayer).glow, 560, 1.85);
+    }
+
+    if (this.currentSeasonalEdition === 'winter' && !reduced && next.dice === 6 && previous.dice !== 6) {
+      this.spawnBoardRimFlash(0x9ce2ff);
     }
 
     if (!next.isMoving) {
@@ -519,6 +528,11 @@ export class BoardScene {
     this.particlePool = [];
     this.buildBoard();
     this.paintInactiveVeils();
+    this.paintCentreOrbit();
+    const isWinter = this.currentSeasonalEdition === 'winter';
+    this.deployGlows.forEach((glow) => {
+      glow.tint = isWinter ? 0x9ce2ff : 0xffc83d;
+    });
     this.lastCenterProgressKey = '';
     this.lastTacticalOverlayKey = '';
     this.updateCenterGoalProgress();
@@ -715,18 +729,38 @@ export class BoardScene {
 
     const cx = x + 50;
     const cy = y + 50;
-    // Sacred brass compass medallion frame under the safe star
-    g.circle(cx, cy, 40).fill({ color: theme.safeStarStroke, alpha: 0.12 }).stroke({
+    const isWinter = this.currentSeasonalEdition === 'winter';
+    const compassStroke = isWinter ? 0x9ad0f8 : theme.safeStarStroke;
+    const rayStroke = isWinter ? 0xd8f1ff : theme.safeStar;
+
+    // Sacred compass medallion frame (frosted glacier rim in Winter Edition)
+    g.circle(cx, cy, 40).fill({ color: compassStroke, alpha: isWinter ? 0.16 : 0.12 }).stroke({
       width: 2.2,
-      color: theme.safeStarStroke,
-      alpha: 0.45,
+      color: compassStroke,
+      alpha: isWinter ? 0.62 : 0.45,
     });
     for (let i = 0; i < 8; i += 1) {
       const a = (i * Math.PI) / 4;
       g.beginPath()
         .moveTo(cx + Math.cos(a) * 28, cy + Math.sin(a) * 28)
         .lineTo(cx + Math.cos(a) * 37, cy + Math.sin(a) * 37)
-        .stroke({ width: 2.2, color: theme.safeStar, alpha: 0.6, cap: 'round' });
+        .stroke({ width: 2.2, color: rayStroke, alpha: isWinter ? 0.72 : 0.6, cap: 'round' });
+    }
+    if (isWinter) {
+      const tick = 10;
+      const corners: Array<[number, number, number, number]> = [
+        [x + 6, y + 6, 1, 1],
+        [x + 94, y + 6, -1, 1],
+        [x + 6, y + 94, 1, -1],
+        [x + 94, y + 94, -1, -1],
+      ];
+      corners.forEach(([ox, oy, dx, dy]) => {
+        g.beginPath()
+          .moveTo(ox, oy + dy * tick)
+          .lineTo(ox, oy)
+          .lineTo(ox + dx * tick, oy)
+          .stroke({ width: 2, color: 0xeaf7ff, alpha: 0.75, cap: 'round', join: 'round' });
+      });
     }
 
     // Classic golden 5-point safe star with crisp contour & ruby core
@@ -995,22 +1029,29 @@ export class BoardScene {
         cy + (by - cy) * 0.78,
       ]).fill({ color: style.lane[0], alpha: 0.34 });
     });
-    // Braided diagonal gold seams framing all four goal triangles
+    const isWinter = this.currentSeasonalEdition === 'winter';
+    // Braided diagonal gold OR frosted silver-ice seams framing all four goal triangles
     g.beginPath()
       .moveTo(x, y)
       .lineTo(x + size, y + size)
       .moveTo(x + size, y)
       .lineTo(x, y + size)
       .stroke({
-        width: 2.4,
-        color: 0xf7cf6c,
-        alpha: 0.65,
+        width: isWinter ? 2.8 : 2.4,
+        color: isWinter ? 0xcbe8ff : 0xf7cf6c,
+        alpha: isWinter ? 0.82 : 0.65,
       });
-    g.rect(x, y, size, size).stroke({ width: 4, color: 0x0e2744 });
+    g.rect(x, y, size, size).stroke({ width: 4, color: isWinter ? 0x16426e : 0x0e2744 });
+    if (isWinter) {
+      g.rect(x + 4, y + 4, size - 8, size - 8).stroke({ width: 1.8, color: 0xdff3ff, alpha: 0.45 });
+    }
 
     // 16-petal Imperial Floral Rosette Medallion at the center of the board
-    g.circle(cx, cy, 52).fill('#0e2744');
-    g.circle(cx, cy, 48).fill('#fff9ec').stroke({ width: 3, color: 0xf4c24d });
+    g.circle(cx, cy, 52).fill(isWinter ? '#143a66' : '#0e2744');
+    g.circle(cx, cy, 48).fill(isWinter ? '#f2f9ff' : '#fff9ec').stroke({
+      width: 3,
+      color: isWinter ? 0x9cd2f8 : 0xf4c24d,
+    });
     for (let i = 0; i < 8; i += 1) {
       const angle = (i * Math.PI) / 4 + Math.PI / 8;
       const px = cx + Math.cos(angle) * 29;
@@ -1139,22 +1180,7 @@ export class BoardScene {
     this.centreOrbitGraphic.position.set(BOARD_DESIGN / 2, BOARD_DESIGN / 2);
     this.centreOrbitGraphic.eventMode = 'none';
     this.centreOrbitGraphic.alpha = 0.62;
-    this.centreOrbitGraphic.circle(0, 0, 57).stroke({ width: 1.6, color: 0xf4c24d, alpha: 0.42 });
-    for (let i = 0; i < 12; i += 1) {
-      const a = (i * Math.PI * 2) / 12;
-      const rIn = i % 3 === 0 ? 53 : 56;
-      const rOut = i % 3 === 0 ? 64 : 61;
-      this.centreOrbitGraphic
-        .moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn)
-        .lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut)
-        .stroke({ width: i % 3 === 0 ? 2.4 : 1.5, color: 0xffe596, alpha: 0.78, cap: 'round' });
-      if (i % 3 === 0) {
-        this.centreOrbitGraphic.circle(Math.cos(a) * 67, Math.sin(a) * 67, 2.4).fill({
-          color: 0xffd54f,
-          alpha: 0.88,
-        });
-      }
-    }
+    this.paintCentreOrbit();
     this.overlayLayer.addChild(this.centreOrbitGraphic);
 
     this.stackBadges = [];
@@ -1949,6 +1975,10 @@ export class BoardScene {
         view.baseScaleX * (1 + 0.06 * squash + 0.02 * arc) * launchScale,
         view.baseScaleY * (1 - 0.08 * squash + 0.04 * arc) * launchScale
       );
+      if (this.currentSeasonalEdition === 'winter' && t - (flight.lastWakeMs ?? -42) >= 42) {
+        flight.lastWakeMs = t;
+        this.spawnFrostWake(glide.x, glide.y - arc * flight.hop * 0.42);
+      }
       if (sample.segment > flight.lastSegment) {
         flight.lastSegment = sample.segment;
         AudioEngine.playHop();
@@ -1992,6 +2022,7 @@ export class BoardScene {
         this.spawnRing(end.x, end.y, seatStyle(flight.seat).glow, 620, 1.8);
         this.spawnGoalLotusBurst(end.x, end.y, seatStyle(flight.seat).glow);
         this.spawnArenaFlash(end.x, end.y, isWinter ? 0xe0f4ff : 0xffe490);
+        if (isWinter) this.spawnBoardRimFlash(0xc4ecff);
         this.spawnParticles(end.x, end.y, isWinter ? 0xb8e8ff : 0xffd76a, 16, 170);
         this.spawnCallout(end.x, end.y - 28, 'HOME +1', isWinter ? 0x164e63 : 0xf6b92b, isWinter ? 0xf0f9ff : 0x0e2744);
         const homeCount = (flight.targetTokens[flight.seat] || []).filter(
@@ -2049,6 +2080,10 @@ export class BoardScene {
         capturedView.sprite.rotation = capture.spin * eased;
         const scale = 0.88 + 0.24 * Math.sin(Math.PI * progress);
         capturedView.sprite.scale.set(capturedView.baseScaleX * scale, capturedView.baseScaleY * scale);
+        if (this.currentSeasonalEdition === 'winter' && ct - (flight.lastCaptureWakeMs ?? -55) >= 55) {
+          flight.lastCaptureWakeMs = ct;
+          this.spawnFrostWake(sample.x, sample.y - knockArc * 0.55);
+        }
       }
     }
 
@@ -2100,6 +2135,10 @@ export class BoardScene {
 
   private activatePawn(view: PawnView): void {
     if (!view.legal || !this.canAct()) return;
+    if (this.currentSeasonalEdition === 'winter') {
+      this.spawnStepRipple(view.restX, view.restY, 0xa8e2ff);
+      this.spawnParticles(view.restX, view.restY, 0xdcf4ff, 4, 62);
+    }
     this.activateToken(view.token);
   }
 
@@ -2452,8 +2491,9 @@ export class BoardScene {
         if (startCoord) {
           const sx = startCoord.col * 100 + 50;
           const sy = startCoord.row * 100 + 50;
-          g.circle(sx, sy, 41).stroke({ width: 3.5, color: 0xffdf7a, alpha: 0.85 });
-          g.circle(sx, sy, 35).stroke({ width: 2, color: 0xfff8dc, alpha: 0.65 });
+          const isWinterPortal = this.currentSeasonalEdition === 'winter';
+          g.circle(sx, sy, 41).stroke({ width: 3.5, color: isWinterPortal ? 0x9ce2ff : 0xffdf7a, alpha: 0.88 });
+          g.circle(sx, sy, 35).stroke({ width: 2, color: isWinterPortal ? 0xf0f9ff : 0xfff8dc, alpha: 0.72 });
         }
       }
 
@@ -2468,10 +2508,11 @@ export class BoardScene {
         if (entryCell) {
           const hx = entryCell.col * 100 + 50;
           const hy = entryCell.row * 100 + 50;
+          const isWinterPortal = this.currentSeasonalEdition === 'winter';
           g.roundRect(hx - 43, hy - 43, 86, 86, 12).stroke({
             width: 3.5,
-            color: 0xffd76a,
-            alpha: 0.88,
+            color: isWinterPortal ? 0x9ce2ff : 0xffd76a,
+            alpha: 0.9,
           });
         }
       }
@@ -2523,14 +2564,15 @@ export class BoardScene {
     for (let i = 1; i < pts.length; i += 1) {
       g.lineTo(pts[i].x, pts[i].y);
     }
+    const isWinterTrail = this.currentSeasonalEdition === 'winter';
     g.stroke({ width: 6, color, alpha: 0.22, cap: 'round', join: 'round' });
-    g.stroke({ width: 2.5, color: 0xffdf84, alpha: 0.48, cap: 'round', join: 'round' });
+    g.stroke({ width: 2.5, color: isWinterTrail ? 0xb8ecff : 0xffdf84, alpha: isWinterTrail ? 0.62 : 0.48, cap: 'round', join: 'round' });
     for (let i = 0; i < pts.length; i += 1) {
       const pt = pts[i];
       const isEnd = i === pts.length - 1;
       g.circle(pt.x, pt.y, isEnd ? 11 : 4.5).fill({
-        color: isEnd ? 0xffe285 : color,
-        alpha: isEnd ? 0.55 : 0.42,
+        color: isEnd ? (isWinterTrail ? 0xdff5ff : 0xffe285) : color,
+        alpha: isEnd ? 0.6 : 0.42,
       });
     }
     g.alpha = 1;
@@ -2640,6 +2682,64 @@ export class BoardScene {
     flash.position.set(x, y);
     this.fxLayer.addChild(flash);
     this.effects.push({ graphic: flash, elapsed: 0, duration: 280, scaleTo: 2.2 });
+    this.ensureTicker();
+  }
+
+  /** Repaints the center orbit halo between warm palace gold and winter glacier crystal. */
+  private paintCentreOrbit(): void {
+    const isWinter = this.currentSeasonalEdition === 'winter';
+    const g = this.centreOrbitGraphic;
+    g.clear();
+    g.circle(0, 0, 57).stroke({ width: 1.6, color: isWinter ? 0x9cd6ff : 0xf4c24d, alpha: 0.5 });
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i * Math.PI * 2) / 12;
+      const rIn = i % 3 === 0 ? 53 : 56;
+      const rOut = i % 3 === 0 ? 64 : 61;
+      g.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn)
+        .lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut)
+        .stroke({ width: i % 3 === 0 ? 2.4 : 1.5, color: isWinter ? 0xdcf4ff : 0xffe596, alpha: 0.82, cap: 'round' });
+      if (i % 3 === 0) {
+        g.circle(Math.cos(a) * 67, Math.sin(a) * 67, 2.4).fill({
+          color: isWinter ? 0x8ad8ff : 0xffd54f,
+          alpha: 0.9,
+        });
+      }
+    }
+  }
+
+  /** Lightweight fading frost mist wake dropped behind fast-moving Winter pawns. */
+  private spawnFrostWake(x: number, y: number): void {
+    if (this.state?.reducedMotion || prefersReducedMotion() || !this.glowTexture) return;
+    if (this.effects.length > 26) return;
+    const mist = new Sprite(this.glowTexture);
+    mist.anchor.set(0.5);
+    mist.tint = 0xbbe9ff;
+    mist.width = 46;
+    mist.height = 46;
+    mist.alpha = 0.34;
+    mist.position.set(x, y);
+    const baseScale = mist.scale.x;
+    this.fxLayer.addChild(mist);
+    this.effects.push({ graphic: mist, elapsed: 0, duration: 360, scaleTo: 1.48, baseScale });
+    this.ensureTicker();
+  }
+
+  /** Brief crystalline perimeter rim flash around the board frame on 6 rolls or goal arrivals. */
+  private spawnBoardRimFlash(color: number): void {
+    if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    const rim = new Graphics();
+    rim.roundRect(6, 6, BOARD_DESIGN - 12, BOARD_DESIGN - 12, 32).stroke({
+      width: 12,
+      color,
+      alpha: 0.65,
+    });
+    rim.roundRect(14, 14, BOARD_DESIGN - 28, BOARD_DESIGN - 28, 28).stroke({
+      width: 4,
+      color: 0xffffff,
+      alpha: 0.55,
+    });
+    this.fxLayer.addChild(rim);
+    this.effects.push({ graphic: rim, elapsed: 0, duration: 480, scaleTo: 1.012 });
     this.ensureTicker();
   }
 
