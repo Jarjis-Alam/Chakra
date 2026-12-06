@@ -1,7 +1,7 @@
 import React from 'react';
 import type { BoardThemeId } from './board/palette';
 import { useSeasonalTheme } from './seasonalTheme';
-import { WinterBoardFrameSnow, WinterRibbonBanner, WinterSnowfallOverlay } from './WinterPrimitives';
+import { WinterAuroraCurtain, WinterBoardFrameSnow, WinterRibbonBanner, WinterSnowfallOverlay } from './WinterPrimitives';
 
 /** Compact ornate floral rosette medallion placed on the 4 corners of the board bezel. */
 const BoardCornerRosetteSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -175,6 +175,9 @@ export const MatchPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = Reac
       </defs>
       <rect width="100%" height="100%" fill="url(#indianJaliLattice)" />
     </svg>
+
+    {/* Subtle boreal aurora drifting behind match skyline in Winter Edition */}
+    <WinterAuroraCurtain />
 
     {/* Desktop velvet carved table runner + directional active-seat spotlight beam */}
     <div className="match-table-runner" />

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { AudioEngine } from './AudioEngine';
 
 export type SeasonalEditionId = 'classic' | 'winter';
 
@@ -94,6 +95,7 @@ export const SeasonalThemeProvider: React.FC<{
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-seasonal-theme', edition);
     }
+    AudioEngine.setSeasonalEdition(edition);
   }, [edition]);
 
   const effectiveReducedMotion = reducedMotion || systemReducedMotion;

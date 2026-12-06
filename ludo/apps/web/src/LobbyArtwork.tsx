@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { BoardThemeId } from './board/palette';
 import { useSeasonalTheme } from './seasonalTheme';
-import { WinterSnowfallOverlay } from './WinterPrimitives';
+import { WinterAuroraCurtain, WinterSnowfallOverlay } from './WinterPrimitives';
 
 /** Crown lotus bud perched at the apex of the Jharokha arch frame. */
 const LobbyCrownLotusSvg: React.FC<{ x: number; y: number }> = ({ x, y }) => (
@@ -276,6 +276,7 @@ export const LobbyPalaceBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = Reac
   <div className="lobby-palace-bg-layer" data-board-theme={boardTheme} aria-hidden="true">
     {/* Subtle sapphire horizon sunset wash on lower left & right */}
     <div className="lobby-twilight-wash" />
+    <WinterAuroraCurtain />
 
     {/* Seamless jali geometric lattice */}
     <svg className="lobby-jali-lattice" width="100%" height="100%">

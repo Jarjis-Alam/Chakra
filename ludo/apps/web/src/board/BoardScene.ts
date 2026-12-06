@@ -515,6 +515,8 @@ export class BoardScene {
     }
     const oldChildren = this.boardLayer.removeChildren();
     oldChildren.forEach((child) => child.destroy({ children: true }));
+    this.particlePool.forEach((p) => p.destroy());
+    this.particlePool = [];
     this.buildBoard();
     this.paintInactiveVeils();
     this.lastCenterProgressKey = '';
@@ -1954,6 +1956,9 @@ export class BoardScene {
           const stepPt = flight.points[sample.segment];
           if (stepPt) {
             this.spawnStepRipple(stepPt.x, stepPt.y, seatStyle(flight.seat).glow);
+            if (this.currentSeasonalEdition === 'winter') {
+              this.spawnParticles(stepPt.x, stepPt.y, 0xbfe8ff, 3, 48);
+            }
             this.spawnAfterimage(view, stepPt.x, stepPt.y);
           }
         }
@@ -1968,40 +1973,41 @@ export class BoardScene {
       view.shadow.scale.set(view.shadowScaleX, view.shadowScaleY);
       view.shadow.alpha = 1;
 
+      const isWinter = this.currentSeasonalEdition === 'winter';
       if (flight.capture) {
         AudioEngine.playStrike();
         const attackerGlow = seatStyle(flight.seat).glow;
-        this.spawnRing(end.x, end.y, attackerGlow, 680, 2.85);
-        this.spawnRing(end.x, end.y, 0xff4356, 520, 2.1);
+        this.spawnRing(end.x, end.y, isWinter ? 0x9be0ff : attackerGlow, 680, 2.85);
+        this.spawnRing(end.x, end.y, isWinter ? 0xe0f4ff : 0xff4356, 520, 2.1);
         this.spawnCaptureBurst(end.x, end.y);
         this.spawnScorchEmblem(end.x, end.y);
-        this.spawnArenaFlash(end.x, end.y, 0xffdf80);
-        this.spawnParticles(end.x, end.y, 0xffd34e, 16, 175);
-        this.spawnCallout(end.x, end.y - 30, 'CAPTURED!', 0xdc2626, 0xffffff);
+        this.spawnArenaFlash(end.x, end.y, isWinter ? 0xd4f1ff : 0xffdf80);
+        this.spawnParticles(end.x, end.y, isWinter ? 0x9be0ff : 0xffd34e, isWinter ? 18 : 16, isWinter ? 195 : 175);
+        this.spawnCallout(end.x, end.y - 30, 'CAPTURED!', isWinter ? 0x0c4a6e : 0xdc2626, isWinter ? 0xe0f2fe : 0xffffff);
         if (!this.state?.reducedMotion && !prefersReducedMotion()) {
           this.captureImpulseMs = 115;
         }
       } else if (flight.goalFx) {
-        this.spawnRing(end.x, end.y, 0xffd76a, 800, 2.45);
+        this.spawnRing(end.x, end.y, isWinter ? 0xa6e3ff : 0xffd76a, 800, 2.45);
         this.spawnRing(end.x, end.y, seatStyle(flight.seat).glow, 620, 1.8);
         this.spawnGoalLotusBurst(end.x, end.y, seatStyle(flight.seat).glow);
-        this.spawnArenaFlash(end.x, end.y, 0xffe490);
-        this.spawnParticles(end.x, end.y, 0xffd76a, 16, 170);
-        this.spawnCallout(end.x, end.y - 28, 'HOME +1', 0xf6b92b, 0x0e2744);
+        this.spawnArenaFlash(end.x, end.y, isWinter ? 0xe0f4ff : 0xffe490);
+        this.spawnParticles(end.x, end.y, isWinter ? 0xb8e8ff : 0xffd76a, 16, 170);
+        this.spawnCallout(end.x, end.y - 28, 'HOME +1', isWinter ? 0x164e63 : 0xf6b92b, isWinter ? 0xf0f9ff : 0x0e2744);
         const homeCount = (flight.targetTokens[flight.seat] || []).filter(
           (tok) => tok.kind === 'home' && tok.progress >= 6
         ).length;
         if (homeCount >= 4) {
-          this.spawnRing(BOARD_DESIGN / 2, BOARD_DESIGN / 2, 0xffd34e, 920, 2.8);
-          this.spawnParticles(BOARD_DESIGN / 2, BOARD_DESIGN / 2, 0xffd34e, 20, 210);
+          this.spawnRing(BOARD_DESIGN / 2, BOARD_DESIGN / 2, isWinter ? 0x9de1ff : 0xffd34e, 920, 2.8);
+          this.spawnParticles(BOARD_DESIGN / 2, BOARD_DESIGN / 2, isWinter ? 0xc2ecff : 0xffd34e, 20, 210);
         }
       } else if (flight.mode === 'deploy') {
-        this.spawnRing(end.x, end.y, seatStyle(flight.seat).glow, 520, 1.85);
-        this.spawnParticles(end.x, end.y, seatStyle(flight.seat).glow, 9, 115);
+        this.spawnRing(end.x, end.y, isWinter ? 0x9fe0ff : seatStyle(flight.seat).glow, 520, 1.85);
+        this.spawnParticles(end.x, end.y, isWinter ? 0xbbe9ff : seatStyle(flight.seat).glow, 10, 120);
       } else {
         const landedToken = flight.targetTokens[flight.seat]?.[flight.token];
         if (landedToken?.kind === 'path' && SAFE_CELLS.has(absoluteCell(flight.seat as 0 | 1 | 2 | 3, landedToken.progress))) {
-          this.spawnParticles(end.x, end.y, 0xffe485, 8, 95);
+          this.spawnParticles(end.x, end.y, isWinter ? 0xbef5ea : 0xffe485, 8, 95);
           this.spawnCallout(end.x, end.y - 26, 'SAFE ★', 0x15803d, 0xf0fdf4);
         }
       }
@@ -2547,6 +2553,7 @@ export class BoardScene {
 
   private spawnGoalLotusBurst(x: number, y: number, color: number): void {
     if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    const isWinter = this.currentSeasonalEdition === 'winter';
     const bloom = new Graphics();
     for (let i = 0; i < 8; i += 1) {
       const a = (i * Math.PI) / 4;
@@ -2557,9 +2564,9 @@ export class BoardScene {
       const rightX = Math.cos(a + 0.28) * 24;
       const rightY = Math.sin(a + 0.28) * 24;
       bloom.moveTo(0, 0).lineTo(leftX, leftY).lineTo(tipX, tipY).lineTo(rightX, rightY).closePath();
-      bloom.fill({ color: i % 2 === 0 ? 0xffd54f : color, alpha: 0.88 }).stroke({ width: 2, color: 0xfff7dc, alpha: 0.85 });
+      bloom.fill({ color: i % 2 === 0 ? (isWinter ? 0xbae6fd : 0xffd54f) : color, alpha: 0.88 }).stroke({ width: 2, color: isWinter ? 0xf0f9ff : 0xfff7dc, alpha: 0.9 });
     }
-    bloom.circle(0, 0, 14).fill(0xfff6d2);
+    bloom.circle(0, 0, 14).fill(isWinter ? 0xe0f2fe : 0xfff6d2);
     bloom.position.set(x, y);
     this.fxLayer.addChild(bloom);
     this.effects.push({ graphic: bloom, elapsed: 0, duration: 620, scaleTo: 2.35 });
@@ -2580,12 +2587,13 @@ export class BoardScene {
     this.ensureTicker();
   }
 
-  /** Multi-point comic/palace starburst spawned directly on capture impact. */
+  /** Multi-point palace starburst OR arctic crystal-shatter burst spawned on capture impact. */
   private spawnCaptureBurst(x: number, y: number): void {
+    const isWinter = this.currentSeasonalEdition === 'winter';
     const burst = new Graphics();
-    const spikes = 10;
-    const outerR = 64;
-    const innerR = 26;
+    const spikes = isWinter ? 12 : 10;
+    const outerR = isWinter ? 72 : 64;
+    const innerR = isWinter ? 22 : 26;
     for (let i = 0; i < spikes * 2; i += 1) {
       const angle = (i * Math.PI) / spikes;
       const r = i % 2 === 0 ? outerR : innerR;
@@ -2595,24 +2603,28 @@ export class BoardScene {
       else burst.lineTo(px, py);
     }
     burst.closePath();
-    burst.fill({ color: 0xffd34e, alpha: 0.92 }).stroke({ width: 4, color: 0xfff6d4, alpha: 0.9 });
+    burst
+      .fill({ color: isWinter ? 0x8ad8ff : 0xffd34e, alpha: 0.92 })
+      .stroke({ width: 4, color: isWinter ? 0xf2fbff : 0xfff6d4, alpha: 0.94 });
     burst.position.set(x, y);
     this.fxLayer.addChild(burst);
     this.effects.push({ graphic: burst, elapsed: 0, duration: 480, scaleTo: 2.15 });
     this.ensureTicker();
   }
 
-  /** Persistent fading crimson-gold scorch emblem stamped briefly onto capture square. */
+  /** Persistent fading crimson-gold scorch OR frost-fracture crack emblem stamped briefly onto capture square. */
   private spawnScorchEmblem(x: number, y: number): void {
     if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    const isWinter = this.currentSeasonalEdition === 'winter';
     const emblem = new Graphics();
-    emblem.circle(0, 0, 42).stroke({ width: 4, color: 0xff4356, alpha: 0.72 });
-    for (let i = 0; i < 4; i += 1) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
+    emblem.circle(0, 0, 42).stroke({ width: 4, color: isWinter ? 0x7dd3fc : 0xff4356, alpha: 0.82 });
+    const count = isWinter ? 6 : 4;
+    for (let i = 0; i < count; i += 1) {
+      const a = (i * Math.PI) / (count / 2) + Math.PI / 4;
       emblem
-        .moveTo(Math.cos(a) * 18, Math.sin(a) * 18)
-        .lineTo(Math.cos(a) * 44, Math.sin(a) * 44)
-        .stroke({ width: 3.5, color: 0xffd54f, alpha: 0.82, cap: 'round' });
+        .moveTo(Math.cos(a) * 14, Math.sin(a) * 14)
+        .lineTo(Math.cos(a) * 48, Math.sin(a) * 48)
+        .stroke({ width: 3.5, color: isWinter ? 0xe0f2fe : 0xffd54f, alpha: 0.88, cap: 'round' });
     }
     emblem.position.set(x, y);
     this.fxLayer.addChild(emblem);
@@ -2631,22 +2643,29 @@ export class BoardScene {
     this.ensureTicker();
   }
 
-  /** Lightweight radial sparkle particles for 6-deploys, safe stars, and home goals. */
+  /** Lightweight radial diamond OR faceted ice-shard crystal particles for hops, 6-deploys, safe stars, and captures. */
   private spawnParticles(x: number, y: number, color: number, count: number, speed: number): void {
     if (this.state?.reducedMotion || prefersReducedMotion()) return;
+    const isWinter = this.currentSeasonalEdition === 'winter';
     for (let i = 0; i < count; i += 1) {
       const angle = (i * Math.PI * 2) / count + ((i % 2) * 0.25);
       let g = this.particlePool.pop();
       if (!g) {
         g = new Graphics();
-        g.moveTo(0, -7).lineTo(5, 0).lineTo(0, 7).lineTo(-5, 0).closePath();
-        g.fill({ color: 0xffffff, alpha: 0.95 }).stroke({ width: 1.5, color: 0xfff9e6, alpha: 0.9 });
+        if (isWinter) {
+          g.moveTo(0, -10).lineTo(4.2, -1).lineTo(0, 10).lineTo(-4.2, 1).closePath();
+          g.fill({ color: 0xffffff, alpha: 0.96 }).stroke({ width: 1.6, color: 0xe6f6ff, alpha: 0.95 });
+        } else {
+          g.moveTo(0, -7).lineTo(5, 0).lineTo(0, 7).lineTo(-5, 0).closePath();
+          g.fill({ color: 0xffffff, alpha: 0.95 }).stroke({ width: 1.5, color: 0xfff9e6, alpha: 0.9 });
+        }
         g.eventMode = 'none';
         this.fxLayer.addChild(g);
       }
       g.tint = color;
       g.alpha = 1;
       g.scale.set(1);
+      g.rotation = isWinter ? angle + Math.PI / 2 : 0;
       g.position.set(x, y);
       g.visible = true;
       const v = speed * (0.75 + ((i * 37) % 10) * 0.04);

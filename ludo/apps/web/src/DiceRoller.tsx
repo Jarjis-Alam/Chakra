@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { AudioEngine } from './AudioEngine';
 import { DiceLotusMandalaAura, MatchMiniDieSvg } from './BoardOrnamentFrame';
 import { useSeasonalTheme } from './seasonalTheme';
-import { WinterDieSnowCrown, WinterSnowCap } from './WinterPrimitives';
+import { WinterDieSnowCrown, WinterDieSnowPuff, WinterSnowCap } from './WinterPrimitives';
 
 interface DiceRollerProps {
   value: number | null;
@@ -369,6 +369,7 @@ export const DiceRoller: React.FC<DiceRollerProps> = React.memo(({
             <DiceCube3D value={displayVal} size={66} rolling={rolling} reducedMotion={reducedMotion} />
           </span>
           <WinterDieSnowCrown rolling={rolling} />
+          <WinterDieSnowPuff trigger={rolling} reducedMotion={reducedMotion} />
         </button>
       </div>
 

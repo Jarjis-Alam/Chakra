@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useSeasonalTheme } from './seasonalTheme';
 
 export type WinterSnowCapVariant =
@@ -775,6 +775,114 @@ export const WinterDieSnowCrown: React.FC<{ rolling?: boolean }> = React.memo(({
       />
       <ellipse cx="35" cy="8" rx="12" ry="2.5" fill="#FFFFFF" opacity="0.96" />
       <circle cx="54" cy="9" r="1.4" fill="#FFFFFF" opacity="0.95" />
+    </svg>
+  );
+});
+
+const PUFF_SPECKS: ReadonlyArray<{ x: string; y: string; s: number; d: number }> = [
+  { x: '-28px', y: '-18px', s: 7, d: 0 },
+  { x: '-16px', y: '-26px', s: 5, d: 25 },
+  { x: '-4px', y: '-30px', s: 6, d: 45 },
+  { x: '8px', y: '-28px', s: 5, d: 15 },
+  { x: '22px', y: '-22px', s: 7, d: 35 },
+  { x: '30px', y: '-10px', s: 5, d: 55 },
+  { x: '-22px', y: '-6px', s: 5, d: 40 },
+];
+
+/**
+ * Scatter-burst snow puff triggered right when the snow-crowned 3D die starts tumbling.
+ */
+export const WinterDieSnowPuff: React.FC<{ trigger: boolean; reducedMotion?: boolean }> = React.memo(
+  ({ trigger, reducedMotion: propReduced = false }) => {
+    const { isWinter, reducedMotion: themeReduced } = useSeasonalTheme();
+    const [puffKey, setPuffKey] = useState(0);
+    const prevTriggerRef = useRef(false);
+    const disabled = !isWinter || propReduced || themeReduced;
+
+    useEffect(() => {
+      if (trigger && !prevTriggerRef.current && !disabled) {
+        setPuffKey((k) => k + 1);
+      }
+      prevTriggerRef.current = trigger;
+    }, [trigger, disabled]);
+
+    useEffect(() => {
+      if (puffKey === 0) return;
+      const timer = window.setTimeout(() => setPuffKey(0), 520);
+      return () => window.clearTimeout(timer);
+    }, [puffKey]);
+
+    if (disabled || puffKey === 0) return null;
+
+    return (
+      <div key={puffKey} className="winter-die-snow-puff" aria-hidden="true">
+        {PUFF_SPECKS.map((p, idx) => (
+          <span
+            key={idx}
+            className="winter-puff-speck"
+            style={
+              {
+                width: `${p.s}px`,
+                height: `${p.s}px`,
+                animationDelay: `${p.d}ms`,
+                '--puff-x': p.x,
+                '--puff-y': p.y,
+              } as React.CSSProperties
+            }
+          />
+        ))}
+      </div>
+    );
+  }
+);
+
+/**
+ * Atmospheric boreal aurora curtain drifting slowly in the upper sky on dark-sky screens
+ * (Match, Lobby, Victory) when Winter Edition is active.
+ */
+export const WinterAuroraCurtain: React.FC<{ className?: string }> = React.memo(({ className = '' }) => {
+  const { isWinter } = useSeasonalTheme();
+  const uid = useId().replace(/:/g, '');
+  if (!isWinter) return null;
+
+  return (
+    <svg
+      className={`winter-aurora-curtain ${className}`}
+      viewBox="0 0 1440 420"
+      preserveAspectRatio="none"
+      fill="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`auroraMain-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#3EE8C8" stopOpacity="0" />
+          <stop offset="22%" stopColor="#42E8D0" stopOpacity="0.48" />
+          <stop offset="52%" stopColor="#65BFFF" stopOpacity="0.44" />
+          <stop offset="80%" stopColor="#929EFF" stopOpacity="0.38" />
+          <stop offset="100%" stopColor="#929EFF" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={`auroraFade-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="38%" stopColor="#FFFFFF" stopOpacity="0.9" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+        <mask id={`auroraMask-${uid}`}>
+          <rect width="1440" height="420" fill={`url(#auroraFade-${uid})`} />
+        </mask>
+      </defs>
+      <g mask={`url(#auroraMask-${uid})`}>
+        <path
+          d="M-60 220 C210 110 440 280 710 155 C970 35 1210 225 1500 120 L1500 320 C1210 380 970 220 710 310 C440 400 210 270 -60 360 Z"
+          fill={`url(#auroraMain-${uid})`}
+        />
+        <path
+          d="M-40 160 C240 245 480 65 760 175 C1040 285 1240 105 1480 185"
+          stroke="#9FFCEB"
+          strokeOpacity="0.28"
+          strokeWidth="36"
+          strokeLinecap="round"
+        />
+      </g>
     </svg>
   );
 });

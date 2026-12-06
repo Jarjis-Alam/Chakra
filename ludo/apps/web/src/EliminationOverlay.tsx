@@ -90,9 +90,10 @@ const ElimBannerCartoucheSvg: React.FC<{ isWinter?: boolean }> = ({ isWinter = f
 );
 
 /** Curved motion swooshes, golden impact burst, dashed arc trail & home projection beam. */
-const ElimTrajectoryArtworkSvg: React.FC<{ victimColor: SeatKey; id: number }> = ({
+const ElimTrajectoryArtworkSvg: React.FC<{ victimColor: SeatKey; id: number; isWinter?: boolean }> = ({
   victimColor,
   id,
+  isWinter = false,
 }) => {
   const beamRgb =
     victimColor === 'green'
@@ -114,8 +115,8 @@ const ElimTrajectoryArtworkSvg: React.FC<{ victimColor: SeatKey; id: number }> =
         </linearGradient>
         <linearGradient id={`elimSwoosh-${id}`} x1="0%" y1="100%" x2="100%" y2="0%">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-          <stop offset="55%" stopColor="#FFF7DE" stopOpacity="0.82" />
-          <stop offset="100%" stopColor="#FFD25A" stopOpacity="0.95" />
+          <stop offset="55%" stopColor={isWinter ? '#E8F7FF' : '#FFF7DE'} stopOpacity="0.86" />
+          <stop offset="100%" stopColor={isWinter ? '#89D6FF' : '#FFD25A'} stopOpacity="0.96" />
         </linearGradient>
       </defs>
 
@@ -135,8 +136,8 @@ const ElimTrajectoryArtworkSvg: React.FC<{ victimColor: SeatKey; id: number }> =
       <path
         className="elim-swoosh-arc"
         d="M72 220 C116 200 152 174 186 144"
-        stroke="#FFE8A8"
-        strokeOpacity="0.72"
+        stroke={isWinter ? '#BFE6FF' : '#FFE8A8'}
+        strokeOpacity="0.78"
         strokeWidth="3.5"
         strokeLinecap="round"
       />
@@ -145,15 +146,15 @@ const ElimTrajectoryArtworkSvg: React.FC<{ victimColor: SeatKey; id: number }> =
       <path
         className="elim-dashed-arc"
         d="M168 134 Q226 84 276 100"
-        stroke="#FFF8E2"
-        strokeOpacity="0.88"
+        stroke={isWinter ? '#EBF7FF' : '#FFF8E2'}
+        strokeOpacity="0.92"
         strokeWidth="3"
         strokeDasharray="8 7"
         strokeLinecap="round"
       />
 
-      {/* Radial comic impact spark ticks around attacker & victim */}
-      <g className="elim-spark-ticks" stroke="#F8B92D" strokeWidth="4" strokeLinecap="round">
+      {/* Radial comic impact spark ticks OR icy shatter ticks around attacker & victim */}
+      <g className="elim-spark-ticks" stroke={isWinter ? '#96DCFF' : '#F8B92D'} strokeWidth="4" strokeLinecap="round">
         <line x1="88" y1="158" x2="104" y2="152" />
         <line x1="84" y1="140" x2="102" y2="142" />
         <line x1="98" y1="126" x2="110" y2="135" />
@@ -193,26 +194,45 @@ export const EliminationOverlay: React.FC<EliminationOverlayProps> = ({
 
       <div className="elim-scene">
         {/* Diagonal beam, swooshes, dashed bounce arc & comic ticks */}
-        <ElimTrajectoryArtworkSvg victimColor={victimKey} id={Math.floor(event.id * 1000)} />
+        <ElimTrajectoryArtworkSvg victimColor={victimKey} id={Math.floor(event.id * 1000)} isWinter={isWinter} />
 
         {/* Tilted glowing board square landing pad under attacker */}
         <div className="elim-impact-tile" aria-hidden="true" />
         <div className="elim-shatter-ring" aria-hidden="true" />
 
-        {/* Jagged gold comic impact starburst */}
-        <svg className="elim-burst" viewBox="0 0 140 120" fill="none" aria-hidden="true">
-          <path
-            d="M42 74 L24 44 L54 58 L70 16 L84 54 L124 38 L98 70 L132 90 L92 92 L96 112 L68 94 L46 108 Z"
-            fill="#FFD44D"
-            stroke="#FFF7D8"
-            strokeWidth="3"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M54 74 L44 54 L64 64 L74 36 L82 62 L106 52 L90 74 L110 86 L84 86 L70 96 Z"
-            fill="#FFF7D4"
-          />
-        </svg>
+        {/* Jagged gold comic impact starburst OR faceted Arctic crystal shatter */}
+        {isWinter ? (
+          <svg className="elim-burst is-ice-shatter" viewBox="0 0 140 120" fill="none" aria-hidden="true">
+            <path
+              d="M70 8 L82 44 L126 30 L96 62 L134 86 L90 88 L98 114 L70 92 L44 114 L50 88 L8 84 L46 60 L16 28 L58 44 Z"
+              fill="#7CD4FF"
+              stroke="#F2FBFF"
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M70 24 L78 48 L108 40 L88 62 L114 78 L84 80 L86 98 L70 82 L54 98 L56 80 L28 76 L54 60 L34 40 L62 48 Z"
+              fill="#E8F8FF"
+            />
+            <path d="M18 14 L26 22 L16 26 Z" fill="#BCE9FF" />
+            <path d="M124 14 L116 24 L128 28 Z" fill="#FFFFFF" />
+            <path d="M118 106 L108 98 L124 96 Z" fill="#8CD9FF" />
+          </svg>
+        ) : (
+          <svg className="elim-burst" viewBox="0 0 140 120" fill="none" aria-hidden="true">
+            <path
+              d="M42 74 L24 44 L54 58 L70 16 L84 54 L124 38 L98 70 L132 90 L92 92 L96 112 L68 94 L46 108 Z"
+              fill="#FFD44D"
+              stroke="#FFF7D8"
+              strokeWidth="3"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M54 74 L44 54 L64 64 L74 36 L82 62 L106 52 L90 74 L110 86 L84 86 L70 96 Z"
+              fill="#FFF7D4"
+            />
+          </svg>
+        )}
 
         {/* Glowing victim Home portal badge at upper right */}
         <div className={`elim-home-portal portal-${victimKey}`} aria-hidden="true">

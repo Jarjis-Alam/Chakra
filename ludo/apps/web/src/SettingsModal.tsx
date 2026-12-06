@@ -29,6 +29,8 @@ interface SettingsModalProps {
   onToggleSound: () => void;
   musicEnabled?: boolean;
   onToggleMusic?: () => void;
+  winterChimesEnabled?: boolean;
+  onToggleWinterChimes?: () => void;
   sfxVolume: number;
   onVolumeChange: (volume: number) => void;
   captureHints: boolean;
@@ -55,6 +57,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleSound,
   musicEnabled = true,
   onToggleMusic,
+  winterChimesEnabled = true,
+  onToggleWinterChimes,
   sfxVolume,
   onVolumeChange,
   captureHints,
@@ -194,6 +198,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <span className="palace-pct-pill">{Math.round(sfxVolume * 100)}%</span>
           </div>
         </div>
+
+        {/* Setting 3b: Optional Winter Chime SFX */}
+        {isWinter && onToggleWinterChimes && (
+          <div className="setting-row setting-row-switch">
+            <div className="palace-setting-flex">
+              <PalaceMedallionBadge>
+                <PalaceSparklesIcon />
+              </PalaceMedallionBadge>
+              <div className="palace-setting-control">
+                <Switch
+                  label="Winter chime SFX"
+                  description="Crystal bell shimmer on rolls, hops, and captures"
+                  labelPosition="start"
+                  labelSpacing="spread"
+                  width="100%"
+                  value={winterChimesEnabled && soundEnabled}
+                  isDisabled={!soundEnabled}
+                  onChange={() => {
+                    triggerHaptic?.('light');
+                    onToggleWinterChimes();
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Setting 4: Capture threat hints */}
         <div className="setting-row setting-row-switch">

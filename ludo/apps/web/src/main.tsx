@@ -119,6 +119,7 @@ import {
 import {
   SeasonalEditionSwitchPill,
   WinterDieSnowCrown,
+  WinterDieSnowPuff,
   WinterFrostWatermark,
   WinterSnowCap,
   WinterSnowfallOverlay,
@@ -840,6 +841,7 @@ const MobileBottomDock = React.memo<MobileBottomDockProps>(({
           >
             <DiceCube3D value={currentDiceValue} size={58} rolling={rolling} reducedMotion={reducedMotion} />
             <WinterDieSnowCrown rolling={rolling} />
+            <WinterDieSnowPuff trigger={rolling} reducedMotion={reducedMotion} />
           </button>
         </div>
 
@@ -949,6 +951,7 @@ function App() {
   const [isMoving, setIsMoving] = useState(false);
   const [isMuted, setIsMuted] = useState(AudioEngine.isMuted());
   const [musicEnabled, setMusicEnabled] = useState(() => AudioEngine.isMusicEnabled());
+  const [winterChimesEnabled, setWinterChimesEnabled] = useState(() => AudioEngine.isWinterChimesEnabled());
   const [turnTimeLeft, setTurnTimeLeft] = useState(15);
   const [activityNotice, setActivityNotice] = useState<string | null>(null);
   const [autoMoveNotice, setAutoMoveNotice] = useState<{
@@ -1082,6 +1085,11 @@ function App() {
   const toggleMusic = () => {
     const enabled = AudioEngine.toggleMusic();
     setMusicEnabled(enabled);
+  };
+
+  const toggleWinterChimes = () => {
+    const enabled = AudioEngine.toggleWinterChimes();
+    setWinterChimesEnabled(enabled);
   };
 
   const toggleHaptic = () => {
@@ -3044,6 +3052,8 @@ function App() {
         onToggleSound={toggleSound}
         musicEnabled={musicEnabled}
         onToggleMusic={toggleMusic}
+        winterChimesEnabled={winterChimesEnabled}
+        onToggleWinterChimes={toggleWinterChimes}
         sfxVolume={sfxVolume}
         onVolumeChange={changeVolume}
         captureHints={captureHints}
