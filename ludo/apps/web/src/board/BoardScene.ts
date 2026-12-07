@@ -15,7 +15,9 @@ import {
   previewMoveOutcome,
   previewTokenDestination,
   resolveGameRules,
+  seatTotalProgress,
   teamOf,
+  type CaptureTag,
   type GameRules,
   type GameState,
   type PlayerIndex,
@@ -66,6 +68,8 @@ export type BoardSceneState = {
   compactPawns: boolean;
   rules?: GameRules;
   capturedSeats?: boolean[];
+  lastCapturedBy?: (number | null)[];
+  lastCaptureTag?: CaptureTag | null;
   boardTheme?: BoardThemeId;
   pawnSkin?: PawnSkinId;
   seasonalEdition?: SeasonalEditionId;
@@ -124,6 +128,7 @@ type Flight = {
   landed: boolean;
   goalFx: boolean;
   capture: CaptureFlight | null;
+  captureTag?: CaptureTag;
   finishAt: number;
   lastSegment: number;
   lastWakeMs?: number;
@@ -208,6 +213,7 @@ export class BoardScene {
   private pawnLayer = new Container();
   private fxLayer = new Container();
   private previewGraphic = new Graphics();
+  private previewTargetRing = new Graphics();
   private previewGhostSprite: Sprite | null = null;
   private previewGhostBaseY = 0;
   private previewGhostScaleX = 1;
@@ -420,7 +426,7 @@ export class BoardScene {
       return;
     }
 
-    this.startFlight(changes, next.tokens);
+    this.startFlight(changes, next.tokens, previous);
     this.renderNow();
   }
 
@@ -1170,6 +1176,11 @@ export class BoardScene {
     this.previewGraphic.eventMode = 'none';
     this.overlayLayer.addChild(this.previewGraphic);
 
+    this.previewTargetRing = new Graphics();
+    this.previewTargetRing.visible = false;
+    this.previewTargetRing.eventMode = 'none';
+    this.overlayLayer.addChild(this.previewTargetRing);
+
     this.previewGhostSprite = new Sprite(this.pawnTextures[0]);
     this.previewGhostSprite.anchor.set(0.5);
     this.previewGhostSprite.visible = false;
@@ -1462,6 +1473,8 @@ export class BoardScene {
         this.previewGraphic.clear();
         this.previewGraphic.visible = false;
       }
+      this.previewTargetRing.clear();
+      this.previewTargetRing.visible = false;
       if (this.previewGhostSprite) this.previewGhostSprite.visible = false;
       return;
     }
@@ -1469,6 +1482,7 @@ export class BoardScene {
     const cur = state.tokens[previewPawn.seat]?.[previewPawn.token];
     if (!cur) {
       this.previewGraphic.visible = false;
+      this.previewTargetRing.visible = false;
       if (this.previewGhostSprite) this.previewGhostSprite.visible = false;
       return;
     }
@@ -1501,6 +1515,7 @@ export class BoardScene {
     const dest = outcome?.destination ?? previewTokenDestination(cur, dice, state.rules);
     if (!dest) {
       this.previewGraphic.visible = false;
+      this.previewTargetRing.visible = false;
       if (this.previewGhostSprite) this.previewGhostSprite.visible = false;
       return;
     }
@@ -1633,6 +1648,24 @@ export class BoardScene {
     }
 
     g.visible = true;
+
+    const ring = this.previewTargetRing;
+    ring.clear();
+    ring.position.set(tx, ty);
+    const ringColor = isCapture
+      ? 0xff4d64
+      : isFortressBlocked
+        ? 0x38bdf8
+        : isGoal
+          ? 0xffe066
+          : isSafe
+            ? 0x4ade80
+            : this.currentSeasonalEdition === 'winter'
+              ? 0x8ad8ff
+              : 0xffd54f;
+    ring.circle(0, 0, 44).stroke({ width: 3.2, color: ringColor, alpha: 0.72 });
+    ring.circle(0, 0, 51).stroke({ width: 1.6, color: 0xffffff, alpha: 0.42 });
+    ring.visible = true;
   }
 
   private updateBadge(
@@ -1791,7 +1824,7 @@ export class BoardScene {
   /* Movement animation                                                  */
   /* ------------------------------------------------------------------ */
 
-  private startFlight(changes: Change[], targetTokens: BoardToken[][]): void {
+  private startFlight(changes: Change[], targetTokens: BoardToken[][], previousState?: BoardSceneState): void {
     const capturedChange = changes.find((c) => c.from.kind === 'path' && c.to.kind === 'base');
     const mover =
       changes.find((c) => c !== capturedChange && !(c.from.kind === 'path' && c.to.kind === 'base')) ??
@@ -1911,6 +1944,33 @@ export class BoardScene {
       this.trailGraphic.visible = false;
     }
 
+    const captureTag: CaptureTag | undefined = (() => {
+      if (!capture || !capturedChange) return undefined;
+      if (this.state?.lastCaptureTag === 'revenge' || this.state?.lastCaptureTag === 'bounty') {
+        return this.state.lastCaptureTag;
+      }
+      if (previousState?.lastCapturedBy?.[mover.seat] === capturedChange.seat) {
+        return 'revenge';
+      }
+      if (previousState?.tokens) {
+        const totals = ([0, 1, 2, 3] as const).map((s) => seatTotalProgress(previousState.tokens[s] || []));
+        const maxTotal = Math.max(...totals);
+        const oppTokens = previousState.tokens[capturedChange.seat] || [];
+        let oppMaxPath = -1;
+        for (const t of oppTokens) {
+          if (t.kind === 'path' && t.progress > oppMaxPath) oppMaxPath = t.progress;
+        }
+        if (
+          totals[capturedChange.seat] > 0 &&
+          totals[capturedChange.seat] === maxTotal &&
+          capturedChange.from.progress === oppMaxPath
+        ) {
+          return 'bounty';
+        }
+      }
+      return undefined;
+    })();
+
     this.flight = {
       seat: mover.seat,
       token: mover.token,
@@ -1926,6 +1986,7 @@ export class BoardScene {
       landed: false,
       goalFx: mode === 'goal',
       capture,
+      captureTag,
       finishAt: Math.max(moveDuration + settleMs + 40, captureEnd),
       lastSegment: 0,
       targetTokens,
@@ -2013,7 +2074,31 @@ export class BoardScene {
         this.spawnScorchEmblem(end.x, end.y);
         this.spawnArenaFlash(end.x, end.y, isWinter ? 0xd4f1ff : 0xffdf80);
         this.spawnParticles(end.x, end.y, isWinter ? 0x9be0ff : 0xffd34e, isWinter ? 18 : 16, isWinter ? 195 : 175);
-        this.spawnCallout(end.x, end.y - 30, 'CAPTURED!', isWinter ? 0x0c4a6e : 0xdc2626, isWinter ? 0xe0f2fe : 0xffffff);
+        const calloutText =
+          flight.captureTag === 'revenge'
+            ? 'REVENGE!'
+            : flight.captureTag === 'bounty'
+              ? 'LEADER BOUNTY!'
+              : 'CAPTURED!';
+        const calloutBg =
+          flight.captureTag === 'revenge'
+            ? 0xbe123c
+            : flight.captureTag === 'bounty'
+              ? isWinter
+                ? 0x0369a1
+                : 0xb45309
+              : isWinter
+                ? 0x0c4a6e
+                : 0xdc2626;
+        const calloutFg =
+          flight.captureTag === 'bounty'
+            ? isWinter
+              ? 0xe0f2fe
+              : 0xfef08a
+            : isWinter
+              ? 0xe0f2fe
+              : 0xffffff;
+        this.spawnCallout(end.x, end.y - 30, calloutText, calloutBg, calloutFg);
         if (!this.state?.reducedMotion && !prefersReducedMotion()) {
           this.captureImpulseMs = 115;
         }
@@ -2254,6 +2339,11 @@ export class BoardScene {
         this.previewGhostScaleY * pulseRatio
       );
     }
+    if (this.previewTargetRing.visible) {
+      const ringScale = reduced ? 1 : 0.94 + 0.14 * (0.5 + 0.5 * pulseSin);
+      this.previewTargetRing.scale.set(ringScale, ringScale);
+      this.previewTargetRing.alpha = reduced ? 0.78 : 0.55 + 0.35 * (0.5 + 0.5 * pulseSin);
+    }
     if (this.captureImpulseMs > 0 && !reduced) {
       this.captureImpulseMs = Math.max(0, this.captureImpulseMs - delta);
       const decay = this.captureImpulseMs / 115;
@@ -2346,11 +2436,12 @@ export class BoardScene {
       const list = state.tokens[seat] || [];
       return Math.min(4, list.filter((t) => t.kind === 'home' && t.progress >= 6).length);
     });
-    const key = `${this.currentBoardTheme}|${counts.join(',')}`;
+    const key = `${this.currentBoardTheme}|${this.currentSeasonalEdition}|${counts.join(',')}`;
     if (key === this.lastCenterProgressKey) return;
     this.lastCenterProgressKey = key;
 
     g.clear();
+    const isWinter = this.currentSeasonalEdition === 'winter';
     const x = CENTRE_RECT.x * 100;
     const y = CENTRE_RECT.y * 100;
     const size = CENTRE_RECT.w * 100;
@@ -2387,8 +2478,8 @@ export class BoardScene {
         const innerA = lerp(spec.c1, Math.max(0.36, innerStart));
         const innerB = lerp(spec.c2, Math.max(0.36, innerStart));
         g.poly([outerA.x, outerA.y, innerA.x, innerA.y, innerB.x, innerB.y, outerB.x, outerB.y]).fill({
-          color: 0xffdf7a,
-          alpha: 0.14 + count * 0.055,
+          color: isWinter ? 0xa4e2ff : 0xffdf7a,
+          alpha: 0.16 + count * 0.065,
         });
         if (count === 4) {
           g.poly([
@@ -2398,7 +2489,17 @@ export class BoardScene {
             outerA.y,
             outerB.x,
             outerB.y,
-          ]).stroke({ width: 3.5, color: 0xfff3b8, alpha: 0.82 });
+          ]).stroke({ width: 3.5, color: isWinter ? 0xdff5ff : 0xfff3b8, alpha: 0.88 });
+          // Crown diamond crest celebrating 4/4 finished triangle
+          const bx = cx + spec.dx * 82;
+          const by = cy + spec.dy * 82;
+          g.moveTo(bx, by - 9)
+            .lineTo(bx + 9, by)
+            .lineTo(bx, by + 9)
+            .lineTo(bx - 9, by)
+            .closePath()
+            .fill({ color: isWinter ? 0x8ad8ff : 0xffd54f, alpha: 0.96 })
+            .stroke({ width: 2, color: 0xffffff, alpha: 0.95 });
         }
       }
 
@@ -2412,8 +2513,8 @@ export class BoardScene {
           .lineTo(px, py + 6.5)
           .lineTo(px - 6.5, py)
           .closePath()
-          .fill({ color: lit ? 0xffd54f : 0x0e2744, alpha: lit ? 0.96 : 0.28 })
-          .stroke({ width: 1.8, color: lit ? 0xfff9e2 : 0xffffff, alpha: lit ? 0.92 : 0.42 });
+          .fill({ color: lit ? (isWinter ? 0x9fe4ff : 0xffd54f) : 0x0e2744, alpha: lit ? 0.96 : 0.28 })
+          .stroke({ width: 1.8, color: lit ? (isWinter ? 0xf0f9ff : 0xfff9e2) : 0xffffff, alpha: lit ? 0.94 : 0.42 });
       });
     });
   }

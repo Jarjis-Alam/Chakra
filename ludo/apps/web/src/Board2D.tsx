@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { GameRules } from '@ludo/game-engine';
+import type { CaptureTag, GameRules } from '@ludo/game-engine';
 import { BoardScene, type BoardSceneState } from './board/BoardScene';
 import type { BoardThemeId, PawnSkinId } from './board/palette';
 import type { BoardPlayer, BoardToken } from './board/types';
@@ -24,6 +24,8 @@ export interface Board2DProps {
   compactPawns?: boolean;
   rules?: GameRules;
   capturedSeats?: boolean[];
+  lastCapturedBy?: (number | null)[];
+  lastCaptureTag?: CaptureTag | null;
   boardTheme?: BoardThemeId;
   pawnSkin?: PawnSkinId;
   seasonalEdition?: SeasonalEditionId;
@@ -49,6 +51,8 @@ const toSceneState = (
   compactPawns: Boolean(props.compactPawns),
   rules: props.rules,
   capturedSeats: props.capturedSeats,
+  lastCapturedBy: props.lastCapturedBy,
+  lastCaptureTag: props.lastCaptureTag,
   boardTheme: props.boardTheme,
   pawnSkin: props.pawnSkin,
   seasonalEdition,
@@ -113,6 +117,7 @@ const Board2DComponent: React.FC<Board2DProps> = (props) => {
     status,
     props.players,
     props.tokens,
+    props.lastCaptureTag,
     props.currentPlayer,
     props.localSeat,
     props.actionSeat,

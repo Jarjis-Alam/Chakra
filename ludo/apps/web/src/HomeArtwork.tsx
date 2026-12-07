@@ -507,22 +507,22 @@ export const HomeScenicBackdrop: React.FC<{ boardTheme?: BoardThemeId }> = React
 
       {(boardTheme === 'midnight' || isWinter) && (
         <g className="home-midnight-stars" fill={isWinter ? '#FFFFFF' : '#FFE79A'}>
-          <circle cx="260" cy="112" r="2" opacity={isWinter ? 0.78 : 0.7} />
-          <circle cx="468" cy="84" r="1.6" opacity={isWinter ? 0.65 : 0.6} />
-          <circle cx="615" cy="148" r="1.8" opacity={isWinter ? 0.68 : 0.55} />
-          <circle cx="842" cy="130" r="1.9" opacity={isWinter ? 0.72 : 0.62} />
-          <circle cx="1010" cy="88" r="1.7" opacity={isWinter ? 0.75 : 0.68} />
-          <circle cx="1220" cy="122" r="2.1" opacity={isWinter ? 0.8 : 0.75} />
+          <circle className="home-twinkle t-1" cx="260" cy="112" r="2" opacity={isWinter ? 0.78 : 0.7} />
+          <circle className="home-twinkle t-2" cx="468" cy="84" r="1.6" opacity={isWinter ? 0.65 : 0.6} />
+          <circle className="home-twinkle t-3" cx="615" cy="148" r="1.8" opacity={isWinter ? 0.68 : 0.55} />
+          <circle className="home-twinkle t-4" cx="842" cy="130" r="1.9" opacity={isWinter ? 0.72 : 0.62} />
+          <circle className="home-twinkle t-1" cx="1010" cy="88" r="1.7" opacity={isWinter ? 0.75 : 0.68} />
+          <circle className="home-twinkle t-3" cx="1220" cy="122" r="2.1" opacity={isWinter ? 0.8 : 0.75} />
           {isWinter && (
             <>
-              <path d="M372 132 L374.5 125 L377 132 L384 134.5 L377 137 L374.5 144 L372 137 L365 134.5 Z" opacity="0.95" />
-              <path d="M1078 142 L1080.5 135 L1083 142 L1090 144.5 L1083 147 L1080.5 154 L1078 147 L1071 144.5 Z" opacity="0.95" />
-              <path d="M148 168 L150 162 L152 168 L158 170 L152 172 L150 178 L148 172 L142 170 Z" opacity="0.88" />
-              <path d="M1292 174 L1294 168 L1296 174 L1302 176 L1296 178 L1294 184 L1292 178 L1286 176 Z" opacity="0.88" />
-              <circle cx="94" cy="96" r="3" opacity="0.72" />
-              <circle cx="542" cy="108" r="2.6" opacity="0.65" />
-              <circle cx="912" cy="92" r="2.8" opacity="0.68" />
-              <circle cx="1356" cy="98" r="3" opacity="0.75" />
+              <path className="home-twinkle t-2" d="M372 132 L374.5 125 L377 132 L384 134.5 L377 137 L374.5 144 L372 137 L365 134.5 Z" opacity="0.95" />
+              <path className="home-twinkle t-4" d="M1078 142 L1080.5 135 L1083 142 L1090 144.5 L1083 147 L1080.5 154 L1078 147 L1071 144.5 Z" opacity="0.95" />
+              <path className="home-twinkle t-1" d="M148 168 L150 162 L152 168 L158 170 L152 172 L150 178 L148 172 L142 170 Z" opacity="0.88" />
+              <path className="home-twinkle t-3" d="M1292 174 L1294 168 L1296 174 L1302 176 L1296 178 L1294 184 L1292 178 L1286 176 Z" opacity="0.88" />
+              <circle className="home-twinkle t-2" cx="94" cy="96" r="3" opacity="0.72" />
+              <circle className="home-twinkle t-4" cx="542" cy="108" r="2.6" opacity="0.65" />
+              <circle className="home-twinkle t-1" cx="912" cy="92" r="2.8" opacity="0.68" />
+              <circle className="home-twinkle t-3" cx="1356" cy="98" r="3" opacity="0.75" />
             </>
           )}
         </g>
@@ -1139,14 +1139,24 @@ export const HomeCenterpieceIllustration: React.FC<{
         })}
         <circle r="80" fill={court.hub} stroke={court.hubStroke} strokeWidth="5" />
         {dieWaveKey > 0 && !reducedMotion && (
-          <circle
-            key={dieWaveKey}
-            className="hc-court-shockwave"
-            r="96"
-            fill="none"
-            stroke="#F5B92B"
-            strokeWidth="6"
-          />
+          <g key={dieWaveKey}>
+            <circle
+              className="hc-court-shockwave"
+              r="96"
+              fill="none"
+              stroke={isWinter ? '#9DE2FF' : '#F5B92B'}
+              strokeWidth="6"
+            />
+            {[0, 60, 120, 180, 240, 300].map((deg) => (
+              <polygon
+                key={deg}
+                className="hc-court-spark-ray"
+                points="0,-168 6,-152 0,-136 -6,-152"
+                fill={isWinter ? '#DCF4FF' : '#FFE885'}
+                transform={`rotate(${deg})`}
+              />
+            ))}
+          </g>
         )}
       </g>
 

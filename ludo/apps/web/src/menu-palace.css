@@ -1252,6 +1252,31 @@ dialog.palace-menu-modal-card::backdrop {
   flex-shrink: 0;
 }
 
+.palace-preview-tiles.is-quad {
+  grid-template-columns: repeat(2, 16px);
+  gap: 2.5px;
+  padding: 3px;
+}
+
+.palace-preview-tiles.is-quad .palace-preview-cell {
+  width: 16px;
+  height: 16px;
+  font-size: 0.6rem;
+}
+
+.palace-preview-pawns-pair {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.palace-preview-pawn.is-secondary {
+  width: 22px;
+  height: 28px;
+  opacity: 0.94;
+}
+
 .palace-preview-cell {
   width: 22px;
   height: 22px;

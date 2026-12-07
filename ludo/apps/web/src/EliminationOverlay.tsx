@@ -1,4 +1,5 @@
 import React from 'react';
+import type { CaptureTag } from '@ludo/game-engine';
 import { VictoryMughalPawnSvg } from './VictoryArtwork';
 import { useSeasonalTheme } from './seasonalTheme';
 
@@ -7,6 +8,7 @@ export interface EliminationEvent {
   attackerColor: string;
   victimColor: string;
   victimName?: string;
+  captureTag?: CaptureTag;
 }
 
 interface EliminationOverlayProps {
@@ -26,68 +28,109 @@ const SEAT_LABELS: Record<SeatKey, string> = {
 const normalizeSeatColor = (color: string): SeatKey =>
   color === 'green' || color === 'yellow' || color === 'blue' ? color : 'red';
 
-/** Top 5-petal Mughal lotus perched atop the Crimson "Pawn Eliminated!" cartouche. */
-const ElimBannerLotusSvg: React.FC = () => (
-  <svg className="elim-banner-lotus" viewBox="0 0 88 46" fill="none" aria-hidden="true">
-    <path d="M22 40 C10 29 4 24 7 18 C16 17 25 24 29 38 Z" fill="#F2B83B" stroke="#081629" strokeWidth="1.5" />
-    <path d="M66 40 C78 29 84 24 81 18 C72 17 63 24 59 38 Z" fill="#F2B83B" stroke="#081629" strokeWidth="1.5" />
-    <path d="M32 39 C20 25 18 13 25 8 C34 12 40 24 39 38 Z" fill="#EE5A38" stroke="#FFE599" strokeWidth="1.4" />
-    <path d="M56 39 C68 25 70 13 63 8 C54 12 48 24 49 38 Z" fill="#EE5A38" stroke="#FFE599" strokeWidth="1.4" />
-    <path d="M44 2 C34 15 34 30 44 40 C54 30 54 15 44 2 Z" fill="#E33E2B" stroke="#FFE8A6" strokeWidth="1.7" />
-    <path d="M44 10 C39 19 39 28 44 35 C49 28 49 19 44 10 Z" fill="#FAD058" opacity="0.88" />
-    <path d="M44 33 L50 39 L44 45 L38 39 Z" fill="#3CC5CC" stroke="#FFE599" strokeWidth="1.3" />
-  </svg>
-);
+/** Top 5-petal Mughal lotus OR Revenge crossed-blades OR Leader Bounty crown atop the cartouche. */
+const ElimBannerLotusSvg: React.FC<{ captureTag?: CaptureTag }> = ({ captureTag }) => {
+  if (captureTag === 'revenge') {
+    return (
+      <svg className="elim-banner-lotus elim-crest-revenge" viewBox="0 0 88 48" fill="none" aria-hidden="true">
+        <path d="M20 40 L58 8 L64 13 L26 44 Z" fill="#FFE8EE" stroke="#881337" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M68 40 L30 8 L24 13 L62 44 Z" fill="#FFE8EE" stroke="#881337" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M18 35 L28 43 M70 35 L60 43" stroke="#FB7185" strokeWidth="3" strokeLinecap="round" />
+        <path d="M44 16 L51 24 L44 32 L37 24 Z" fill="#F43F5E" stroke="#FFE4E6" strokeWidth="1.5" />
+      </svg>
+    );
+  }
+  if (captureTag === 'bounty') {
+    return (
+      <svg className="elim-banner-lotus elim-crest-bounty" viewBox="0 0 88 48" fill="none" aria-hidden="true">
+        <path
+          d="M16 38 L12 16 L30 26 L44 8 L58 26 L76 16 L72 38 Z"
+          fill="#FFD859"
+          stroke="#451A03"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <rect x="18" y="38" width="52" height="6" rx="2.5" fill="#F59E0B" stroke="#451A03" strokeWidth="1.4" />
+        <circle cx="44" cy="24" r="4.2" fill="#38BDF8" stroke="#FFFBEB" strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="elim-banner-lotus" viewBox="0 0 88 46" fill="none" aria-hidden="true">
+      <path d="M22 40 C10 29 4 24 7 18 C16 17 25 24 29 38 Z" fill="#F2B83B" stroke="#081629" strokeWidth="1.5" />
+      <path d="M66 40 C78 29 84 24 81 18 C72 17 63 24 59 38 Z" fill="#F2B83B" stroke="#081629" strokeWidth="1.5" />
+      <path d="M32 39 C20 25 18 13 25 8 C34 12 40 24 39 38 Z" fill="#EE5A38" stroke="#FFE599" strokeWidth="1.4" />
+      <path d="M56 39 C68 25 70 13 63 8 C54 12 48 24 49 38 Z" fill="#EE5A38" stroke="#FFE599" strokeWidth="1.4" />
+      <path d="M44 2 C34 15 34 30 44 40 C54 30 54 15 44 2 Z" fill="#E33E2B" stroke="#FFE8A6" strokeWidth="1.7" />
+      <path d="M44 10 C39 19 39 28 44 35 C49 28 49 19 44 10 Z" fill="#FAD058" opacity="0.88" />
+      <path d="M44 33 L50 39 L44 45 L38 39 Z" fill="#3CC5CC" stroke="#FFE599" strokeWidth="1.3" />
+    </svg>
+  );
+};
 
-/** Crimson & gold Mughal plaque backdrop with jade-turquoise side diamond gems. */
-const ElimBannerCartoucheSvg: React.FC<{ isWinter?: boolean }> = ({ isWinter = false }) => (
-  <svg
-    className="elim-banner-svg"
-    viewBox="0 0 420 76"
-    preserveAspectRatio="none"
-    fill="none"
-    aria-hidden="true"
-  >
-    <defs>
-      <linearGradient id="elimPlaqueGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor={isWinter ? '#8E2032' : '#9D1622'} />
-        <stop offset="52%" stopColor={isWinter ? '#6E1324' : '#7A0C16'} />
-        <stop offset="100%" stopColor={isWinter ? '#4C0A18' : '#56060D'} />
-      </linearGradient>
-      <linearGradient id="elimPlaqueGold" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stopColor={isWinter ? '#BFE2FF' : '#E4A939'} />
-        <stop offset="50%" stopColor="#FFE99E" />
-        <stop offset="100%" stopColor={isWinter ? '#BFE2FF' : '#E4A939'} />
-      </linearGradient>
-    </defs>
-    {/* Scalloped bracketed cartouche wings */}
-    <path
-      d="M40 8 H380 C385 19 396 24 408 26 V50 C396 52 385 57 380 68 H40 C35 57 24 52 12 50 V26 C24 24 35 19 40 8 Z"
-      fill="url(#elimPlaqueGrad)"
-      stroke="url(#elimPlaqueGold)"
-      strokeWidth="3.2"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M44 14 H376 C380 22 389 27 400 29 V47 C389 49 380 54 376 62 H44 C40 54 31 49 20 47 V29 C31 27 40 22 44 14 Z"
-      stroke={isWinter ? '#BCE1FF' : '#FFD977'}
-      strokeOpacity="0.48"
-      strokeWidth="1.1"
-      strokeLinejoin="round"
-    />
-    {isWinter && (
-      <g>
-        <path d="M46 9 C78 3 114 4 148 9 C114 10 78 10 46 9 Z" fill="#F4FAFF" stroke="#8BBAEA" strokeWidth="1" />
-        <path d="M272 9 C306 4 342 3 374 9 C342 10 306 10 272 9 Z" fill="#F4FAFF" stroke="#8BBAEA" strokeWidth="1" />
-      </g>
-    )}
-    {/* Left & right turquoise-jade Mughal wingtip diamonds */}
-    <path d="M22 28 L34 38 L22 48 L10 38 Z" fill={isWinter ? '#66C7E8' : '#32B2C2'} stroke="#FFE28F" strokeWidth="2.2" />
-    <path d="M398 28 L410 38 L398 48 L386 38 Z" fill={isWinter ? '#66C7E8' : '#32B2C2'} stroke="#FFE28F" strokeWidth="2.2" />
-    <circle cx="44" cy="38" r="2.6" fill="#FFE084" />
-    <circle cx="376" cy="38" r="2.6" fill="#FFE084" />
-  </svg>
-);
+/** Mughal plaque backdrop with custom gradient & side gems for standard, Revenge, and Bounty captures. */
+const ElimBannerCartoucheSvg: React.FC<{ isWinter?: boolean; captureTag?: CaptureTag }> = ({
+  isWinter = false,
+  captureTag,
+}) => {
+  const isRevenge = captureTag === 'revenge';
+  const isBounty = captureTag === 'bounty';
+  const gTop = isRevenge ? '#9F1239' : isBounty ? '#1E3A5F' : isWinter ? '#8E2032' : '#9D1622';
+  const gMid = isRevenge ? '#7E0E2E' : isBounty ? '#112540' : isWinter ? '#6E1324' : '#7A0C16';
+  const gBot = isRevenge ? '#4C0519' : isBounty ? '#071426' : isWinter ? '#4C0A18' : '#56060D';
+  const rimEdge = isRevenge ? '#FDA4AF' : isBounty ? '#F59E0B' : isWinter ? '#BFE2FF' : '#E4A939';
+  const gemColor = isRevenge ? '#F43F5E' : isBounty ? '#FFD34E' : isWinter ? '#66C7E8' : '#32B2C2';
+  const uid = isRevenge ? 'rev' : isBounty ? 'bty' : isWinter ? 'win' : 'cls';
+
+  return (
+    <svg
+      className="elim-banner-svg"
+      viewBox="0 0 420 76"
+      preserveAspectRatio="none"
+      fill="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`elimPlaqueGrad-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={gTop} />
+          <stop offset="52%" stopColor={gMid} />
+          <stop offset="100%" stopColor={gBot} />
+        </linearGradient>
+        <linearGradient id={`elimPlaqueGold-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor={rimEdge} />
+          <stop offset="50%" stopColor="#FFF0B8" />
+          <stop offset="100%" stopColor={rimEdge} />
+        </linearGradient>
+      </defs>
+      {/* Scalloped bracketed cartouche wings */}
+      <path
+        d="M40 8 H380 C385 19 396 24 408 26 V50 C396 52 385 57 380 68 H40 C35 57 24 52 12 50 V26 C24 24 35 19 40 8 Z"
+        fill={`url(#elimPlaqueGrad-${uid})`}
+        stroke={`url(#elimPlaqueGold-${uid})`}
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M44 14 H376 C380 22 389 27 400 29 V47 C389 49 380 54 376 62 H44 C40 54 31 49 20 47 V29 C31 27 40 22 44 14 Z"
+        stroke={isRevenge ? '#FECDD3' : isBounty ? '#FDE047' : isWinter ? '#BCE1FF' : '#FFD977'}
+        strokeOpacity="0.54"
+        strokeWidth="1.1"
+        strokeLinejoin="round"
+      />
+      {isWinter && (
+        <g>
+          <path d="M46 9 C78 3 114 4 148 9 C114 10 78 10 46 9 Z" fill="#F4FAFF" stroke="#8BBAEA" strokeWidth="1" />
+          <path d="M272 9 C306 4 342 3 374 9 C342 10 306 10 272 9 Z" fill="#F4FAFF" stroke="#8BBAEA" strokeWidth="1" />
+        </g>
+      )}
+      {/* Left & right wingtip diamonds */}
+      <path d="M22 28 L34 38 L22 48 L10 38 Z" fill={gemColor} stroke="#FFE28F" strokeWidth="2.2" />
+      <path d="M398 28 L410 38 L398 48 L386 38 Z" fill={gemColor} stroke="#FFE28F" strokeWidth="2.2" />
+      <circle cx="44" cy="38" r="2.6" fill="#FFE084" />
+      <circle cx="376" cy="38" r="2.6" fill="#FFE084" />
+    </svg>
+  );
+};
 
 /** Curved motion swooshes, golden impact burst, dashed arc trail & home projection beam. */
 const ElimTrajectoryArtworkSvg: React.FC<{ victimColor: SeatKey; id: number; isWinter?: boolean }> = ({
@@ -178,10 +221,22 @@ export const EliminationOverlay: React.FC<EliminationOverlayProps> = ({
   const attackerKey = normalizeSeatColor(event.attackerColor);
   const victimKey = normalizeSeatColor(event.victimColor);
   const victimLabel = SEAT_LABELS[victimKey];
+  const tagClass =
+    event.captureTag === 'revenge'
+      ? 'is-revenge'
+      : event.captureTag === 'bounty'
+        ? 'is-bounty'
+        : '';
+  const bannerTitle =
+    event.captureTag === 'revenge'
+      ? 'Revenge!'
+      : event.captureTag === 'bounty'
+        ? 'Leader Bounty!'
+        : 'Pawn Eliminated!';
 
   return (
     <div
-      className={`elim-overlay ${reducedMotion ? 'elim-reduced' : ''}`}
+      className={`elim-overlay ${tagClass} ${reducedMotion ? 'elim-reduced' : ''}`}
       role="status"
       aria-live="assertive"
       aria-label={
@@ -264,13 +319,25 @@ export const EliminationOverlay: React.FC<EliminationOverlayProps> = ({
 
         {/* Mughal lotus-crowned crimson cartouche + gold-rimmed Home subtitle pill */}
         <div className="elim-caption">
-          <ElimBannerLotusSvg />
+          <ElimBannerLotusSvg captureTag={event.captureTag} />
           <div className="elim-banner">
-            <ElimBannerCartoucheSvg isWinter={isWinter} />
-            <span className="elim-banner-text">Pawn Eliminated!</span>
+            <ElimBannerCartoucheSvg isWinter={isWinter} captureTag={event.captureTag} />
+            <span className="elim-banner-text">{bannerTitle}</span>
           </div>
           <p className="elim-sub">
-            <span className={`elim-victim-color victim-${victimKey}`}>{victimLabel}</span> pawn has been sent back to Home.
+            {event.captureTag === 'revenge' ? (
+              <>
+                Settled the score against <span className={`elim-victim-color victim-${victimKey}`}>{event.victimName || victimLabel}</span>!
+              </>
+            ) : event.captureTag === 'bounty' ? (
+              <>
+                Knocked down leader <span className={`elim-victim-color victim-${victimKey}`}>{event.victimName || victimLabel}</span>&apos;s furthest pawn!
+              </>
+            ) : (
+              <>
+                <span className={`elim-victim-color victim-${victimKey}`}>{victimLabel}</span> pawn has been sent back to Home.
+              </>
+            )}
           </p>
         </div>
       </div>

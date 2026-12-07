@@ -260,4 +260,68 @@ describe('house rules and AI bot engine helpers', () => {
     const hunterChoice = chooseBotMove(pity, 0, 6, 'hunter');
     expect([0, 1, 2, 3]).toContain(hunterChoice);
   });
+
+  it('tracks lastCapturedBy and emits REVENGE! and LEADER BOUNTY! capture tags', () => {
+    // 1. Leader Bounty: Green (seat 1) leads in progress and Red knocks down Green's furthest pawn.
+    //    Green pawn 0 at progress 28 (abs 41) & pawn 1 at progress 2 (abs 15); Red at progress 40 (will move 1 -> abs 41).
+    let s = startGame(initialState(makePlayers(2), 0, 30_000));
+    s = {
+      ...s,
+      currentPlayer: 0 as const,
+      dice: 1,
+      tokens: [
+        [{ kind: 'path', progress: 40 }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }], // total = 41
+        [{ kind: 'path', progress: 28 }, { kind: 'path', progress: 15 }, { kind: 'base' }, { kind: 'base' }], // total = 29 + 16 = 45 (leader!)
+        [],
+        [],
+      ],
+    };
+    const bountyCap = moveToken(s, 0, 0, 1);
+    expect(bountyCap.captured).toBe(true);
+    expect(bountyCap.isBounty).toBe(true);
+    expect(bountyCap.captureTag).toBe('bounty');
+    expect(bountyCap.state.lastCapturedBy?.[1]).toBe(0);
+    expect(bountyCap.state.lastNotice?.captureTag).toBe('bounty');
+    expect(bountyCap.state.lastNotice?.message).toContain('LEADER BOUNTY!');
+
+    // 2. Trailing pawn capture when Green is NOT the leader or trailing pawn isn't furthest -> standard CAPTURED (no bounty)
+    const nonLeaderState = {
+      ...bountyCap.state,
+      currentPlayer: 0 as const,
+      dice: 1,
+      lastCapturedBy: [null, null, null, null],
+      tokens: [
+        [{ kind: 'path', progress: 27 }, { kind: 'home', progress: 6 }, { kind: 'base' }, { kind: 'base' }], // Red leads (57 + 28 = 85)
+        [{ kind: 'path', progress: 15 }, { kind: 'path', progress: 30 }, { kind: 'base' }, { kind: 'base' }], // Green trails, abs 28 is trailing pawn
+        [],
+        [],
+      ],
+    };
+    const plainCap = moveToken(nonLeaderState, 0, 0, 1);
+    expect(plainCap.captured).toBe(true);
+    expect(plainCap.captureTag).toBeUndefined();
+    expect(plainCap.state.lastCapturedBy?.[1]).toBe(0);
+
+    // 3. Revenge: Now Green (lastCapturedBy[1] === 0) captures Red back!
+    //    Green pawn at progress 27 -> abs (13+27)=40; rolls 2 -> abs 42. Red pawn at progress 42 (abs 42).
+    const revengeReady = {
+      ...plainCap.state,
+      currentPlayer: 1 as const,
+      dice: 2,
+      tokens: [
+        [{ kind: 'path', progress: 42 }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }],
+        [{ kind: 'path', progress: 27 }, { kind: 'base' }, { kind: 'base' }, { kind: 'base' }],
+        [],
+        [],
+      ],
+    };
+    const revCap = moveToken(revengeReady, 1, 0, 2);
+    expect(revCap.captured).toBe(true);
+    expect(revCap.isRevenge).toBe(true);
+    expect(revCap.captureTag).toBe('revenge');
+    expect(revCap.state.lastCapturedBy?.[1]).toBeNull(); // Green's grudge settled!
+    expect(revCap.state.lastCapturedBy?.[0]).toBe(1);    // Red is now marked as last captured by Green!
+    expect(revCap.state.lastNotice?.captureTag).toBe('revenge');
+    expect(revCap.state.lastNotice?.message).toContain('REVENGE!');
+  });
 });

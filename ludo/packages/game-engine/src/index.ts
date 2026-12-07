@@ -16,6 +16,8 @@ export type Player = {
   avatarId?: string;
 };
 
+export type CaptureTag = 'revenge' | 'bounty';
+
 export type TurnNotice = {
   type: 'timeout' | 'auto_pass' | 'three_sixes' | 'extra_turn' | 'podium_finish' | 'auto_move' | 'blitz_end' | 'pity_six';
   message: string;
@@ -23,6 +25,8 @@ export type TurnNotice = {
   playerName?: string;
   dice?: number;
   autoReason?: 'single' | 'timeout';
+  captureTag?: CaptureTag;
+  capturedSeat?: PlayerIndex;
   timestamp: number;
 };
 
@@ -134,6 +138,8 @@ export type GameState = {
   rules?: GameRules;
   /** Per-seat flag set true once that seat captures an opponent pawn. */
   capturedSeats?: boolean[];
+  /** Per-seat index indicating which opponent seat most recently captured one of their pawns. */
+  lastCapturedBy?: (PlayerIndex | null)[];
   /** Blitz mode scores by seat. */
   scores?: number[];
   /** Epoch ms deadline for Royal Blitz matches. */
@@ -180,6 +186,15 @@ export function effectiveActionSeat(state: GameState, seat: PlayerIndex): Player
     return partner;
   }
   return seat;
+}
+
+export function seatTotalProgress(tokens: TokenPosition[]): number {
+  let total = 0;
+  for (const pos of tokens) {
+    if (pos.kind === 'path') total += pos.progress + 1;
+    else if (pos.kind === 'home') total += MAX_PATH_PROGRESS + 1 + pos.progress;
+  }
+  return total;
 }
 
 export function isPlayerFinished(tokens: TokenPosition[]): boolean {
@@ -427,7 +442,19 @@ export function moveToken(
   token: number,
   dice: number,
   now = Date.now()
-): { state: GameState; captured: boolean; capturedSeat?: PlayerIndex; winner: boolean; finished: boolean; pawnReachedHome: boolean; rank?: number; actedSeat?: PlayerIndex } {
+): {
+  state: GameState;
+  captured: boolean;
+  capturedSeat?: PlayerIndex;
+  isRevenge?: boolean;
+  isBounty?: boolean;
+  captureTag?: CaptureTag;
+  winner: boolean;
+  finished: boolean;
+  pawnReachedHome: boolean;
+  rank?: number;
+  actedSeat?: PlayerIndex;
+} {
   const rules = resolveGameRules(state.rules);
   if (state.status !== 'playing' || state.currentPlayer !== player) throw new Error('not your turn');
   if (state.rankings && state.rankings.includes(player) && effectiveActionSeat(state, player) === player) {
@@ -461,6 +488,13 @@ export function moveToken(
 
   let captured = false;
   let capturedSeat: PlayerIndex | undefined;
+  let isRevenge = false;
+  let isBounty = false;
+  const capturedOpponents: PlayerIndex[] = [];
+  const preMoveSeatProgress = ([0, 1, 2, 3] as const).map((s) =>
+    seatTotalProgress(state.tokens[s] || [])
+  );
+  const maxOverallProgress = Math.max(...preMoveSeatProgress);
   const landed = next[actionSeat][token];
   if (landed.kind === 'path') {
     const destCell = absoluteCell(actionSeat, landed.progress);
@@ -473,17 +507,36 @@ export function moveToken(
         if (rules.pairFortress && isCellFortressForDefender({ ...state, tokens: state.tokens }, opponent, destCell)) {
           continue;
         }
+        const preOppTokens = state.tokens[opponent] || [];
+        let oppFurthestPath = -1;
+        for (const tPos of preOppTokens) {
+          if (tPos.kind === 'path' && tPos.progress > oppFurthestPath) {
+            oppFurthestPath = tPos.progress;
+          }
+        }
+        const oppIsLeader =
+          preMoveSeatProgress[opponent] > 0 && preMoveSeatProgress[opponent] === maxOverallProgress;
+
         for (let i = 0; i < oppTokens.length; i++) {
           const tokenPos = oppTokens[i];
           if (tokenPos.kind === 'path' && absoluteCell(opponent, tokenPos.progress) === destCell) {
+            const capturedProgress = tokenPos.progress;
             oppTokens[i] = { kind: 'base' };
             captured = true;
             if (capturedSeat === undefined) capturedSeat = opponent;
+            if (!capturedOpponents.includes(opponent)) capturedOpponents.push(opponent);
+            if (state.lastCapturedBy?.[actionSeat] === opponent) {
+              isRevenge = true;
+            }
+            if (oppIsLeader && capturedProgress === oppFurthestPath) {
+              isBounty = true;
+            }
           }
         }
       }
     }
   }
+  const captureTag: CaptureTag | undefined = isRevenge ? 'revenge' : isBounty ? 'bounty' : undefined;
 
   const playerFinished = isPlayerFinished(next[actionSeat]);
   const updatedRankings = [...(state.rankings || [])];
@@ -613,19 +666,33 @@ export function moveToken(
     } else if (captured && dice === 6) {
       notice = {
         type: 'extra_turn',
-        message: `Captured opponent and rolled 6! Extra turn awarded.`,
+        message:
+          captureTag === 'revenge'
+            ? `REVENGE! Captured ${state.players.find((p) => p.seat === capturedSeat)?.name || 'opponent'} & rolled 6! Extra turn awarded.`
+            : captureTag === 'bounty'
+              ? `LEADER BOUNTY! Knocked down leader & rolled 6! Extra turn awarded.`
+              : `Captured opponent and rolled 6! Extra turn awarded.`,
         seat: player,
         playerName,
         dice,
+        ...(captureTag ? { captureTag } : {}),
+        ...(capturedSeat !== undefined ? { capturedSeat } : {}),
         timestamp: now,
       };
     } else if (captured) {
       notice = {
         type: 'extra_turn',
-        message: `Captured an opponent token! Bonus turn awarded.`,
+        message:
+          captureTag === 'revenge'
+            ? `REVENGE! Settled the score — Bonus turn awarded.`
+            : captureTag === 'bounty'
+              ? `LEADER BOUNTY! Knocked down leader's furthest pawn! Bonus turn.`
+              : `Captured an opponent token! Bonus turn awarded.`,
         seat: player,
         playerName,
         dice,
+        ...(captureTag ? { captureTag } : {}),
+        ...(capturedSeat !== undefined ? { capturedSeat } : {}),
         timestamp: now,
       };
     } else {
@@ -646,6 +713,19 @@ export function moveToken(
     nextCapturedSeats[actionSeat] = true;
   }
 
+  const nextLastCapturedBy: (PlayerIndex | null)[] = [
+    ...(state.lastCapturedBy ?? [null, null, null, null]),
+  ];
+  while (nextLastCapturedBy.length < 4) nextLastCapturedBy.push(null);
+  if (captured) {
+    if (isRevenge) {
+      nextLastCapturedBy[actionSeat] = null;
+    }
+    for (const opp of capturedOpponents) {
+      nextLastCapturedBy[opp] = actionSeat;
+    }
+  }
+
   return {
     state: {
       ...state,
@@ -657,6 +737,7 @@ export function moveToken(
       winner: matchWinner,
       rankings: updatedRankings,
       capturedSeats: nextCapturedSeats,
+      ...(captured || state.lastCapturedBy ? { lastCapturedBy: nextLastCapturedBy } : {}),
       ...(nextScores ? { scores: nextScores } : {}),
       ...(rules.mode === 'team' ? { winningTeam: winningTeam ?? null } : {}),
       version: state.version + 1,
@@ -665,6 +746,9 @@ export function moveToken(
     },
     captured,
     capturedSeat,
+    ...(isRevenge ? { isRevenge: true } : {}),
+    ...(isBounty ? { isBounty: true } : {}),
+    ...(captureTag ? { captureTag } : {}),
     winner: isMatchFinished,
     finished: justFinished,
     pawnReachedHome,

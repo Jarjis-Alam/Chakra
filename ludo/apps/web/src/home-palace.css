@@ -1023,6 +1023,32 @@ main.rv-home::after {
   animation: hcShockwaveExpand 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes hcSparkRayBurst {
+  0% { opacity: 0.95; transform: scale(0.7); }
+  100% { opacity: 0; transform: scale(2.15); }
+}
+
+.home-centerpiece-svg .hc-court-spark-ray {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hcSparkRayBurst 0.56s ease-out forwards;
+}
+
+@keyframes homeStarTwinkle {
+  0%, 100% { opacity: 0.42; transform: scale(0.88); }
+  50% { opacity: 1; transform: scale(1.16); }
+}
+
+.home-midnight-stars .home-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: homeStarTwinkle 3.8s ease-in-out infinite;
+}
+
+.home-midnight-stars .home-twinkle.t-2 { animation-duration: 4.6s; animation-delay: -1.1s; }
+.home-midnight-stars .home-twinkle.t-3 { animation-duration: 5.2s; animation-delay: -2.4s; }
+.home-midnight-stars .home-twinkle.t-4 { animation-duration: 4.1s; animation-delay: -3.2s; }
+
 /* Compact Live Chamber Switcher under Hero Centerpiece */
 .home-chamber-strip {
   position: relative;
@@ -1338,7 +1364,8 @@ main.rv-home.reduced-motion *::after {
 @media (prefers-reduced-motion: reduce) {
   .home-quest-dot,
   .home-quest-dot::after,
-  .home-cta-create::after {
+  .home-cta-create::after,
+  .home-midnight-stars .home-twinkle {
     animation: none !important;
   }
 }

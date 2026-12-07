@@ -1295,3 +1295,25 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
     0 0 16px rgba(148, 212, 255, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
+
+/* Frost-trimmed 3D tilt plinth, vault preview, and turn progress glow */
+:root[data-seasonal-theme='winter'] .board-table-3d-skirt {
+  background: linear-gradient(180deg, #4b8ec2 0%, #1d4978 54%, #0b223d 100%);
+  border-color: #0e2744;
+  border-top-color: #dff3ff;
+  box-shadow: 0 14px 30px rgba(4, 14, 34, 0.8), 0 0 18px rgba(124, 204, 255, 0.28);
+}
+
+:root[data-seasonal-theme='winter'] .palace-live-preview.is-winter-vault {
+  border-color: rgba(176, 224, 255, 0.72);
+  background: linear-gradient(135deg, rgba(24, 62, 114, 0.88), rgba(10, 29, 58, 0.95));
+  box-shadow: inset 0 1px 0 rgba(235, 248, 255, 0.36);
+}
+
+:root[data-seasonal-theme='winter'] .palace-live-preview.is-winter-vault .palace-preview-kicker {
+  color: #bae6fd;
+}
+
+:root[data-seasonal-theme='winter'] .match-palace-screen .turn-indicator-bar-container.my-turn-glow .turn-progress-fill {
+  box-shadow: 0 0 8px rgba(144, 220, 255, 0.55);
+}

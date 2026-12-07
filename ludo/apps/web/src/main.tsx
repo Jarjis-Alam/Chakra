@@ -19,6 +19,7 @@ import {
   teamOf,
   TURN_DURATION_OPTIONS,
   type BotDifficulty,
+  type CaptureTag,
   type GameMode,
   type GameRules,
   type GameState,
@@ -231,6 +232,8 @@ type LastNotice = {
   timestamp: number;
   dice?: number;
   autoReason?: 'single' | 'timeout';
+  captureTag?: CaptureTag;
+  capturedSeat?: number;
 };
 
 type Snapshot = {
@@ -247,6 +250,7 @@ type Snapshot = {
   turnDurationMs?: number;
   rules?: GameRules;
   capturedSeats?: boolean[];
+  lastCapturedBy?: (number | null)[];
   scores?: number[];
   blitzEndsAt?: number | null;
   deadRolls?: number[];
@@ -419,6 +423,8 @@ const PlayerTelemetryCard = React.memo<{
   turnTimeLeft: number;
   turnMaxSeconds: number;
   reaction?: TableReaction | null;
+  captor?: ClientPlayer | null;
+  isRevengeTarget?: boolean;
 }>(({
   player,
   isLocal,
@@ -428,6 +434,8 @@ const PlayerTelemetryCard = React.memo<{
   turnTimeLeft,
   turnMaxSeconds,
   reaction,
+  captor,
+  isRevengeTarget = false,
 }) => {
     const finishedCount = tokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
     const isUrgent = isActiveTurn && turnTimeLeft <= 5 && turnTimeLeft > 0;
@@ -437,7 +445,7 @@ const PlayerTelemetryCard = React.memo<{
       <div
         data-seat-color={player.color}
         className={`player-hud-card winter-cap-host ${isActiveTurn ? 'active-turn' : ''} ${isUrgent ? 'urgent-border' : ''
-          } ${!player.connected ? 'player-disconnected' : ''}`}
+          } ${isRevengeTarget ? 'is-revenge-target' : ''} ${!player.connected ? 'player-disconnected' : ''}`}
       >
         <WinterSnowCap variant="bar" />
         <WinterFrostWatermark className="hud-frost-watermark" />
@@ -486,6 +494,17 @@ const PlayerTelemetryCard = React.memo<{
                   );
                 })}
               </span>
+              {captor && (
+                <span
+                  className="hud-revenge-badge"
+                  data-captor-seat={captor.seat}
+                  data-captor-color={captor.color}
+                  title={`${player.name} was last captured by ${captor.name} — capture ${captor.name} back for REVENGE!`}
+                >
+                  <span className="revenge-dot" aria-hidden="true" />
+                  <span>⚔ {captor.name}</span>
+                </span>
+              )}
               {!player.connected && (
                 <span className="conn-status-reconnecting">OFFLINE</span>
               )}
@@ -612,6 +631,7 @@ interface MobilePlayerRibbonProps {
   expanded: boolean;
   onToggleExpanded: () => void;
   seatReactions?: Record<number, TableReaction | undefined>;
+  lastCapturedBy?: (number | null)[];
 }
 
 const MobilePlayerRibbon = React.memo<MobilePlayerRibbonProps>(({
@@ -624,6 +644,7 @@ const MobilePlayerRibbon = React.memo<MobilePlayerRibbonProps>(({
   expanded,
   onToggleExpanded,
   seatReactions = {},
+  lastCapturedBy,
 }) => {
   return (
     <div
@@ -638,14 +659,18 @@ const MobilePlayerRibbon = React.memo<MobilePlayerRibbonProps>(({
         const isLocal = p.seat === localSeat;
         const isUrgent = isActive && turnTimeLeft <= 5 && turnTimeLeft > 0;
         const reaction = seatReactions[p.seat];
+        const captorSeat = lastCapturedBy?.[p.seat] ?? null;
+        const captor = captorSeat !== null ? players.find((pl) => pl.seat === captorSeat) : undefined;
+        const isRevengeTarget = currentPlayer === localSeat && localSeat >= 0 && lastCapturedBy?.[localSeat] === p.seat;
         const turnProgress = turnTimeLeft / Math.max(1, turnMaxSeconds);
 
         return (
           <div
             key={p.id}
             data-seat-color={p.color}
-            className={`master-player-card winter-cap-host ${isActive ? 'card-active-glow' : ''} ${!p.connected ? 'chip-offline' : ''
-              }`}
+            className={`master-player-card winter-cap-host ${isActive ? 'card-active-glow' : ''} ${
+              isRevengeTarget ? 'is-revenge-target' : ''
+            } ${!p.connected ? 'chip-offline' : ''}`}
           >
             <WinterSnowCap variant="bar" />
             <WinterFrostWatermark className="mobile-card-frost-watermark" />
@@ -689,6 +714,16 @@ const MobilePlayerRibbon = React.memo<MobilePlayerRibbonProps>(({
                     );
                   })}
                 </div>
+                {captor && (
+                  <span
+                    className="mobile-revenge-pip"
+                    data-captor-seat={captor.seat}
+                    data-captor-color={captor.color}
+                    title={`${p.name} was last captured by ${captor.name}`}
+                  >
+                    ⚔ {captor.name}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -1452,6 +1487,7 @@ function App() {
       token: number;
       captured: boolean;
       capturedSeat?: number;
+      captureTag?: CaptureTag;
       winner: boolean;
       finished: boolean;
       pawnReachedHome: boolean;
@@ -1480,15 +1516,22 @@ function App() {
           attackerColor: pColor || 'red',
           victimColor: victim?.color || fallbackVictim?.color || 'blue',
           victimName: victim?.name,
+          captureTag: data.captureTag,
         });
         if (eliminationTimerRef.current) window.clearTimeout(eliminationTimerRef.current);
         eliminationTimerRef.current = window.setTimeout(() => setElimination(null), 2300);
+        const tagPrefix =
+          data.captureTag === 'revenge'
+            ? 'REVENGE! '
+            : data.captureTag === 'bounty'
+              ? 'LEADER BOUNTY! '
+              : '';
         addActivityItem({
           type: 'capture',
-          icon: '⚔️',
+          icon: data.captureTag === 'bounty' ? '👑' : '⚔️',
           message: isAutoSingle
-            ? `${data.playerName} captured an opponent's pawn automatically (only one legal move)!`
-            : `${data.playerName} captured an opponent's pawn! (Bonus turn)`,
+            ? `${tagPrefix}${data.playerName} captured ${victim?.name || 'an opponent'}'s pawn automatically (only one legal move)!`
+            : `${tagPrefix}${data.playerName} captured ${victim?.name || 'an opponent'}'s pawn! (Bonus turn)`,
           seat: data.seat,
           color: pColor,
         });
@@ -1976,15 +2019,25 @@ function App() {
     rematchReadyIds: gs.players.map((p) => p.id),
   });
 
-  const applyLocalTurnAudioAndEffects = (prev: GameState, next: GameState, outcome?: { captured?: boolean; pawnReachedHome?: boolean; finished?: boolean; winner?: boolean }) => {
+  const applyLocalTurnAudioAndEffects = (
+    prev: GameState,
+    _next: GameState,
+    outcome?: { captured?: boolean; capturedSeat?: PlayerIndex; captureTag?: CaptureTag; pawnReachedHome?: boolean; finished?: boolean; winner?: boolean }
+  ) => {
     if (outcome?.captured) {
       AudioEngine.playCapture();
       triggerHaptic('heavy');
       const attacker = prev.players.find((p) => p.seat === prev.currentPlayer);
+      const victim =
+        typeof outcome.capturedSeat === 'number'
+          ? prev.players.find((p) => p.seat === outcome.capturedSeat)
+          : prev.players.find((p) => p.seat !== prev.currentPlayer);
       setElimination({
         id: Date.now() + Math.random(),
         attackerColor: attacker?.color || 'red',
-        victimColor: 'blue',
+        victimColor: victim?.color || 'blue',
+        victimName: victim?.name,
+        captureTag: outcome.captureTag,
       });
       if (eliminationTimerRef.current) window.clearTimeout(eliminationTimerRef.current);
       eliminationTimerRef.current = window.setTimeout(() => setElimination(null), 2100);
@@ -4759,6 +4812,8 @@ function App() {
                         );
                       }
                       const isActive = p.seat === snapshot.currentPlayer;
+                      const captorSeat = snapshot.lastCapturedBy?.[p.seat] ?? null;
+                      const captor = captorSeat !== null ? snapshot.players.find((pl) => pl.seat === captorSeat) : undefined;
                       return (
                         <PlayerTelemetryCard
                           key={p.id}
@@ -4771,6 +4826,8 @@ function App() {
                           turnTimeLeft={isActive ? turnTimeLeft : 0}
                           turnMaxSeconds={turnSeconds}
                           reaction={seatReactions[p.seat]}
+                          captor={captor}
+                          isRevengeTarget={isMyTurn && localSeat >= 0 && snapshot.lastCapturedBy?.[localSeat] === p.seat}
                         />
                       );
                     })}
@@ -4792,6 +4849,7 @@ function App() {
                   expanded={ribbonExpanded}
                   onToggleExpanded={handleToggleRibbon}
                   seatReactions={seatReactions}
+                  lastCapturedBy={snapshot.lastCapturedBy}
                 />
               )}
 
@@ -4858,6 +4916,8 @@ function App() {
                   showCaptureHints={captureHints}
                   rules={snapshot.rules}
                   capturedSeats={snapshot.capturedSeats}
+                  lastCapturedBy={snapshot.lastCapturedBy}
+                  lastCaptureTag={snapshot.lastNotice?.captureTag ?? null}
                   boardTheme={boardTheme}
                   pawnSkin={pawnSkin}
                   impactShake={impactShake}

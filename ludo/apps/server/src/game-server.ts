@@ -1601,6 +1601,8 @@ export class LudoService {
                 seat,
                 playerName,
                 dice: activeDice,
+                ...(moveResult.captureTag ? { captureTag: moveResult.captureTag } : {}),
+                ...(moveResult.capturedSeat !== undefined ? { capturedSeat: moveResult.capturedSeat } : {}),
                 timestamp: Date.now(),
               }
             : {
@@ -1610,6 +1612,8 @@ export class LudoService {
                 seat,
                 playerName,
                 dice: activeDice,
+                ...(moveResult.captureTag ? { captureTag: moveResult.captureTag } : {}),
+                ...(moveResult.capturedSeat !== undefined ? { capturedSeat: moveResult.capturedSeat } : {}),
                 timestamp: Date.now(),
               },
       };
@@ -1627,6 +1631,9 @@ export class LudoService {
       dice: activeDice,
       captured: moveResult.captured,
       capturedSeat: moveResult.capturedSeat,
+      ...(moveResult.captureTag ? { captureTag: moveResult.captureTag } : {}),
+      ...(moveResult.isRevenge ? { isRevenge: true } : {}),
+      ...(moveResult.isBounty ? { isBounty: true } : {}),
       winner: moveResult.winner,
       finished: moveResult.finished,
       pawnReachedHome: moveResult.pawnReachedHome,

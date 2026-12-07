@@ -327,21 +327,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           return (
             <div className="setting-row setting-row-stacked palace-cosmetic-row">
               <div
-                className="palace-live-preview"
+                className={`palace-live-preview ${isWinter ? 'is-winter-vault' : ''}`}
                 data-board-theme={activeTheme.id}
                 data-pawn-skin={activeSkinId}
                 aria-label={`Live preview: ${activeTheme.label} with ${activeSkinOpt.label} pawns`}
               >
-                <div className="palace-preview-tiles" aria-hidden="true">
+                <div className="palace-preview-tiles is-quad" aria-hidden="true">
                   <span
                     className="palace-preview-cell"
-                    style={{ background: activeTheme.ivoryTop, borderColor: activeTheme.seam }}
+                    style={{
+                      background: 'linear-gradient(135deg, #f05a46 0%, #bd2318 100%)',
+                      borderColor: activeTheme.seam,
+                    }}
                   />
                   <span
                     className="palace-preview-cell is-star"
                     style={{
                       background: activeTheme.safeCore,
-                      borderColor: activeTheme.seam,
+                      borderColor: isWinter ? '#9ad0f8' : activeTheme.seam,
                       color: activeTheme.safeStar,
                     }}
                   >
@@ -349,17 +352,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </span>
                   <span
                     className="palace-preview-cell"
+                    style={{ background: activeTheme.ivoryTop, borderColor: activeTheme.seam }}
+                  />
+                  <span
+                    className="palace-preview-cell"
                     style={{ background: activeTheme.ivory, borderColor: activeTheme.seam }}
                   />
                 </div>
                 <div className="palace-preview-meta">
                   <span className="palace-preview-kicker">
-                    {isWinter ? 'WINTER PALACE PREVIEW' : 'LIVE PALACE VAULT PREVIEW'}
+                    {isWinter ? '❄️ WINTER PALACE VAULT PREVIEW' : 'LIVE PALACE VAULT PREVIEW'}
                   </span>
                   <strong>{activeTheme.label} · {activeSkinOpt.label}</strong>
                 </div>
-                <div className={`palace-preview-pawn skin-${activeSkinId}`} aria-hidden="true">
-                  <VictoryMughalPawnSvg color="red" crowned uid="settings-vault" />
+                <div className="palace-preview-pawns-pair" aria-hidden="true">
+                  <div className={`palace-preview-pawn skin-${activeSkinId}`}>
+                    <VictoryMughalPawnSvg color="red" crowned uid="settings-vault-red" />
+                  </div>
+                  <div className={`palace-preview-pawn is-secondary skin-${activeSkinId}`}>
+                    <VictoryMughalPawnSvg color="blue" uid="settings-vault-blue" />
+                  </div>
                 </div>
               </div>
               {onChangeBoardTheme && (

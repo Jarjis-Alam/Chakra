@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import { SeatGlyph } from './SeatGlyph';
+import { useSeasonalTheme } from './seasonalTheme';
 
 export type AvatarId = 'raja' | 'rani' | 'prince' | 'scholar' | 'warrior' | 'mystic';
 
@@ -58,6 +59,7 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(({
   turnProgress = 1,
   isUrgent = false,
 }) => {
+  const { isWinter } = useSeasonalTheme();
   const uid = useId().replace(/:/g, '');
   const ringColor = SEAT_COLORS[((seat % 4) + 4) % 4] || '#ED3945';
   const bgColor = SEAT_BG_COLORS[((seat % 4) + 4) % 4] || '#3D1E2A';
@@ -69,7 +71,9 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(({
 
   return (
     <div
-      className={`player-avatar-wrapper relative inline-flex items-center justify-center ${className}`}
+      className={`player-avatar-wrapper relative inline-flex items-center justify-center ${
+        isWinter ? 'is-winter-avatar' : ''
+      } ${className}`}
       style={{ width: size, height: size }}
       title={`${name}${isHost ? ' (Host)' : ''}`}
     >
@@ -92,7 +96,7 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(({
             cy="24"
             r="22"
             fill="none"
-            stroke={isUrgent ? '#fb7185' : '#ffd34e'}
+            stroke={isUrgent ? '#fb7185' : isWinter ? '#9be0ff' : '#ffd34e'}
             strokeWidth="3.2"
             strokeLinecap="round"
             strokeDasharray={arcCircumference}
@@ -100,6 +104,9 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(({
             transform="rotate(-90 24 24)"
           />
         </svg>
+      )}
+      {isWinter && size >= 34 && (
+        <span className="avatar-winter-frost-rim" aria-hidden="true" />
       )}
       {showSeatBadge && (
         <span className="avatar-seat-badge" aria-hidden="true">

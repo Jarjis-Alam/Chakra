@@ -18,6 +18,8 @@ export interface TurnIndicatorBarProps {
   className?: string;
 }
 
+const SEAT_COLOR_NAMES = ['red', 'green', 'yellow', 'blue'] as const;
+
 export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = React.memo(({
   playerName,
   seat,
@@ -66,6 +68,7 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = React.memo(({
 
   return (
     <div
+      data-turn-seat-color={typeof seat === 'number' ? SEAT_COLOR_NAMES[((seat % 4) + 4) % 4] : undefined}
       className={`turn-indicator-bar-container winter-cap-host ${isMyTurn ? 'my-turn-glow' : ''} ${
         isExtra ? 'turn-extra-calm' : ''
       } ${phase === 'notice' ? 'turn-notice' : ''} ${isUrgent && isMyTurn ? 'turn-urgent' : ''} ${className}`}

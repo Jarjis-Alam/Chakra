@@ -309,6 +309,29 @@
   color: #ffd34e;
 }
 
+.elim-overlay.is-revenge .elim-shatter-ring {
+  border-color: rgba(251, 113, 133, 0.96);
+  box-shadow: 0 0 28px rgba(244, 63, 94, 0.85), inset 0 0 14px rgba(255, 228, 230, 0.45);
+}
+
+.elim-overlay.is-revenge .elim-sub {
+  border-color: rgba(253, 164, 175, 0.85);
+}
+
+.elim-overlay.is-bounty .elim-shatter-ring {
+  border-color: rgba(250, 204, 21, 0.96);
+  box-shadow: 0 0 30px rgba(245, 158, 11, 0.88), inset 0 0 14px rgba(254, 240, 138, 0.48);
+}
+
+.elim-overlay.is-bounty .elim-banner-text {
+  color: #fef08a;
+  text-shadow: 0 3px 0 #071426, 0 6px 14px rgba(0, 0, 0, 0.62);
+}
+
+.elim-overlay.is-bounty .elim-sub {
+  border-color: rgba(250, 204, 21, 0.88);
+}
+
 .elim-victim-color.victim-blue {
   color: #5eb3ff;
 }
