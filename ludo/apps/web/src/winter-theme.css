@@ -638,19 +638,27 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
     #040d20;
 }
 
-:root[data-seasonal-theme='winter'] .lobby-page-root .master-app-header {
-  background: rgba(8, 25, 50, 0.88);
-  border-bottom-color: rgba(168, 218, 255, 0.56);
+:root[data-seasonal-theme='winter'] .master-app-header {
+  --header-gold: #b8dcfa;
+  --header-gold-bright: #e5f3ff;
+  --header-ink: #f4f9ff;
+  --header-hairline: rgba(168, 218, 255, 0.32);
+  background:
+    radial-gradient(ellipse 68% 120% at 50% 100%, rgba(44, 108, 184, 0.36) 0%, transparent 74%),
+    linear-gradient(180deg, #061429 0%, #0b2447 54%, #071934 100%);
+  border-bottom-color: rgba(168, 218, 255, 0.68);
 }
 
-:root[data-seasonal-theme='winter'] .lobby-page-root .master-circle-btn {
-  background: rgba(14, 42, 80, 0.92);
-  border-color: rgba(168, 218, 255, 0.72);
+:root[data-seasonal-theme='winter'] .master-badge-multiplayer {
+  background: rgba(10, 30, 62, 0.76);
+  border-color: rgba(168, 218, 255, 0.62);
+  color: #dceeff;
 }
 
-:root[data-seasonal-theme='winter'] .lobby-page-root .master-badge-multiplayer {
-  border-color: rgba(168, 218, 255, 0.7);
-  color: #d6edff;
+:root[data-seasonal-theme='winter'] .master-circle-btn.master-gold-btn {
+  background: linear-gradient(180deg, #e7d4a3 0%, #c19f59 100%);
+  border-color: rgba(235, 245, 255, 0.72);
+  color: #07162b;
 }
 
 :root[data-seasonal-theme='winter'] .lobby-page-root .master-slot-card.winter-cap-host .lobby-slot-mandala {
@@ -1035,21 +1043,6 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
     #06162d;
 }
 
-:root[data-seasonal-theme='winter'] .victory-page-root .master-app-header {
-  background: rgba(8, 25, 50, 0.88);
-  border-bottom-color: rgba(168, 218, 255, 0.56);
-}
-
-:root[data-seasonal-theme='winter'] .victory-page-root .master-circle-btn {
-  background: rgba(14, 42, 80, 0.92);
-  border-color: rgba(168, 218, 255, 0.72);
-}
-
-:root[data-seasonal-theme='winter'] .victory-page-root .master-badge-multiplayer {
-  border-color: rgba(168, 218, 255, 0.7);
-  color: #d6edff;
-}
-
 :root[data-seasonal-theme='winter'] .victory-page-root .particle-0 { background: #ffffff; }
 :root[data-seasonal-theme='winter'] .victory-page-root .particle-1 { background: #9fd8ff; }
 :root[data-seasonal-theme='winter'] .victory-page-root .particle-2 { background: #ffe084; }
@@ -1330,4 +1323,13 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
 
 :root[data-seasonal-theme='winter'] .match-palace-screen .turn-indicator-bar-container.my-turn-glow .turn-progress-fill {
   box-shadow: 0 0 8px rgba(144, 220, 255, 0.55);
+}
+
+:root[data-seasonal-theme='winter'] .chakra-dev-footer {
+  --footer-bg: #071730;
+  --footer-gold: #b8dcfa;
+  --footer-cream: #f4f9ff;
+  --footer-muted: rgba(220, 238, 255, 0.74);
+  --footer-hairline: rgba(168, 218, 255, 0.32);
+  border-top-color: rgba(168, 218, 255, 0.48);
 }

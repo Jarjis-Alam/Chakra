@@ -95,6 +95,8 @@ import {
   EntryTitleCartouche,
   EntryUserIconSvg,
 } from './EntryModalArtwork';
+import { AppFooter } from './AppFooter';
+import { AppHeader } from './AppHeader';
 import {
   CloseIcon,
   FeedIcon,
@@ -3001,95 +3003,27 @@ function App() {
 
   const renderHeader = (actions?: React.ReactNode) => (
     <>
-      <header className="master-app-header app-header">
-        <div className="master-brand-area brand-wrapper">
-          <img
-            className="master-brand-crest"
-            src="/chakra-logo.png"
-            alt=""
-            aria-hidden="true"
-            width={661}
-            height={568}
-          />
-
-          <span className="master-brand-title brand-logo">CHAKRA</span>
-          <span className="master-badge-multiplayer">MULTIPLAYER</span>
-        </div>
-
-        {/* Circular Icon Action Controls */}
-        <div className="header-controls">
-          {actions}
-
-          <button
-            type="button"
-            className="master-circle-btn sound-toggle-btn"
-            onClick={toggleSound}
-            title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-            aria-label={isMuted ? 'Unmute' : 'Mute'}
-          >
-            <SpeakerIcon muted={isMuted} />
-          </button>
-
-          <button
-            type="button"
-            className="master-circle-btn btn-settings"
-            onClick={() => {
-              triggerHaptic('light');
-              setSettingsModalOpen(true);
-            }}
-            title="Game Settings"
-            aria-label="Settings"
-          >
-            <GearIcon />
-          </button>
-
-          {snapshot && (
-            <button
-              type="button"
-              className="master-circle-btn btn-share"
-              onClick={() => {
-                triggerHaptic('light');
-                setShareModalOpen(true);
-              }}
-              title="Share Room / QR"
-              aria-label="Share Room"
-            >
-              <LinkIcon />
-            </button>
-          )}
-
-          {snapshot && (
-            <button
-              type="button"
-              className="master-circle-btn btn-feed"
-              onClick={() => {
-                triggerHaptic('light');
-                setActivityFeedOpen((prev) => !prev);
-              }}
-              title="Match Activity Feed"
-              aria-label="Activity Feed"
-            >
-              <FeedIcon />
-              {activityLog.length > 0 && (
-                <span className="activity-unread-badge">{activityLog.length}</span>
-              )}
-            </button>
-          )}
-
-          {snapshot && snapshot.status !== 'lobby' && (
-            <button
-              type="button"
-              className="master-exit-btn btn-header-exit"
-              onClick={leave}
-              title="Exit Match"
-              aria-label="Exit Table"
-            >
-              <CloseIcon className="exit-icon" size={16} />
-              <span className="exit-label">Exit Table</span>
-            </button>
-          )}
-        </div>
-      </header>
+      <AppHeader
+        actions={actions}
+        isMuted={isMuted}
+        onToggleSound={toggleSound}
+        onOpenSettings={() => {
+          triggerHaptic('light');
+          setSettingsModalOpen(true);
+        }}
+        showMatchControls={Boolean(snapshot)}
+        onOpenShare={() => {
+          triggerHaptic('light');
+          setShareModalOpen(true);
+        }}
+        onToggleFeed={() => {
+          triggerHaptic('light');
+          setActivityFeedOpen((prev) => !prev);
+        }}
+        unreadFeedCount={activityLog.length}
+        showExitButton={Boolean(snapshot && snapshot.status !== 'lobby')}
+        onExit={leave}
+      />
 
       {renderStatusBanners()}
     </>
@@ -3273,6 +3207,7 @@ function App() {
             </div>
           </div>
         </main>
+        <AppFooter />
       </GameBackground>
     );
   }
@@ -4209,6 +4144,7 @@ function App() {
 
           {renderModals()}
         </main>
+        <AppFooter />
       </GameBackground>
     );
   }
@@ -4683,6 +4619,7 @@ function App() {
               </div>
             </div>
           </div>
+          <AppFooter />
           {renderModals()}
         </main>
       </GameBackground>
@@ -4730,6 +4667,7 @@ function App() {
           onLeave={leave}
           onShare={() => setShareModalOpen(true)}
         />
+        <AppFooter />
         {renderModals()}
       </main>
     );
@@ -5304,6 +5242,8 @@ function App() {
             )}
           </div>
         </div>
+
+        <AppFooter />
 
         {elimination && (
           <EliminationOverlay

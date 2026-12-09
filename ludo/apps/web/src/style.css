@@ -261,31 +261,86 @@ body {
    2. MASTER APP HEADER
    ========================================================================== */
 .master-app-header {
+  --header-gold: #dcb668;
+  --header-gold-bright: #f0d391;
+  --header-ink: #f4ead2;
+  --header-hairline: rgba(226, 191, 114, 0.28);
   position: sticky;
   top: 0;
   width: 100%;
-  min-height: 56px;
-  /* Cream bar with an ink rule: no glass, no blurred shadow. */
-  background: var(--ds-cream-raised);
-  border-bottom: var(--ds-keyline-width) solid var(--ds-ink);
+  min-height: 58px;
+  background:
+    radial-gradient(ellipse 64% 120% at 50% 100%, rgba(28, 62, 114, 0.34) 0%, transparent 72%),
+    linear-gradient(180deg, #051122 0%, #091b34 54%, #061325 100%);
+  border-bottom: 1.5px solid var(--header-gold);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 178, 0.08),
+    0 3px 16px rgba(2, 8, 20, 0.45);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: max(6px, var(--safe-top)) 16px 6px;
+  padding: max(7px, var(--safe-top)) 22px 7px;
   z-index: 50;
 }
 
+.master-header-ornaments {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  color: var(--header-gold);
+}
+
+.master-header-lotus {
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  width: 248px;
+  height: 52px;
+  transform: translateX(-50%);
+  opacity: 0.2;
+}
+
+.master-header-corner {
+  position: absolute;
+  bottom: 0;
+  width: 28px;
+  height: 12px;
+  opacity: 0.92;
+}
+
+.master-header-corner.is-left {
+  left: 0;
+}
+
+.master-header-corner.is-right {
+  right: 0;
+  transform: scaleX(-1);
+}
+
 .game-screen-wrapper .master-app-header {
-  background: var(--ds-navy);
-  border-bottom-color: var(--ds-border);
+  background:
+    radial-gradient(ellipse 64% 120% at 50% 100%, rgba(28, 62, 114, 0.34) 0%, transparent 72%),
+    linear-gradient(180deg, #051122 0%, #091b34 54%, #061325 100%);
+  border-bottom-color: var(--header-gold);
 }
 
 .master-brand-area {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   flex-shrink: 1;
+}
+
+.master-brand-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--header-hairline);
+  flex: 0 0 auto;
 }
 
 .exit-icon {
@@ -315,74 +370,108 @@ body {
   z-index: 3;
 }
 
-/* Header Chakra emblem next to brand title */
+/* Header Chakra arch medallion emblem */
 .master-brand-crest {
-  height: 32px;
-  width: auto;
-  aspect-ratio: 661 / 568;
+  height: 34px;
+  width: 39px;
   display: block;
   flex: 0 0 auto;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
 }
 
 @media (max-width: 640px) {
   .master-brand-crest {
-    height: 26px;
+    height: 28px;
+    width: 32px;
+  }
+
+  .master-brand-divider {
+    height: 18px;
+  }
+
+  .master-header-lotus {
+    width: 180px;
+    height: 40px;
+    opacity: 0.14;
+  }
+
+  .master-header-corner {
+    width: 22px;
+    height: 10px;
   }
 }
 
 .master-brand-title {
-  font-family: var(--font-heading);
-  font-size: 1.35rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  color: var(--ds-ink);
+  font-family: var(--font-display);
+  font-size: 1.42rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--header-ink);
 }
 
 .game-screen-wrapper .master-brand-title {
-  color: var(--ds-cream);
+  color: var(--header-ink);
 }
 
 .master-badge-multiplayer {
-  background: var(--ds-ochre);
-  color: var(--ds-ink);
-  border: var(--ds-keyline-width) solid var(--ds-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(8, 22, 43, 0.72);
+  color: #eadcc0;
+  border: 1px solid rgba(220, 182, 104, 0.54);
   font-family: var(--font-heading);
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  padding: 3px 8px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  padding: 4px 12px;
   border-radius: 9999px;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.master-badge-icon {
+  color: var(--header-gold);
+  flex: 0 0 auto;
 }
 
 .header-controls {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+.master-controls-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--header-hairline);
+  margin: 0 4px;
+  flex: 0 0 auto;
 }
 
 .master-circle-btn {
   position: relative;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: #272049;
-  border: 1px solid rgba(118, 80, 245, 0.4);
-  color: #ffffff;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #e8dec5;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 15px;
   cursor: pointer;
-  transition: all 0.18s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .master-circle-btn:hover {
-  background: #352B63;
-  border-color: #965BFF;
+  background: rgba(255, 224, 152, 0.1);
+  border-color: rgba(226, 191, 114, 0.34);
+  color: #fff8e6;
   transform: translateY(-1px);
 }
 
@@ -390,21 +479,47 @@ body {
   transform: translateY(1px);
 }
 
+.master-circle-btn.master-gold-btn {
+  background: linear-gradient(180deg, #ecd08e 0%, #c89d49 100%);
+  border: 1px solid rgba(255, 240, 196, 0.72);
+  color: #07162a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.7),
+    0 2px 10px rgba(0, 0, 0, 0.38);
+}
+
+.master-circle-btn.master-gold-btn:hover {
+  background: linear-gradient(180deg, #f5dc9f 0%, #d4aa57 100%);
+  border-color: #fff0c6;
+  color: #051020;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 236, 0.85),
+    0 4px 14px rgba(226, 185, 102, 0.28);
+}
+
 .master-exit-btn {
-  background: rgba(237, 57, 69, 0.18);
-  border: 1px solid rgba(237, 57, 69, 0.45);
-  color: #FF808A;
-  padding: 6px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #8e1522 0%, #630c15 100%);
+  border: 1px solid rgba(236, 190, 108, 0.56);
+  color: #fff4ec;
+  height: 34px;
+  padding: 0 14px;
   border-radius: 9999px;
   font-family: var(--font-heading);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.15s ease;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
 }
 
 .master-exit-btn:hover {
-  background: rgba(237, 57, 69, 0.3);
+  background: linear-gradient(180deg, #a71a29 0%, #760f1a 100%);
+  border-color: #ffd87a;
   color: #ffffff;
 }
 
@@ -3086,23 +3201,33 @@ body {
 /* Narrow phones: keep decorations at the edges, away from readable text */
 @media (max-width: 640px) {
   .master-app-header {
+    min-height: 52px;
     padding: max(6px, var(--safe-top)) var(--space-3) 6px;
   }
 
+  .master-brand-area {
+    gap: 8px;
+  }
+
   .master-circle-btn {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     font-size: 14px;
   }
 
   .header-controls {
-    gap: 6px;
+    gap: 4px;
     flex-shrink: 0;
   }
 
+  .master-controls-divider {
+    height: 15px;
+    margin: 0 2px;
+  }
+
   .master-exit-btn {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border-radius: 50%;
     display: inline-flex;
@@ -3116,8 +3241,9 @@ body {
     display: none;
   }
 
+  .master-exit-btn > .exit-icon,
   .exit-icon {
-    display: inline-flex;
+    display: block;
   }
 
   .landing-stage {
@@ -4902,9 +5028,12 @@ body {
    the button colour and keep the same weight on every platform.
    ========================================================================== */
 .master-circle-btn>svg,
-.master-exit-btn>svg,
 .dock-icon-btn>svg {
   display: block;
+  pointer-events: none;
+}
+
+.master-exit-btn>svg {
   pointer-events: none;
 }
 
@@ -5039,8 +5168,16 @@ body {
     padding-right: 10px;
   }
 
+  .master-brand-area {
+    gap: 6px;
+  }
+
+  .master-controls-divider {
+    display: none;
+  }
+
   .header-controls {
-    gap: 4px;
+    gap: 3px;
   }
 
   .master-circle-btn,
@@ -5873,6 +6010,131 @@ body {
     letter-spacing: 0;
   }
   .rv-header {
+    gap: 8px;
+  }
+}
+
+/* ==========================================================================
+   DEVELOPER FOOTER — Compact navy & cream/gold bar across CHAKRA
+   ========================================================================== */
+.chakra-dev-footer {
+  --footer-bg: #061325;
+  --footer-gold: #dcb668;
+  --footer-cream: #f4ead2;
+  --footer-muted: rgba(244, 234, 210, 0.72);
+  --footer-hairline: rgba(220, 182, 104, 0.3);
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  margin-top: auto;
+  background: var(--footer-bg);
+  border-top: 1px solid rgba(220, 182, 104, 0.45);
+  color: var(--footer-cream);
+}
+
+.chakra-dev-footer-inner {
+  max-width: 1320px;
+  min-height: 50px;
+  margin: 0 auto;
+  padding: 10px clamp(16px, 2.5vw, 28px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.chakra-dev-footer-brand,
+.chakra-dev-footer-dev {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.chakra-dev-footer-wordmark {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: var(--footer-cream);
+}
+
+.chakra-dev-footer-divider {
+  width: 1px;
+  height: 15px;
+  background: var(--footer-hairline);
+  flex: 0 0 auto;
+}
+
+.chakra-dev-footer-copy {
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--footer-muted);
+  white-space: nowrap;
+}
+
+.chakra-dev-footer-name {
+  font-family: var(--font-heading);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--footer-cream);
+  white-space: nowrap;
+}
+
+.chakra-dev-footer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chakra-dev-footer-link {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--footer-hairline);
+  background: transparent;
+  color: var(--footer-cream);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.chakra-dev-footer-link:hover {
+  color: var(--footer-gold);
+  border-color: var(--footer-gold);
+  background: rgba(220, 182, 104, 0.08);
+}
+
+.chakra-dev-footer-link:focus-visible {
+  outline: 2px solid var(--footer-gold);
+  outline-offset: 2px;
+}
+
+/* Keep mobile portrait active match locked inside 100dvh above the fold */
+@media (max-width: 1023px) {
+  .match-palace-screen .chakra-dev-footer {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .chakra-dev-footer-inner {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .chakra-dev-footer-brand,
+  .chakra-dev-footer-dev {
+    justify-content: center;
+    flex-wrap: wrap;
     gap: 8px;
   }
 }

@@ -23,64 +23,6 @@
 .victory-page-root .master-app-header {
   position: relative;
   z-index: 6;
-  height: auto;
-  min-height: 58px;
-  padding: 10px 24px;
-  background: rgba(6, 17, 34, 0.86);
-  border-bottom: 1.2px solid rgba(242, 196, 88, 0.6);
-  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
-}
-
-.victory-page-root .master-brand-title {
-  color: #fff6df;
-  font-size: 1.45rem;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-}
-
-.victory-page-root .master-badge-multiplayer {
-  background: rgba(11, 25, 48, 0.85);
-  color: #f4cb66;
-  border: 1.2px solid rgba(242, 196, 88, 0.72);
-  border-radius: 9999px;
-  padding: 3px 12px;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-
-.victory-page-root .header-controls {
-  gap: 8px;
-}
-
-.victory-page-root .master-circle-btn {
-  width: 38px;
-  height: 38px;
-  background: rgba(9, 22, 42, 0.9);
-  border: 1.2px solid rgba(242, 196, 88, 0.72);
-  color: #f8eed3;
-}
-
-.victory-page-root .master-circle-btn:hover {
-  background: rgba(20, 44, 78, 0.95);
-  border-color: #ffd875;
-  color: #ffffff;
-}
-
-.victory-page-root .master-exit-btn {
-  height: 38px;
-  padding: 0 16px;
-  border-radius: 9999px;
-  border: 1.2px solid rgba(245, 196, 98, 0.62);
-  background: linear-gradient(180deg, #8e1522 0%, #630c15 100%);
-  color: #fff4ec;
-  font-weight: 700;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
-}
-
-.victory-page-root .master-exit-btn:hover {
-  background: linear-gradient(180deg, #a71a29 0%, #760f1a 100%);
-  border-color: #ffd87a;
 }
 
 /* --- Main Stage Wrapper & Jharokha Card ---------------------------------- */
@@ -634,17 +576,24 @@
   }
 
   .victory-page-root .master-brand-title {
-    font-size: 1.06rem;
+    font-size: 1.12rem;
   }
 
   .victory-page-root .master-badge-multiplayer {
     display: inline-flex;
-    padding: 2px 7px;
+    padding: 3px 8px;
     font-size: 0.54rem;
+    letter-spacing: 0.07em;
+    gap: 4px;
+  }
+
+  .victory-page-root .master-badge-icon {
+    width: 11px;
+    height: 11px;
   }
 
   .victory-page-root .header-controls {
-    gap: 5px;
+    gap: 4px;
   }
 
   .victory-page-root .master-circle-btn,
