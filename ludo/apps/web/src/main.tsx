@@ -1351,6 +1351,19 @@ function App() {
     }
   }, [snapshot?.dice, snapshot?.lastNotice]);
 
+  // Clear stale swap selection if host status, lobby phase, or selected seat occupant changes
+  useEffect(() => {
+    if (swapSourceSeat === null) return;
+    if (
+      !snapshot ||
+      snapshot.status !== 'lobby' ||
+      snapshot.host !== sessionId ||
+      !snapshot.players.some((p) => p.seat === swapSourceSeat)
+    ) {
+      setSwapSourceSeat(null);
+    }
+  }, [swapSourceSeat, snapshot, sessionId]);
+
   useEffect(() => {
     const onSession = (data: {
       sessionToken: string;
@@ -2573,29 +2586,39 @@ function App() {
     socket.emit('send_reaction', { roomCode: snapshot.roomCode, reactionId });
   };
 
-  const addBot = () => {
+  const emitLobbyAction = (event: string, payload: Record<string, unknown>, onDone?: () => void) => {
     if (!snapshot) return;
-    socket.emit('add_bot', { roomCode: snapshot.roomCode, botDifficulty: lobbyBotDifficulty }, (result: any) => {
+    if (!socket.connected) {
+      connect();
+      setMessage('Reconnecting to game server… please try again in a moment.');
+      return;
+    }
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      setMessage('Server did not respond. Please verify your backend is running or up to date.');
+    }, 5000);
+    socket.emit(event, { roomCode: snapshot.roomCode, ...payload }, (result: any) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      onDone?.();
       if (result?.state) setSnapshot(result.state);
-      if (!result?.ok && result?.error) setMessage(result.error);
+      if (result?.ok) setMessage('');
+      else if (result?.error) setMessage(result.error);
     });
   };
 
-  const fillBots = () => {
-    if (!snapshot) return;
-    socket.emit('fill_bots', { roomCode: snapshot.roomCode, botDifficulty: lobbyBotDifficulty }, (result: any) => {
-      if (result?.state) setSnapshot(result.state);
-      if (!result?.ok && result?.error) setMessage(result.error);
-    });
-  };
+  const addBot = () => emitLobbyAction('add_bot', { botDifficulty: lobbyBotDifficulty });
+
+  const fillBots = () => emitLobbyAction('fill_bots', { botDifficulty: lobbyBotDifficulty });
 
   const updateLobbyBotDifficulty = (diff: BotDifficulty) => {
     setLobbyBotDifficulty(diff);
     if (!snapshot) return;
     if (snapshot.players.some((p) => p.isBot)) {
-      socket.emit('set_bot_difficulty', { roomCode: snapshot.roomCode, botDifficulty: diff }, (result: any) => {
-        if (result?.state) setSnapshot(result.state);
-      });
+      emitLobbyAction('set_bot_difficulty', { botDifficulty: diff });
     }
   };
 
@@ -2625,41 +2648,25 @@ function App() {
   };
 
   const removeBot = (botId: string) => {
-    if (!snapshot) return;
-    socket.emit('remove_bot', { roomCode: snapshot.roomCode, botId }, (result: any) => {
-      setSwapSourceSeat(null);
-      if (result?.state) setSnapshot(result.state);
-      if (!result?.ok && result?.error) setMessage(result.error);
-    });
+    setSwapSourceSeat(null);
+    emitLobbyAction('remove_bot', { botId });
   };
 
   const swapSeats = (fromSeat: number, toSeat: number) => {
+    setSwapSourceSeat(null);
     if (!snapshot || fromSeat === toSeat) {
-      setSwapSourceSeat(null);
       return;
     }
-    socket.emit('swap_seats', { roomCode: snapshot.roomCode, fromSeat, toSeat }, (result: any) => {
-      setSwapSourceSeat(null);
-      if (result?.state) setSnapshot(result.state);
-      if (!result?.ok && result?.error) setMessage(result.error);
-    });
+    emitLobbyAction('swap_seats', { fromSeat, toSeat });
   };
 
   const kickPlayer = (playerId: string) => {
-    if (!snapshot) return;
-    socket.emit('kick_player', { roomCode: snapshot.roomCode, playerId }, (result: any) => {
-      setSwapSourceSeat(null);
-      if (result?.state) setSnapshot(result.state);
-      if (!result?.ok && result?.error) setMessage(result.error);
-    });
+    setSwapSourceSeat(null);
+    emitLobbyAction('kick_player', { playerId });
   };
 
   const updateRules = (nextRules: GameRules) => {
-    if (!snapshot) return;
-    socket.emit('update_rules', { roomCode: snapshot.roomCode, rules: nextRules }, (result: any) => {
-      if (result?.state) setSnapshot(result.state);
-      if (!result?.ok && result?.error) setMessage(result.error);
-    });
+    emitLobbyAction('update_rules', { rules: nextRules });
   };
 
   const rollDice = () => {
@@ -4287,6 +4294,24 @@ function App() {
                   ))}
                 </div>
 
+                {isLobbyHost && swapSourceSeat !== null && (() => {
+                  const sourcePlayer = snapshot.players.find((p) => p.seat === swapSourceSeat);
+                  return (
+                    <div className="lobby-swap-hint" role="status">
+                      <span>
+                        Swapping <strong>{sourcePlayer ? sourcePlayer.name : `Seat ${swapSourceSeat + 1}`}</strong> — tap any other seat card to swap, or
+                      </span>
+                      <button
+                        type="button"
+                        className="lobby-swap-cancel-btn"
+                        onClick={() => setSwapSourceSeat(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  );
+                })()}
+
                 {/* 4 Player Slots in Midnight Palace Jharokha Layout */}
                 <div className="slots-grid">
                   {[0, 1, 2, 3].map((seat) => {
@@ -4303,9 +4328,11 @@ function App() {
                         onClick={
                           isSwapTarget
                             ? () => swapSeats(swapSourceSeat!, seat)
-                            : !player
-                              ? () => setShareModalOpen(true)
-                              : undefined
+                            : isSwapSource
+                              ? () => setSwapSourceSeat(null)
+                              : !player
+                                ? () => setShareModalOpen(true)
+                                : undefined
                         }
                       >
                         <WinterSnowCap variant="bar" />
@@ -4358,10 +4385,14 @@ function App() {
                                   aria-hidden="true"
                                 />
                                 <span>
-                                  {player.isBot
-                                    ? 'AI OPPONENT · READY'
-                                    : `${isHostSeat ? 'HOST · ' : ''}${player.connected ? 'ONLINE & READY' : 'RECONNECTING'
-                                    }`}
+                                  {isSwapSource
+                                    ? 'Selected for swap — tap another seat'
+                                    : isSwapTarget
+                                      ? 'Tap card or ⇄ to swap here'
+                                      : player.isBot
+                                        ? `AI (${(player.botDifficulty || lobbyBotDifficulty).toUpperCase()}) · READY`
+                                        : `${isHostSeat ? 'HOST · ' : ''}${player.connected ? 'ONLINE & READY' : 'RECONNECTING'
+                                        }`}
                                 </span>
                               </>
                             ) : isSwapTarget ? (
@@ -4375,7 +4406,7 @@ function App() {
                           <div className="lobby-slot-actions">
                             <button
                               type="button"
-                              className={`lobby-slot-swap-btn ${isSwapSource ? 'is-active' : ''}`}
+                              className={`lobby-slot-swap-btn ${isSwapSource ? 'is-active' : ''} ${isSwapTarget ? 'is-target' : ''}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (isSwapTarget) swapSeats(swapSourceSeat!, seat);
@@ -4388,7 +4419,13 @@ function App() {
                                     ? `Swap with ${player.name}`
                                     : `Swap ${player.name}'s seat`
                               }
-                              title={isSwapSource ? 'Cancel swap' : 'Swap seat'}
+                              title={
+                                isSwapSource
+                                  ? 'Cancel swap'
+                                  : isSwapTarget
+                                    ? `Swap with ${player.name}`
+                                    : 'Swap seat'
+                              }
                             >
                               ⇄
                             </button>
@@ -4413,11 +4450,6 @@ function App() {
                     );
                   })}
                 </div>
-                {isLobbyHost && swapSourceSeat !== null && (
-                  <p className="lobby-swap-hint" role="status">
-                    Select any seat card (occupied or vacant) to swap with Seat {swapSourceSeat + 1}, or tap ⇄ again to cancel.
-                  </p>
-                )}
 
                 {isLobbyHost && (snapshot.players.length < 4 || snapshot.players.some((p) => p.isBot)) && (
                   <div className="lobby-ai-actions">

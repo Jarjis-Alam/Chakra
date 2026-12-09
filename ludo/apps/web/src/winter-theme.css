@@ -675,6 +675,20 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
     0 6px 16px rgba(4, 15, 34, 0.38);
 }
 
+:root[data-seasonal-theme='winter'] .lobby-page-root .master-slot-card.is-swap-source {
+  border-color: #ffd34e;
+  box-shadow:
+    0 0 0 2.5px #ffd34e,
+    0 0 18px rgba(255, 211, 78, 0.45),
+    inset 0 2px 0 rgba(255, 244, 200, 0.45),
+    0 8px 20px rgba(4, 15, 34, 0.48);
+}
+
+:root[data-seasonal-theme='winter'] .lobby-page-root .master-slot-card.is-swap-target {
+  outline: 2px dashed rgba(255, 219, 102, 0.92);
+  outline-offset: -3px;
+}
+
 :root[data-seasonal-theme='winter'] .lobby-page-root .lobby-pill-action-btn,
 :root[data-seasonal-theme='winter'] .lobby-page-root .lobby-mode-pill,
 :root[data-seasonal-theme='winter'] .lobby-page-root .lobby-style-chip,

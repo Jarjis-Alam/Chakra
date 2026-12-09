@@ -918,6 +918,16 @@ export class LudoService {
     };
   }
 
+  /** Rebuilds lobby state with players ordered by seat while preserving version, timer, and rules. */
+  private rebuildLobbyState(room: Room, rules = room.state.rules) {
+    const sortedPlayers = [...room.players.values()].sort((a, b) => a.seat - b.seat);
+    room.players.clear();
+    for (const p of sortedPlayers) {
+      room.players.set(p.id, p);
+    }
+    room.state = initialState(sortedPlayers, room.state.version, room.state.turnDurationMs, rules);
+  }
+
   private recordSnapshot(room: Room): RoomSnapshot {
     const snap = this.snapshot(room);
     room.snapshotHistory.set(snap.version, snap);
@@ -2315,12 +2325,7 @@ export class LudoService {
           };
           room.players.set(session.id, player);
           // Rebuilding the lobby state must keep the host's chosen turn clock and rules.
-          room.state = initialState(
-            [...room.players.values()],
-            room.state.version,
-            room.state.turnDurationMs,
-            room.state.rules
-          );
+          this.rebuildLobbyState(room);
           this.attach(socket, session, room);
           this.recordSnapshot(room);
           await this.save(room);
@@ -2367,12 +2372,7 @@ export class LudoService {
             if (room.host === session.id) room.host = remainingHumans[0].id;
             if (room.state.status === 'lobby') {
               // Rebuilding the lobby state must keep the host's chosen turn clock and rules.
-              room.state = initialState(
-                [...room.players.values()],
-                room.state.version,
-                room.state.turnDurationMs,
-                room.state.rules
-              );
+              this.rebuildLobbyState(room);
             } else if (leaving && !(room.state.rankings || []).includes(leaving.seat)) {
               // A live match must not keep the vacant seat in its rotation.
               this.retireSeat(room, leaving.seat, leaving.id);
@@ -2415,12 +2415,7 @@ export class LudoService {
             const usedNames = new Set([...room.players.values()].map((p) => p.name));
             const bot = this.createBotPlayer(seat, usedNames, difficulty);
             room.players.set(bot.id, bot);
-            room.state = initialState(
-              [...room.players.values()],
-              room.state.version,
-              room.state.turnDurationMs,
-              room.state.rules
-            );
+            this.rebuildLobbyState(room);
             await this.save(room);
             this.emitRoom(io, room, 'lobby_updated');
             return { ok: true, version: room.state.version, state: this.snapshot(room) };
@@ -2451,12 +2446,7 @@ export class LudoService {
                 room.players.set(bot.id, bot);
               }
             }
-            room.state = initialState(
-              [...room.players.values()],
-              room.state.version,
-              room.state.turnDurationMs,
-              room.state.rules
-            );
+            this.rebuildLobbyState(room);
             await this.save(room);
             this.emitRoom(io, room, 'lobby_updated');
             return { ok: true, version: room.state.version, state: this.snapshot(room) };
@@ -2481,12 +2471,7 @@ export class LudoService {
             for (const p of room.players.values()) {
               if (p.isBot) p.botDifficulty = difficulty;
             }
-            room.state = initialState(
-              [...room.players.values()],
-              room.state.version,
-              room.state.turnDurationMs,
-              room.state.rules
-            );
+            this.rebuildLobbyState(room);
             await this.save(room);
             this.emitRoom(io, room, 'lobby_updated');
             return { ok: true, version: room.state.version, state: this.snapshot(room) };
@@ -2513,13 +2498,7 @@ export class LudoService {
           if (!candidate || !candidate.isBot) return { ok: false, error: 'Bot not found' };
 
           room.players.delete(botId);
-          const sortedPlayers = [...room.players.values()].sort((a, b) => a.seat - b.seat);
-          room.state = initialState(
-            sortedPlayers,
-            room.state.version,
-            room.state.turnDurationMs,
-            room.state.rules
-          );
+          this.rebuildLobbyState(room);
           await this.save(room);
           this.emitRoom(io, room, 'lobby_updated');
           return { ok: true, version: room.state.version, state: this.snapshot(room) };
@@ -2568,13 +2547,7 @@ export class LudoService {
               seatB.color = COLORS[fromSeat as PlayerIndex];
             }
 
-            const sortedPlayers = [...room.players.values()].sort((a, b) => a.seat - b.seat);
-            room.state = initialState(
-              sortedPlayers,
-              room.state.version,
-              room.state.turnDurationMs,
-              room.state.rules
-            );
+            this.rebuildLobbyState(room);
             this.recordSnapshot(room);
             await this.save(room);
             this.emitRoom(io, room, 'lobby_updated');
@@ -2637,13 +2610,7 @@ export class LudoService {
               }
             }
 
-            const sortedPlayers = [...room.players.values()].sort((a, b) => a.seat - b.seat);
-            room.state = initialState(
-              sortedPlayers,
-              room.state.version,
-              room.state.turnDurationMs,
-              room.state.rules
-            );
+            this.rebuildLobbyState(room);
             this.recordSnapshot(room);
             await this.save(room);
             this.emitRoom(io, room, 'lobby_updated');
@@ -2667,12 +2634,7 @@ export class LudoService {
           if (room.host !== session.id) return { ok: false, error: 'Host only' };
           if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
           const nextRules = normalizeRules(payload?.rules);
-          room.state = initialState(
-            [...room.players.values()],
-            room.state.version,
-            room.state.turnDurationMs,
-            nextRules
-          );
+          this.rebuildLobbyState(room, nextRules);
           await this.save(room);
           this.emitRoom(io, room, 'lobby_updated');
           return { ok: true, version: room.state.version, state: this.snapshot(room) };

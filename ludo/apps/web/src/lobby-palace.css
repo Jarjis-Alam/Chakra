@@ -1073,22 +1073,25 @@
 
 .lobby-page-root .lobby-slot-actions .lobby-bot-remove-btn {
   margin-left: 0;
+  width: 30px;
+  height: 30px;
+  font-size: 0.95rem;
 }
 
 .lobby-slot-swap-btn {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 1px solid rgba(242, 196, 88, 0.45);
-  background: rgba(10, 22, 42, 0.82);
+  border: 1px solid rgba(242, 196, 88, 0.55);
+  background: rgba(10, 22, 42, 0.86);
   color: #ffe28f;
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 800;
   line-height: 1;
   display: inline-grid;
   place-items: center;
   cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .lobby-slot-swap-btn:hover,
@@ -1096,6 +1099,20 @@
   background: linear-gradient(135deg, #f5c342, #d99818);
   border-color: #fff3c4;
   color: #0e2038;
+  box-shadow: 0 0 10px rgba(255, 211, 78, 0.55);
+}
+
+.lobby-slot-swap-btn.is-target {
+  border: 1.5px dashed #ffd34e;
+  background: rgba(245, 195, 66, 0.24);
+  color: #fff3c4;
+  box-shadow: 0 0 0 2px rgba(255, 211, 78, 0.24);
+}
+
+.lobby-slot-swap-btn.is-target:hover {
+  background: linear-gradient(135deg, #f5c342, #d99818);
+  color: #0e2038;
+  border-style: solid;
 }
 
 .lobby-bot-remove-btn.is-kick-human {
@@ -1110,21 +1127,51 @@
 }
 
 .lobby-page-root .master-slot-card.is-swap-source {
-  box-shadow: 0 0 0 2px #ffd34e, 0 8px 20px rgba(0, 0, 0, 0.36);
+  cursor: pointer;
+  border-color: #ffd34e;
+  box-shadow: 0 0 0 2.5px #ffd34e, 0 0 18px rgba(255, 211, 78, 0.42), 0 8px 20px rgba(0, 0, 0, 0.36);
 }
 
 .lobby-page-root .master-slot-card.is-swap-target {
   cursor: pointer;
-  outline: 2px dashed rgba(255, 211, 78, 0.75);
+  outline: 2px dashed rgba(255, 211, 78, 0.9);
   outline-offset: -3px;
 }
 
 .lobby-swap-hint {
-  margin: -2px 0 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(245, 195, 66, 0.14);
+  border: 1px solid rgba(255, 211, 78, 0.45);
   text-align: center;
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: #fde68a;
+}
+
+.lobby-swap-hint strong {
+  color: #fff3c4;
+}
+
+.lobby-swap-cancel-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 130, 0.65);
+  background: rgba(12, 24, 48, 0.78);
+  color: #fff3c4;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lobby-swap-cancel-btn:hover {
+  background: rgba(255, 211, 78, 0.24);
 }
 
 /* Live Board & Pawn Style Swatch Strip */
@@ -1385,10 +1432,12 @@
 @keyframes lobbySwapTargetPulse {
   0%,
   100% {
-    opacity: 0.55;
+    outline-color: rgba(255, 211, 78, 0.45);
+    box-shadow: 0 0 0 0 rgba(255, 211, 78, 0), 0 6px 18px rgba(4, 10, 22, 0.42);
   }
   50% {
-    opacity: 1;
+    outline-color: rgba(255, 232, 138, 1);
+    box-shadow: 0 0 14px rgba(255, 211, 78, 0.38), 0 6px 18px rgba(4, 10, 22, 0.42);
   }
 }
 
