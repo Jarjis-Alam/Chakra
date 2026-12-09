@@ -4,11 +4,11 @@
    ========================================================================== */
 
 :root {
-  /* Typography */
-  --font-display: 'Sora', 'Space Grotesk', sans-serif;
-  --font-heading: 'Space Grotesk', sans-serif;
-  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono: 'Space Mono', 'JetBrains Mono', monospace;
+  /* Typography — DM Serif Display for selective headings; Manrope everywhere else */
+  --font-display: 'DM Serif Display', Georgia, serif;
+  --font-heading: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-body: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-numeric: 'Manrope', system-ui, -apple-system, sans-serif;
 
   /* Master Background & Dark Surfaces */
   --bg-midnight: #111329;
@@ -493,7 +493,8 @@ body {
 .room-code-digits {
   color: #ffffff;
   letter-spacing: 0.05em;
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-weight: 800;
 }
 
@@ -530,7 +531,8 @@ body {
 }
 
 .latency-section {
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.74rem;
   color: #34D399;
   font-weight: 700;
@@ -602,7 +604,8 @@ body {
 }
 
 .master-home-text {
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.64rem;
   color: rgba(255, 255, 255, 0.7);
   font-weight: 700;
@@ -625,7 +628,8 @@ body {
 .master-turn-badge-yellow {
   background: #FFC83D;
   color: #111329;
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.65rem;
   font-weight: 800;
   padding: 2px 5px;
@@ -641,7 +645,8 @@ body {
 .chip-offline-badge {
   background: #EF4444;
   color: #ffffff;
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.62rem;
   font-weight: 800;
   padding: 2px 6px;
@@ -842,7 +847,7 @@ body {
   display: flex;
   align-items: center;
   gap: 3px;
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
   font-size: 0.82rem;
   font-weight: 800;
   color: #FFC83D;
@@ -915,7 +920,8 @@ body {
   box-sizing: border-box;
   background: #7650F5;
   color: #ffffff;
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.55rem;
   font-weight: 800;
   line-height: 1;
@@ -1282,7 +1288,7 @@ body {
   font-family: var(--font-display);
   font-size: clamp(2.2rem, 5vw, 3.2rem);
   line-height: 1.08;
-  font-weight: 800;
+  font-weight: 400;
   color: #ffffff;
   margin: 0;
   text-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
@@ -1372,7 +1378,7 @@ body {
 }
 
 .label-aux {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.68rem;
   color: rgba(23, 43, 70, 0.5);
 }
@@ -1433,7 +1439,8 @@ body {
 }
 
 .code-input {
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 1.15rem;
   font-weight: 800;
   letter-spacing: 2px;
@@ -1554,7 +1561,7 @@ body {
 }
 
 .badge-text {
-  font-family: var(--font-mono);
+  font-family: var(--font-heading);
   font-size: 0.65rem;
   font-weight: 800;
   color: #34D399;
@@ -1621,7 +1628,8 @@ body {
   display: flex;
   justify-content: center;
   gap: 14px;
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.65rem;
   color: #FFC83D;
 }
@@ -1665,8 +1673,9 @@ body {
 .room-code-tag {
   font-family: var(--font-display);
   font-size: 1.8rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
   /* Ochre on cream is 1.6:1; the room code is the most important string on
      this screen, so it carries the ink instead. */
   color: var(--ds-ink);
@@ -1957,7 +1966,7 @@ body {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(2rem, 9vw, 3rem);
-  font-weight: 900;
+  font-weight: 400;
   letter-spacing: 0.02em;
   color: #2b1030;
   line-height: 1;
@@ -1990,7 +1999,8 @@ body {
 
 .victory-room {
   margin: 2px 0 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.66rem;
   letter-spacing: 0.1em;
   color: rgba(43, 16, 48, 0.55);
@@ -2177,9 +2187,10 @@ body {
 }
 
 .victory-stat strong {
-  font-family: var(--font-display);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: clamp(1.05rem, 4.6vw, 1.45rem);
-  font-weight: 900;
+  font-weight: 800;
   line-height: 1.05;
   color: #2b1030;
 }
@@ -2191,10 +2202,10 @@ body {
   align-items: center;
   gap: 2px 8px;
   margin: -2px 0 0;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
   color: #5b3c74;
 }
 
@@ -2299,7 +2310,7 @@ body {
 
 .victory-notice-msg {
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.7rem;
   color: #5b3c74;
 }
@@ -2465,7 +2476,8 @@ body {
 }
 
 .telemetry-section-head> :last-child {
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.68rem;
   color: #FFC83D;
   white-space: nowrap;
@@ -2538,7 +2550,8 @@ body {
 .turn-timer-chip-yellow {
   background: #FFC83D;
   color: #111329;
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.74rem;
   font-weight: 800;
   padding: 2px 7px;
@@ -2729,9 +2742,10 @@ body {
 }
 
 .share-code-text {
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 1.35rem;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--ds-ink);
   letter-spacing: 0.08em;
 }
@@ -2929,7 +2943,8 @@ body {
 .feed-total-pill {
   background: rgba(118, 80, 245, 0.3);
   color: #965BFF;
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.68rem;
   font-weight: 700;
   padding: 2px 8px;
@@ -2994,7 +3009,8 @@ body {
 }
 
 .feed-item-time {
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.68rem;
   color: rgba(255, 255, 255, 0.5);
 }
@@ -3452,9 +3468,9 @@ body {
 
 .turn-subline-text {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 9px;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: rgba(255, 240, 214, 0.62);
   margin-top: 1px;
   /* One reserved line, truncated: a long timeout notice can never wrap the bar
@@ -3592,7 +3608,8 @@ body {
 }
 
 .feed-turn-dice {
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.64rem;
   font-weight: 700;
   color: #ffc83d;
@@ -3604,7 +3621,8 @@ body {
 
 .feed-turn-time {
   margin-left: auto;
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.6rem;
   color: rgba(255, 240, 214, 0.5);
 }
@@ -3840,7 +3858,8 @@ body {
 }
 
 .volume-value {
-  font-family: var(--font-mono);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.72rem;
   color: var(--ds-text-secondary);
   min-width: 38px;
@@ -4286,7 +4305,8 @@ body {
   }
 
   .landscape-seat-home {
-    font-family: var(--font-mono);
+    font-family: var(--font-numeric);
+    font-variant-numeric: tabular-nums;
     font-size: 0.56rem;
     color: rgba(255, 240, 214, 0.65);
   }
@@ -4625,9 +4645,9 @@ body {
 .elim-banner-text {
   transform: skewX(9deg);
   font-family: var(--font-display);
-  font-style: italic;
+  font-style: normal;
   font-size: clamp(2rem, 9.5vw, 3.4rem);
-  font-weight: 900;
+  font-weight: 400;
   letter-spacing: 0.01em;
   color: #fff2d8;
   text-shadow: 0 4px 0 #7c070d, 0 10px 20px rgba(0, 0, 0, 0.5);
@@ -5116,10 +5136,10 @@ body {
 }
 
 .rv-brand-name {
-  font-family: 'Baloo 2', var(--font-heading);
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: clamp(19px, 1.6vw, 25px);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   line-height: 1;
 }
 
@@ -5218,17 +5238,16 @@ body {
 }
 
 .rv-title {
-  font-family: 'Baloo 2', var(--font-heading);
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: clamp(40px, 5.9vw, 88px);
   line-height: 0.98;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   color: #ffffff;
 }
 
 .rv-title span {
   color: var(--rv-yellow);
-  font-style: italic;
 }
 
 .rv-lede {
@@ -5449,7 +5468,8 @@ body {
 }
 
 .rv-stat strong {
-  font-family: 'Baloo 2', var(--font-heading);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: clamp(15px, 1.3vw, 19px);
   font-weight: 800;
   line-height: 1.1;
@@ -5701,10 +5721,10 @@ body {
    design-tokens.css.
    ========================================================================== */
 
-/* Type: one geometric family for display and headings, Inter for text. */
+/* Type: DM Serif Display for selective display headings; Manrope for UI and numerals. */
 :root {
-  --font-display: 'Sora', 'Space Grotesk', sans-serif;
-  --font-heading: 'Sora', 'Space Grotesk', sans-serif;
+  --font-display: 'DM Serif Display', Georgia, serif;
+  --font-heading: 'Manrope', system-ui, -apple-system, sans-serif;
 }
 
 /* Flat cream shell; the navy game screen opts in below. */
@@ -5766,7 +5786,7 @@ body {
 }
 .rv-brand-name {
   font-family: var(--ds-font-display);
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: 0.02em;
 }
 .rv-brand-mark {
@@ -5794,7 +5814,6 @@ body {
 }
 .rv-title span {
   color: var(--ds-coral);
-  font-style: italic;
 }
 .rv-lede,
 .rv-features li {

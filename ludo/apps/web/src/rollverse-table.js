@@ -93,9 +93,9 @@ export const rollverseTableTheme = {
     "--_astryx-pre-tempo-duration-slow": "700ms",
     "--_astryx-pre-tempo-duration-slow-max": "935ms",
     "--_astryx-motion-tempo": "1",
-    "--font-family-body": "Inter, system-ui, -apple-system, sans-serif",
-    "--font-family-heading": "Sora, 'Space Grotesk', sans-serif",
-    "--font-family-code": "\"Space Mono\", 'JetBrains Mono', monospace",
+    "--font-family-body": "Manrope, system-ui, -apple-system, sans-serif",
+    "--font-family-heading": "Manrope, system-ui, -apple-system, sans-serif",
+    "--font-family-code": "Manrope, system-ui, -apple-system, sans-serif",
     "--color-syntax-keyword": "light-dark(#6b187c, #efa8ff)",
     "--color-syntax-string": "light-dark(#0b5615, #a4d6a3)",
     "--color-syntax-comment": "light-dark(#525252, #b9b9b9)",
@@ -538,16 +538,16 @@ export const rollverseTableTheme = {
         "ratio": 1.2
       },
       "body": {
-        "family": "Inter",
+        "family": "Manrope",
         "fallbacks": "system-ui, -apple-system, sans-serif"
       },
       "heading": {
-        "family": "Sora",
-        "fallbacks": "'Space Grotesk', sans-serif"
+        "family": "Manrope",
+        "fallbacks": "system-ui, -apple-system, sans-serif"
       },
       "code": {
-        "family": "Space Mono",
-        "fallbacks": "'JetBrains Mono', monospace"
+        "family": "Manrope",
+        "fallbacks": "system-ui, -apple-system, sans-serif"
       }
     },
     "radius": {

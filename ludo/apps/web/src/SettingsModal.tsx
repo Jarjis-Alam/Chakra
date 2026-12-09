@@ -84,7 +84,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      eyebrow="PREFERENCES"
       title="Table Settings"
       ariaLabel="Game Settings"
       maxWidth={500}
@@ -361,7 +360,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="palace-preview-meta">
                   <span className="palace-preview-kicker">
-                    {isWinter ? '❄️ WINTER PALACE VAULT PREVIEW' : 'LIVE PALACE VAULT PREVIEW'}
+                    {isWinter ? 'Winter Vault Preview' : 'Live Vault Preview'}
                   </span>
                   <strong>{activeTheme.label} · {activeSkinOpt.label}</strong>
                 </div>

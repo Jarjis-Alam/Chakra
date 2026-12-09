@@ -266,10 +266,10 @@
   position: relative;
   z-index: 1;
   transform: none;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-display);
   font-style: normal;
-  font-size: clamp(1.38rem, 5.8vw, 2.05rem);
-  font-weight: 900;
+  font-size: clamp(1.42rem, 5.8vw, 2.1rem);
+  font-weight: 400;
   letter-spacing: 0.02em;
   color: #fff3d2;
   text-shadow: 0 3px 0 #5b060d, 0 6px 14px rgba(0, 0, 0, 0.58);

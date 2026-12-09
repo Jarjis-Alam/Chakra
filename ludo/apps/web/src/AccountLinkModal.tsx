@@ -29,7 +29,6 @@ export const AccountLinkModal: React.FC<AccountLinkModalProps> = ({
         if (!busy) onCancel();
       }}
       title="Resolve Account Progress"
-      eyebrow="ACCOUNT LINKING"
       ariaLabel="Resolve Account Progress"
       maxWidth={560}
       cardClassName="info-modal-card account-link-modal-card"

@@ -1087,11 +1087,11 @@ export class BoardScene {
       const label = new Text({
         text: '',
         style: {
-          fontFamily: 'Space Grotesk, system-ui, sans-serif',
+          fontFamily: 'Manrope, system-ui, sans-serif',
           fontSize: 24,
           fontWeight: '800',
           fill: '#ffffff',
-          letterSpacing: 1.4,
+          letterSpacing: 1.2,
         },
       });
       label.resolution = 3;
@@ -1201,7 +1201,7 @@ export class BoardScene {
       const label = new Text({
         text: '',
         style: {
-          fontFamily: 'Space Grotesk, system-ui, sans-serif',
+          fontFamily: 'Manrope, system-ui, sans-serif',
           fontSize: 18,
           fontWeight: '800',
           fill: '#ffe596',
@@ -2898,11 +2898,11 @@ export class BoardScene {
     const label = new Text({
       text: message,
       style: {
-        fontFamily: 'Space Grotesk, system-ui, sans-serif',
-        fontSize: 21,
-        fontWeight: '800',
+        fontFamily: 'DM Serif Display, Georgia, serif',
+        fontSize: 23,
+        fontWeight: '400',
         fill: textColor,
-        letterSpacing: 0.7,
+        letterSpacing: 0.6,
       },
     });
     label.resolution = 2.5;

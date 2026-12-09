@@ -142,7 +142,6 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                     <path d="M18 6 6 18M6 6l12 12" />
                   </svg>
                 </button>
-                <span className="entry-palace-eyebrow">TABLE CHRONICLE</span>
                 <EntryTitleCartouche title="Match Timeline" />
                 <span className="feed-total-pill">{items.length} events</span>
               </header>

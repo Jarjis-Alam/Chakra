@@ -3606,7 +3606,6 @@ function App() {
             isOpen={entryMode !== null}
             onClose={() => setEntryMode(null)}
             title={entryTitle}
-            eyebrow="CHAKRA MULTIPLAYER"
             ariaLabel={entryTitle}
             maxWidth={540}
             hideHeader
@@ -3624,7 +3623,6 @@ function App() {
               </button>
 
               <header className="entry-palace-head">
-                <span className="entry-palace-eyebrow">CHAKRA MULTIPLAYER</span>
                 <EntryTitleCartouche
                   title={
                     entryMode === 'join'
@@ -4247,7 +4245,7 @@ function App() {
               <div className="lobby-jharokha-content">
                 <div className="lobby-head-card">
                   <div className="lobby-head-info">
-                    <span className="hero-eyebrow">PRIVATE GAME LOBBY</span>
+                    <span className="hero-eyebrow">Private Game Lobby</span>
                     <div className="room-code-tag">ROOM #{snapshot.roomCode}</div>
                     <p className="hero-lede">
                       Invite friends or fill open seats with Chakra AI bots to play right away.
@@ -4390,8 +4388,8 @@ function App() {
                                     : isSwapTarget
                                       ? 'Tap card or ⇄ to swap here'
                                       : player.isBot
-                                        ? `AI (${(player.botDifficulty || lobbyBotDifficulty).toUpperCase()}) · READY`
-                                        : `${isHostSeat ? 'HOST · ' : ''}${player.connected ? 'ONLINE & READY' : 'RECONNECTING'
+                                        ? `AI (${(player.botDifficulty || lobbyBotDifficulty).replace(/^[a-z]/, (c) => c.toUpperCase())}) · Ready`
+                                        : `${isHostSeat ? 'Host · ' : ''}${player.connected ? 'Online & Ready' : 'Reconnecting'
                                         }`}
                                 </span>
                               </>
@@ -4483,7 +4481,7 @@ function App() {
 
                 {/* House Rules toggles for the table */}
                 <div className="lobby-rules-bar" role="group" aria-label="House rules">
-                  <span className="lobby-rules-label">HOUSE RULES</span>
+                  <span className="lobby-rules-label">House Rules</span>
                   <button
                     type="button"
                     className={`lobby-rule-chip ${rules.quickStart ? 'is-active' : ''}`}

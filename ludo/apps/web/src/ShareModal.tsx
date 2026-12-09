@@ -86,7 +86,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      eyebrow="PRIVATE SALON"
       title="Invite Players"
       ariaLabel="Invite Friends"
       maxWidth={460}
@@ -101,7 +100,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 <EntryKeyIconSvg />
               </PalaceMedallionBadge>
               <div className="palace-share-code-meta">
-                <span className="share-label">ROOM CODE</span>
+                <span className="share-label">Room Code</span>
                 <span className="share-code-text">#{roomCode}</span>
               </div>
             </div>

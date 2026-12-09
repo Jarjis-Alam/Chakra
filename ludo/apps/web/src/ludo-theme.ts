@@ -34,12 +34,12 @@ export const ludoTheme = defineTheme({
 
   typography: {
     // The neutral theme's 14px base is tuned for dense app chrome; a table
-    // game reads better one step larger. The six-step display scale lives in
-    // design-tokens.css; this base drives Astryx component text.
+    // game reads better one step larger. Manrope handles UI, controls, and
+    // tabular numerals; DM Serif Display handles major palace headings.
     scale: { base: 15, ratio: 1.2 },
-    body: { family: 'Inter', fallbacks: 'system-ui, -apple-system, sans-serif' },
-    heading: { family: 'Sora', fallbacks: "'Space Grotesk', sans-serif" },
-    code: { family: 'Space Mono', fallbacks: "'JetBrains Mono', monospace" },
+    body: { family: 'Manrope', fallbacks: 'system-ui, -apple-system, sans-serif' },
+    heading: { family: 'Manrope', fallbacks: 'system-ui, -apple-system, sans-serif' },
+    code: { family: 'Manrope', fallbacks: 'system-ui, -apple-system, sans-serif' },
   },
 
   // Produces 8 / 16 / 24 px inner/element/container radii: rounded, not pilled.
