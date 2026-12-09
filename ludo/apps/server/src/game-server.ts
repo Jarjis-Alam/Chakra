@@ -49,6 +49,17 @@ import {
   type VerifiedAuthUser,
 } from './auth.js';
 
+const DEFAULT_MAX_HOSTED_ROOMS_PER_SESSION = 3;
+const DEFAULT_MAX_TOTAL_ROOMS = 2_000;
+const DEFAULT_MAX_FAILED_JOINS = 10;
+const DEFAULT_FAILED_JOIN_LOCK_MS = 30_000;
+const DEFAULT_MAX_SOCKET_CONNECTS_PER_WINDOW = 60;
+const DEFAULT_CONNECT_WINDOW_MS = 10_000;
+const DEFAULT_LOBBY_IDLE_TTL_MS = 15 * 60_000;
+const DEFAULT_FINISHED_ROOM_TTL_MS = 60 * 60_000;
+const DEFAULT_PLAYING_IDLE_TTL_MS = 2 * 60 * 60_000;
+const CLEANUP_SWEEP_INTERVAL_MS = 60_000;
+
 const COLORS = ['red', 'green', 'yellow', 'blue'] as const;
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 4;
@@ -197,6 +208,14 @@ export type LudoServiceOptions = {
   sessionGraceMs?: number;
   botDelayMs?: number;
   verifyAccessToken?: AccessTokenVerifier;
+  maxHostedRoomsPerSession?: number;
+  maxTotalRooms?: number;
+  maxFailedJoins?: number;
+  failedJoinLockMs?: number;
+  maxSocketConnectsPerWindow?: number;
+  lobbyIdleTtlMs?: number;
+  finishedRoomTtlMs?: number;
+  playingIdleTtlMs?: number;
 };
 type RoomSpectator = {
   id: string;
@@ -240,6 +259,7 @@ type Room = {
   awards?: MatchAward[];
   statsRecorded: boolean;
   kickedPlayerIds: Set<string>;
+  lastActivityAt: number;
 };
 export type ActionEnvelope = {
   roomCode?: string;
@@ -330,17 +350,27 @@ export class LudoService {
   private readonly sessions = new Map<string, Session>();
   private readonly socketSessions = new Map<string, Session>();
   private readonly socketRateLimits = new Map<string, { count: number; resetAt: number }>();
-  private readonly failedJoins = new Map<string, { count: number; lockedUntil: number }>();
+  private readonly failedJoins = new Map<string, { count: number; lockedUntil: number; updatedAt: number }>();
+  private readonly connectAttempts = new Map<string, { count: number; resetAt: number }>();
   private readonly pendingPersistence = new Set<Promise<unknown>>();
   private readonly publicQueue = new Map<string, PublicQueueEntry>();
   private readonly queueTimers = new Map<string, NodeJS.Timeout>();
   private readonly queueWaitEndsAt = new Map<string, number>();
   private readonly socketIndex = new Map<string, Socket>();
+  private cleanupTimer?: NodeJS.Timeout;
   private io?: Server;
   private readonly invitationOrigin: string;
   private readonly sessionGraceMs: number;
   private readonly botDelayMs: number;
   private readonly verifyAccessToken: AccessTokenVerifier;
+  private readonly maxHostedRoomsPerSession: number;
+  private readonly maxTotalRooms: number;
+  private readonly maxFailedJoins: number;
+  private readonly failedJoinLockMs: number;
+  private readonly maxSocketConnectsPerWindow: number;
+  private readonly lobbyIdleTtlMs: number;
+  private readonly finishedRoomTtlMs: number;
+  private readonly playingIdleTtlMs: number;
   private closed = false;
 
   constructor(private readonly persistence: Persistence, originOrOptions: string | LudoServiceOptions = 'http://localhost:5173') {
@@ -349,11 +379,28 @@ export class LudoService {
       this.sessionGraceMs = SESSION_GRACE_MS;
       this.botDelayMs = process.env.NODE_ENV === 'test' ? 40 : 750;
       this.verifyAccessToken = createSupabaseTokenVerifier();
+      this.maxHostedRoomsPerSession = DEFAULT_MAX_HOSTED_ROOMS_PER_SESSION;
+      this.maxTotalRooms = DEFAULT_MAX_TOTAL_ROOMS;
+      this.maxFailedJoins = DEFAULT_MAX_FAILED_JOINS;
+      this.failedJoinLockMs = DEFAULT_FAILED_JOIN_LOCK_MS;
+      this.maxSocketConnectsPerWindow = DEFAULT_MAX_SOCKET_CONNECTS_PER_WINDOW;
+      this.lobbyIdleTtlMs = DEFAULT_LOBBY_IDLE_TTL_MS;
+      this.finishedRoomTtlMs = DEFAULT_FINISHED_ROOM_TTL_MS;
+      this.playingIdleTtlMs = DEFAULT_PLAYING_IDLE_TTL_MS;
     } else {
       this.invitationOrigin = originOrOptions.invitationOrigin ?? 'http://localhost:5173';
       this.sessionGraceMs = originOrOptions.sessionGraceMs ?? SESSION_GRACE_MS;
       this.botDelayMs = originOrOptions.botDelayMs ?? (process.env.NODE_ENV === 'test' ? 40 : 750);
       this.verifyAccessToken = originOrOptions.verifyAccessToken ?? createSupabaseTokenVerifier();
+      this.maxHostedRoomsPerSession = originOrOptions.maxHostedRoomsPerSession ?? DEFAULT_MAX_HOSTED_ROOMS_PER_SESSION;
+      this.maxTotalRooms = originOrOptions.maxTotalRooms ?? DEFAULT_MAX_TOTAL_ROOMS;
+      this.maxFailedJoins = originOrOptions.maxFailedJoins ?? DEFAULT_MAX_FAILED_JOINS;
+      this.failedJoinLockMs = originOrOptions.failedJoinLockMs ?? DEFAULT_FAILED_JOIN_LOCK_MS;
+      this.maxSocketConnectsPerWindow =
+        originOrOptions.maxSocketConnectsPerWindow ?? DEFAULT_MAX_SOCKET_CONNECTS_PER_WINDOW;
+      this.lobbyIdleTtlMs = originOrOptions.lobbyIdleTtlMs ?? DEFAULT_LOBBY_IDLE_TTL_MS;
+      this.finishedRoomTtlMs = originOrOptions.finishedRoomTtlMs ?? DEFAULT_FINISHED_ROOM_TTL_MS;
+      this.playingIdleTtlMs = originOrOptions.playingIdleTtlMs ?? DEFAULT_PLAYING_IDLE_TTL_MS;
     }
   }
 
@@ -418,11 +465,16 @@ export class LudoService {
       awards: undefined,
       statsRecorded: state.status === 'finished',
       kickedPlayerIds: new Set(),
+      lastActivityAt: Date.now(),
     };
   }
 
   public close(): void {
     this.closed = true;
+    if (this.cleanupTimer) {
+      clearInterval(this.cleanupTimer);
+      this.cleanupTimer = undefined;
+    }
     for (const room of this.rooms.values()) {
       this.clearRoomTimers(room);
     }
@@ -464,6 +516,31 @@ export class LudoService {
     }
   }
 
+  private socketIpOf(socket: Socket): string {
+    const useForwarded = process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === '1';
+    let raw = '';
+    if (useForwarded) {
+      const forwarded = socket.handshake.headers['x-forwarded-for'];
+      const first = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+      if (first) raw = first.split(',')[0]?.trim() || '';
+    }
+    if (!raw) {
+      raw = socket.handshake.address || 'unknown';
+    }
+    return raw.startsWith('::ffff:') ? raw.slice(7) : raw;
+  }
+
+  private checkConnectBurst(ip: string): boolean {
+    const now = Date.now();
+    const rec = this.connectAttempts.get(ip);
+    if (!rec || now > rec.resetAt) {
+      this.connectAttempts.set(ip, { count: 1, resetAt: now + DEFAULT_CONNECT_WINDOW_MS });
+      return true;
+    }
+    rec.count += 1;
+    return rec.count <= this.maxSocketConnectsPerWindow;
+  }
+
   private checkRateLimit(socketId: string, maxPerSec = process.env.NODE_ENV === 'test' ? 1000 : 35): boolean {
     const now = Date.now();
     const record = this.socketRateLimits.get(socketId);
@@ -475,24 +552,104 @@ export class LudoService {
     return record.count <= maxPerSec;
   }
 
-  private checkRoomAbuse(socketId: string): { allowed: boolean; message?: string } {
+  private checkRoomAbuse(keys: string[]): { allowed: boolean; message?: string } {
     const now = Date.now();
-    const rec = this.failedJoins.get(socketId);
-    if (rec && now < rec.lockedUntil) {
-      return { allowed: false, message: 'Too many failed join attempts. Please wait.' };
+    for (const key of keys) {
+      const rec = this.failedJoins.get(key);
+      if (rec && now < rec.lockedUntil) {
+        return { allowed: false, message: 'Too many failed join attempts. Please wait.' };
+      }
     }
     return { allowed: true };
   }
 
-  private recordFailedJoin(socketId: string) {
+  private recordFailedJoin(keys: string[]) {
     const now = Date.now();
-    const rec = this.failedJoins.get(socketId) || { count: 0, lockedUntil: 0 };
-    rec.count++;
-    if (rec.count >= 10) {
-      rec.lockedUntil = now + 30_000;
-      rec.count = 0;
+    for (const key of keys) {
+      const rec = this.failedJoins.get(key) || { count: 0, lockedUntil: 0, updatedAt: now };
+      if (now - rec.updatedAt > this.failedJoinLockMs && now >= rec.lockedUntil) {
+        rec.count = 0;
+      }
+      rec.count += 1;
+      rec.updatedAt = now;
+      if (rec.count >= this.maxFailedJoins) {
+        rec.lockedUntil = now + this.failedJoinLockMs;
+        rec.count = 0;
+      }
+      this.failedJoins.set(key, rec);
     }
-    this.failedJoins.set(socketId, rec);
+  }
+
+  private countActiveHostedRooms(sessionId: string): number {
+    let count = 0;
+    for (const room of this.rooms.values()) {
+      if (room.host === sessionId && room.state.status !== 'finished') {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  private checkRoomCreationAllowed(sessionId: string): { allowed: boolean; error?: string } {
+    if (this.rooms.size >= this.maxTotalRooms) {
+      return { allowed: false, error: 'Server room capacity reached. Please try again shortly.' };
+    }
+    if (this.countActiveHostedRooms(sessionId) >= this.maxHostedRoomsPerSession) {
+      return { allowed: false, error: 'Too many active rooms. Please close or finish an existing room first.' };
+    }
+    return { allowed: true };
+  }
+
+  public async cleanupAbandonedRooms(now = Date.now()): Promise<number> {
+    let removed = 0;
+    for (const [code, room] of this.rooms.entries()) {
+      const hasConnectedHuman = [...room.players.values()].some((p) => !p.isBot && p.connected);
+      const idleMs = now - room.lastActivityAt;
+
+      let expired = false;
+      if (room.state.status === 'finished') {
+        expired = !hasConnectedHuman && idleMs >= this.finishedRoomTtlMs;
+      } else if (room.state.status === 'lobby') {
+        expired = !hasConnectedHuman && idleMs >= this.lobbyIdleTtlMs;
+      } else if (room.state.status === 'playing') {
+        expired = !hasConnectedHuman && idleMs >= this.playingIdleTtlMs;
+      }
+
+      if (!expired) continue;
+
+      this.clearRoomTimers(room);
+      this.rooms.delete(code);
+      for (const sess of this.sessions.values()) {
+        if (sess.roomCode === code) {
+          sess.roomCode = undefined;
+        }
+      }
+      for (const sess of this.socketSessions.values()) {
+        if (sess.roomCode === code) {
+          sess.roomCode = undefined;
+        }
+      }
+      await this.trackPersistence(this.persistence.deleteRoom(code)).catch(() => {});
+      removed += 1;
+    }
+
+    for (const [key, rec] of this.failedJoins.entries()) {
+      if (now >= rec.lockedUntil && now - rec.updatedAt > Math.max(60_000, this.failedJoinLockMs * 2)) {
+        this.failedJoins.delete(key);
+      }
+    }
+    for (const [key, rec] of this.connectAttempts.entries()) {
+      if (now > rec.resetAt) {
+        this.connectAttempts.delete(key);
+      }
+    }
+    for (const [key, rec] of this.socketRateLimits.entries()) {
+      if (now > rec.resetAt) {
+        this.socketRateLimits.delete(key);
+      }
+    }
+
+    return removed;
   }
 
   public async getPlayerStatsRecord(playerId: string, fallbackName = 'Guest', fallbackAvatarId = 'raja'): Promise<PlayerStatsRecord> {
@@ -651,6 +808,13 @@ export class LudoService {
     verified: VerifiedAuthUser,
     decision: 'auto' | 'merge_guest' | 'use_account' = 'auto'
   ): Promise<LinkAccountResponse> {
+    if (session.accountType === 'google' && session.authUserId && session.authUserId !== verified.authUserId) {
+      throw new AuthVerificationError(
+        'ACCOUNT_MISMATCH',
+        'This session is already bound to a different Google account. Sign out before switching accounts.'
+      );
+    }
+
     if (this.persistence.ensureProfile) {
       await this.persistence.ensureProfile({
         id: session.id,
@@ -939,6 +1103,7 @@ export class LudoService {
   }
 
   private async save(room: Room) {
+    room.lastActivityAt = Date.now();
     await this.trackPersistence(
       this.persistence.saveRoom({
         code: room.code,
@@ -946,7 +1111,7 @@ export class LudoService {
         host: room.host,
         players: [...room.players.values()].map(({ connected, socketId, lastSeenAt, ...player }) => player),
         state: room.state,
-        lastPersistedAt: Date.now(),
+        lastPersistedAt: room.lastActivityAt,
       })
     );
   }
@@ -960,6 +1125,7 @@ export class LudoService {
   }
 
   private emitRoom(io: Server | undefined, room: Room, event = 'room_state', extraPayload?: Record<string, unknown>) {
+    room.lastActivityAt = Date.now();
     const targetIo = io || this.io;
     const snap = this.recordSnapshot(room);
     if (targetIo) {
@@ -1892,6 +2058,21 @@ export class LudoService {
 
   bind(io: Server) {
     this.io = io;
+    if (!this.cleanupTimer) {
+      this.cleanupTimer = setInterval(() => {
+        this.cleanupAbandonedRooms().catch(() => {});
+      }, CLEANUP_SWEEP_INTERVAL_MS);
+      this.cleanupTimer.unref();
+    }
+
+    io.use((socket, next) => {
+      const ip = this.socketIpOf(socket);
+      if (!this.checkConnectBurst(ip)) {
+        return next(new Error('Too many connection attempts. Please wait.'));
+      }
+      next();
+    });
+
     // Resume timers for any active games recovered from persistence
     for (const room of this.rooms.values()) {
       if (room.state.status === 'playing') {
@@ -1997,7 +2178,16 @@ export class LudoService {
       socket.on('auth_logout', async (payloadOrAck?: unknown, maybeAck?: (value: unknown) => void) => {
         const ack = typeof payloadOrAck === 'function' ? (payloadOrAck as (value: unknown) => void) : maybeAck;
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-        await getSession();
+        const previousSession = await getSession();
+        if (previousSession.roomCode) {
+          socket.leave(previousSession.roomCode);
+        }
+        if (previousSession.tokenHash) {
+          this.sessions.delete(previousSession.tokenHash);
+          if (this.persistence.deleteSession) {
+            await this.trackPersistence(this.persistence.deleteSession(previousSession.tokenHash)).catch(() => {});
+          }
+        }
         const newToken = randomBytes(24).toString('hex');
         const tokenHash = hashToken(newToken);
         const guestId = randomBytes(8).toString('hex');
@@ -2153,6 +2343,8 @@ export class LudoService {
         ) => {
           if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
           const session = await getSession();
+          const createGate = this.checkRoomCreationAllowed(session.id);
+          if (!createGate.allowed) return this.sendError(ack, createGate.error!);
           this.removeFromPublicQueue(session.id);
           const name = cleanName(typeof payload === 'string' ? payload : payload?.name) || 'Guest';
           const avatarId = cleanAvatarId(typeof payload === 'object' ? payload?.avatarId : undefined, session.avatarId);
@@ -2212,6 +2404,8 @@ export class LudoService {
         ) => {
           if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
           const session = await getSession();
+          const createGate = this.checkRoomCreationAllowed(session.id);
+          if (!createGate.allowed) return this.sendError(ack, createGate.error!);
           this.removeFromPublicQueue(session.id);
           const name = cleanName(payload?.name) || 'Guest';
           const avatarId = cleanAvatarId(payload?.avatarId, session.avatarId);
@@ -2266,19 +2460,20 @@ export class LudoService {
         'join_room',
         async (payload: { roomCode?: string; name?: string; avatarId?: string }, ack?: (value: unknown) => void) => {
           if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
-          const abuseCheck = this.checkRoomAbuse(socket.id);
+          const session = await getSession();
+          const abuseKeys = [`ip:${this.socketIpOf(socket)}`, `session:${session.id}`];
+          const abuseCheck = this.checkRoomAbuse(abuseKeys);
           if (!abuseCheck.allowed) return this.sendError(ack, abuseCheck.message!);
 
-          const session = await getSession();
           const code = String(payload?.roomCode || '').trim().toUpperCase();
           if (!isValidCode(code)) {
-            this.recordFailedJoin(socket.id);
+            this.recordFailedJoin(abuseKeys);
             return this.sendError(ack, 'Invalid room code');
           }
 
           const room = this.rooms.get(code);
           if (!room) {
-            this.recordFailedJoin(socket.id);
+            this.recordFailedJoin(abuseKeys);
             return this.sendError(ack, 'Room not found');
           }
 
@@ -2691,10 +2886,20 @@ export class LudoService {
       socket.on('spectate_room', async (payload: { roomCode?: string; name?: string; avatarId?: string }, ack?: (value: unknown) => void) => {
         if (!this.checkRateLimit(socket.id)) return this.sendError(ack, 'Rate limit exceeded');
         const session = await getSession();
+        const abuseKeys = [`ip:${this.socketIpOf(socket)}`, `session:${session.id}`];
+        const abuseCheck = this.checkRoomAbuse(abuseKeys);
+        if (!abuseCheck.allowed) return this.sendError(ack, abuseCheck.message!);
+
         const code = roomCodeOf(payload);
-        if (!isValidCode(code)) return this.sendError(ack, 'Invalid room code');
+        if (!isValidCode(code)) {
+          this.recordFailedJoin(abuseKeys);
+          return this.sendError(ack, 'Invalid room code');
+        }
         const room = this.rooms.get(code);
-        if (!room) return this.sendError(ack, 'Room not found');
+        if (!room) {
+          this.recordFailedJoin(abuseKeys);
+          return this.sendError(ack, 'Room not found');
+        }
         if (room.kickedPlayerIds.has(session.id)) {
           return this.sendError(ack, 'You were removed from this room by the host');
         }
@@ -3132,7 +3337,6 @@ export class LudoService {
 
       socket.on('disconnect', async () => {
         this.socketRateLimits.delete(socket.id);
-        this.failedJoins.delete(socket.id);
         this.socketIndex.delete(socket.id);
         if (this.closed) return;
 

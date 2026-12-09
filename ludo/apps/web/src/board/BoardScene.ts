@@ -8,6 +8,7 @@ import {
   Texture,
   Ticker,
 } from 'pixi.js';
+import 'pixi.js/unsafe-eval';
 import {
   SAFE_CELLS,
   absoluteCell,

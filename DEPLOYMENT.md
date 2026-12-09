@@ -133,6 +133,7 @@ In the Render dashboard under **Environment**:
 | `NODE_VERSION` | `24.22.3` | **Pin to LTS Node 24** |
 | `PORT` | `10000` | Port automatically routed by Render |
 | `DATABASE_URL` | `postgresql://postgres.[ref]:[pwd]@aws-0-[reg].pooler.supabase.com:5432/postgres?sslmode=require` | Supabase IPv4 **Session Pooler** URI |
+| `DATABASE_SSL_CA` *(or `DATABASE_SSL_CA_FILE`)* | *(paste contents of Supabase `prod-ca-2021.crt`)* | **Required when connecting with a private/Supabase root CA.** Download from Supabase **Settings -> Database -> SSL Configuration**. TLS verification (`rejectUnauthorized: true`) is strictly enforced. |
 | `CLIENT_ORIGIN` | `https://your-ludo.vercel.app` | **Exact production frontend origin** (see CORS section below) |
 | `SESSION_SECRET` | *(click "Generate", or use `openssl rand -hex 32`)* | HMAC key for hashing player tokens. **At least 32 characters**; the server refuses to start in production without it |
 

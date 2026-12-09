@@ -9,7 +9,7 @@ export type VerifiedAuthUser = {
   avatarUrl?: string;
 };
 
-export type AuthErrorCode = 'INVALID_TOKEN' | 'SESSION_EXPIRED' | 'AUTH_NOT_CONFIGURED';
+export type AuthErrorCode = 'INVALID_TOKEN' | 'SESSION_EXPIRED' | 'AUTH_NOT_CONFIGURED' | 'ACCOUNT_MISMATCH';
 
 export class AuthVerificationError extends Error {
   constructor(
@@ -127,38 +127,49 @@ export function createSupabaseTokenVerifier(): AccessTokenVerifier {
       );
     }
 
-    let alg = 'HS256';
+    let alg = '';
     try {
       const header = decodeProtectedHeader(token);
-      if (header.alg) alg = header.alg;
+      if (typeof header.alg === 'string') alg = header.alg;
     } catch {
       throw new AuthVerificationError('INVALID_TOKEN', 'Invalid token header');
     }
 
+    if (!alg || alg.toLowerCase() === 'none') {
+      throw new AuthVerificationError('INVALID_TOKEN', 'Unsupported authentication token algorithm');
+    }
+
+    const expectedIssuer =
+      process.env.SUPABASE_JWT_ISSUER?.trim() ||
+      (supabaseUrl ? `${supabaseUrl.replace(/\/$/, '')}/auth/v1` : undefined);
+
     let payload: Record<string, unknown> | null = null;
     try {
-      if (alg.startsWith('HS') && jwtSecret) {
+      if (alg === 'HS256' && jwtSecret) {
         const verified = await jwtVerify(token, new TextEncoder().encode(jwtSecret), {
           audience: 'authenticated',
+          algorithms: ['HS256'],
+          ...(expectedIssuer ? { issuer: expectedIssuer } : {}),
         });
         payload = verified.payload as Record<string, unknown>;
-      } else if (supabaseUrl) {
+      } else if (supabaseUrl && (alg === 'RS256' || alg === 'ES256' || alg === 'EdDSA')) {
         const verified = await jwtVerify(token, getJwks(supabaseUrl), {
           audience: 'authenticated',
+          algorithms: ['RS256', 'ES256', 'EdDSA'],
+          ...(expectedIssuer ? { issuer: expectedIssuer } : {}),
         });
         payload = verified.payload as Record<string, unknown>;
-      } else if (jwtSecret) {
-        const verified = await jwtVerify(token, new TextEncoder().encode(jwtSecret), {
-          audience: 'authenticated',
-        });
-        payload = verified.payload as Record<string, unknown>;
+      } else {
+        throw new AuthVerificationError('INVALID_TOKEN', 'Unsupported authentication token algorithm');
       }
     } catch (err) {
       if (err instanceof errors.JWTExpired) {
         throw new AuthVerificationError('SESSION_EXPIRED', 'Your session has expired. Please sign in again.');
       }
       if (!serviceRoleKey || !supabaseUrl) {
-        throw new AuthVerificationError('INVALID_TOKEN', 'Authentication token rejected');
+        throw err instanceof AuthVerificationError
+          ? err
+          : new AuthVerificationError('INVALID_TOKEN', 'Authentication token rejected');
       }
     }
 

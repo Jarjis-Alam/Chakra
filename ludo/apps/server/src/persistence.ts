@@ -1,4 +1,5 @@
-import { Pool } from 'pg';
+import { readFileSync } from 'node:fs';
+import { Pool, type PoolConfig } from 'pg';
 import type { GameState, Player } from '@ludo/game-engine';
 
 export type AccountType = 'guest' | 'google';
@@ -278,6 +279,7 @@ export interface Persistence {
   saveSession(session: PersistedSession): Promise<void>;
   loadSession(tokenHash: string): Promise<PersistedSession | null>;
   loadSessions?(): Promise<PersistedSession[]>;
+  deleteSession?(tokenHash: string): Promise<void>;
   touchSession(id: string, name?: string, avatarId?: string): Promise<void>;
   bindSessionToAccount?(sessionId: string, canonicalPlayerId: string, authUserId?: string): Promise<void>;
   ensureProfile?(input: {
@@ -348,6 +350,15 @@ export class MemoryPersistence implements Persistence {
   async loadSession(tokenHash: string) {
     const s = this.sessionsByHash.get(tokenHash);
     return s ? structuredClone(s) : null;
+  }
+  async deleteSession(tokenHash: string) {
+    const existing = this.sessionsByHash.get(tokenHash);
+    if (existing) {
+      this.sessionsByHash.delete(tokenHash);
+      if (this.sessionsById.get(existing.id)?.tokenHash === tokenHash) {
+        this.sessionsById.delete(existing.id);
+      }
+    }
   }
 
   async loadSessions(): Promise<PersistedSession[]> {
@@ -1151,6 +1162,10 @@ export class PostgresPersistence implements Persistence {
       avatarId: row.avatar_id || 'raja',
       tokenHash: row.session_token_hash,
     }));
+  }
+
+  async deleteSession(tokenHash: string): Promise<void> {
+    await this.pool.query(`DELETE FROM player_sessions WHERE session_token_hash = $1`, [tokenHash]);
   }
 
   async touchSession(id: string, name?: string, avatarId?: string) {
@@ -1998,20 +2013,91 @@ export class PostgresPersistence implements Persistence {
   }
 }
 
-export function createPersistence(databaseUrl = process.env.DATABASE_URL): Persistence {
-  if (!databaseUrl) return new MemoryPersistence();
+const isLoopbackDatabaseHost = (databaseUrl: string): boolean => {
+  if (databaseUrl.startsWith('postgresql:///') || databaseUrl.startsWith('postgres:///')) {
+    return true;
+  }
+  try {
+    const parsed = new URL(databaseUrl);
+    const host = parsed.hostname.toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  } catch {
+    return false;
+  }
+};
+
+const stripSslModeQuery = (databaseUrl: string): string => {
+  try {
+    const parsed = new URL(databaseUrl);
+    if (parsed.searchParams.has('sslmode')) {
+      parsed.searchParams.delete('sslmode');
+      return parsed.toString();
+    }
+    return databaseUrl;
+  } catch {
+    return databaseUrl;
+  }
+};
+
+export function resolveDatabasePoolConfig(
+  databaseUrl: string,
+  env: NodeJS.ProcessEnv = process.env
+): PoolConfig {
+  const isProduction = env.NODE_ENV === 'production';
+  const loopback = isLoopbackDatabaseHost(databaseUrl);
+  const sslModeMatch = /[?&]sslmode=([^&]+)/i.exec(databaseUrl);
+  const sslMode = sslModeMatch?.[1]?.trim().toLowerCase();
+
+  if (isProduction && !loopback && (sslMode === 'disable' || sslMode === 'allow' || sslMode === 'prefer')) {
+    throw new Error(
+      `Insecure PostgreSQL TLS configuration ("sslmode=${sslMode}") is prohibited in production.`
+    );
+  }
+
   const requiresSsl =
     databaseUrl.includes('supabase.co') ||
     databaseUrl.includes('pooler.supabase.com') ||
     databaseUrl.includes('render.com') ||
-    databaseUrl.includes('sslmode=require') ||
-    process.env.NODE_ENV === 'production';
+    sslMode === 'require' ||
+    sslMode === 'verify-ca' ||
+    sslMode === 'verify-full' ||
+    (isProduction && !loopback);
 
-  const pool = new Pool({
-    connectionString: databaseUrl,
+  const rawCa = env.DATABASE_SSL_CA?.trim();
+  const caFile = env.DATABASE_SSL_CA_FILE?.trim() || env.PGSSLROOTCERT?.trim();
+
+  let ca: string | undefined;
+  if (rawCa) {
+    ca = rawCa.includes('\\n') ? rawCa.replace(/\\n/g, '\n') : rawCa;
+  } else if (caFile) {
+    try {
+      ca = readFileSync(caFile, 'utf8');
+    } catch (err) {
+      throw new Error(`Failed to read PostgreSQL CA certificate file "${caFile}": ${(err as Error).message}`);
+    }
+  }
+
+  if (ca !== undefined && !ca.includes('-----BEGIN CERTIFICATE-----')) {
+    throw new Error('PostgreSQL CA certificate is invalid: expected PEM format containing BEGIN CERTIFICATE.');
+  }
+
+  if (!requiresSsl) {
+    return { connectionString: databaseUrl, max: 5 };
+  }
+
+  return {
+    connectionString: stripSslModeQuery(databaseUrl),
     max: 5,
-    ssl: requiresSsl ? { rejectUnauthorized: false } : undefined,
-  });
+    ssl: {
+      rejectUnauthorized: true,
+      ...(ca ? { ca } : {}),
+    },
+  };
+}
+
+export function createPersistence(databaseUrl = process.env.DATABASE_URL): Persistence {
+  if (!databaseUrl) return new MemoryPersistence();
+  const pool = new Pool(resolveDatabasePoolConfig(databaseUrl));
 
   pool.on('error', (err) => {
     console.error('Unexpected error on idle PostgreSQL client:', err);

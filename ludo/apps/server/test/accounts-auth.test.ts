@@ -456,6 +456,89 @@ describe('CHAKRA Accounts, Google OAuth, Linking & Recovery', () => {
     const googleCheck = await persistence.getProfile(googleId);
     expect(googleCheck?.username).toBe('MaharaniSec');
   });
+
+  it('revokes the previous sessionToken on auth_logout, blocks cross-account rebinding, and enforces JWT issuer/alg rules', async () => {
+    const persistence = new MemoryPersistence();
+    const { url } = await startTestServer(persistence);
+
+    const userA = '00000000-0000-4000-8000-000000000701';
+    const userB = '00000000-0000-4000-8000-000000000702';
+    const tokenA = await signTestGoogleJwt({ sub: userA, email: 'usera@example.com', name: 'PlayerA' });
+    const tokenB = await signTestGoogleJwt({ sub: userB, email: 'userb@example.com', name: 'PlayerB' });
+
+    const clientA = await connectSocket(url, { accessToken: tokenA });
+    const tokenASession = String(clientA.session.sessionToken);
+    expect(clientA.session.accountType).toBe('google');
+    expect(clientA.session.playerId).toBe(userA);
+
+    // Cross-account session binding via HTTP is rejected with 409 ACCOUNT_MISMATCH
+    const hijackHttpRes = await fetch(`${url}/api/auth/session`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({ sessionToken: tokenASession, decision: 'auto' }),
+    });
+    expect(hijackHttpRes.status).toBe(409);
+    const hijackHttpBody = await hijackHttpRes.json();
+    expect(hijackHttpBody.code).toBe('ACCOUNT_MISMATCH');
+
+    // Cross-account session binding via Socket.IO is rejected and leaves session A untouched
+    const hijackSockRes = await emitAck(clientA.socket, 'auth_sync', { accessToken: tokenB });
+    expect(hijackSockRes.ok).toBe(false);
+    expect(hijackSockRes.code).toBe('ACCOUNT_MISMATCH');
+
+    // Logout revokes tokenASession so reconnecting with the old sessionToken cannot recover User A
+    const logoutAck = await emitAck(clientA.socket, 'auth_logout');
+    expect(logoutAck.ok).toBe(true);
+    expect(logoutAck.sessionToken).not.toBe(tokenASession);
+
+    const replayClient = await connectSocket(url, { sessionToken: tokenASession });
+    expect(replayClient.session.accountType).toBe('guest');
+    expect(replayClient.session.playerId).not.toBe(userA);
+    expect(replayClient.session.sessionToken).not.toBe(tokenASession);
+
+    // Algorithm downgrade & wrong-issuer rejection when SUPABASE_URL is set
+    const verifier = createSupabaseTokenVerifier();
+    const secretBytes = new TextEncoder().encode(TEST_JWT_SECRET);
+    const hs384Token = await new SignJWT({ aud: 'authenticated', role: 'authenticated' })
+      .setProtectedHeader({ alg: 'HS384', typ: 'JWT' })
+      .setSubject(userA)
+      .setIssuedAt()
+      .setExpirationTime('1h')
+      .sign(secretBytes);
+    await expect(verifier(hs384Token)).rejects.toMatchObject({ code: 'INVALID_TOKEN' });
+
+    const algNoneToken = `${Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url')}.${Buffer.from(
+      JSON.stringify({ sub: userA, aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })
+    ).toString('base64url')}.`;
+    await expect(verifier(algNoneToken)).rejects.toMatchObject({ code: 'INVALID_TOKEN' });
+
+    process.env.SUPABASE_URL = 'https://example-project.supabase.co';
+    try {
+      const wrongIssuerJwt = await new SignJWT({ aud: 'authenticated' })
+        .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+        .setSubject(userA)
+        .setIssuer('https://evil.example.com/auth/v1')
+        .setIssuedAt()
+        .setExpirationTime('1h')
+        .sign(secretBytes);
+      await expect(verifier(wrongIssuerJwt)).rejects.toMatchObject({ code: 'INVALID_TOKEN' });
+
+      const validIssuerJwt = await new SignJWT({ aud: 'authenticated', email: 'issuer@example.com' })
+        .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+        .setSubject(userA)
+        .setIssuer('https://example-project.supabase.co/auth/v1')
+        .setIssuedAt()
+        .setExpirationTime('1h')
+        .sign(secretBytes);
+      const okUser = await verifier(validIssuerJwt);
+      expect(okUser.authUserId).toBe(userA);
+    } finally {
+      delete process.env.SUPABASE_URL;
+    }
+  });
 });
 
 describe('PostgreSQL Account Linking, Progression & Match History Persistence', () => {

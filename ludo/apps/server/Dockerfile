@@ -23,15 +23,17 @@ ENV NODE_ENV=production
 
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY ludo/packages/game-engine/package.json ./ludo/packages/game-engine/
-COPY ludo/apps/server/package.json ./ludo/apps/server/
+COPY --chown=node:node package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY --chown=node:node ludo/packages/game-engine/package.json ./ludo/packages/game-engine/
+COPY --chown=node:node ludo/apps/server/package.json ./ludo/apps/server/
 
-RUN pnpm install --prod --frozen-lockfile
+RUN pnpm install --prod --frozen-lockfile && chown -R node:node /app
 
-COPY --from=builder /app/ludo/packages/game-engine/dist ./ludo/packages/game-engine/dist
-COPY --from=builder /app/ludo/apps/server/dist ./ludo/apps/server/dist
-COPY ludo/apps/server/migrations ./ludo/apps/server/migrations
+COPY --from=builder --chown=node:node /app/ludo/packages/game-engine/dist ./ludo/packages/game-engine/dist
+COPY --from=builder --chown=node:node /app/ludo/apps/server/dist ./ludo/apps/server/dist
+COPY --chown=node:node ludo/apps/server/migrations ./ludo/apps/server/migrations
+
+USER node
 
 EXPOSE 3001
 

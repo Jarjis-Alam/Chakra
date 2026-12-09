@@ -1,8 +1,12 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type * as tls from 'node:tls';
 import { describe, expect, it, afterEach } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
 import { Pool } from 'pg';
 import { createLudoServer } from '../src/index.js';
-import { PostgresPersistence } from '../src/persistence.js';
+import { PostgresPersistence, resolveDatabasePoolConfig } from '../src/persistence.js';
 
 const DB_URL = process.env.DATABASE_URL || 'postgresql:///ludo_db';
 type Client = { socket: Socket; token: string; playerId: string };
@@ -147,4 +151,48 @@ describe('PostgreSQL Session and Room Persistence Recovery', () => {
     await new Promise<void>((res) => server2.httpServer.close(() => res()));
     await pool.end();
   }, 15000);
+});
+
+describe('PostgreSQL TLS Configuration', () => {
+  it('enforces rejectUnauthorized: true and supports inline or file CA certificates without insecure fallbacks', () => {
+    const supabaseUrl = 'postgresql://postgres.ref:pw@aws-0-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require';
+    const cfg = resolveDatabasePoolConfig(supabaseUrl, { NODE_ENV: 'production' } as NodeJS.ProcessEnv);
+    expect(cfg.ssl).toEqual({ rejectUnauthorized: true });
+    expect(String(cfg.connectionString)).not.toContain('sslmode=');
+
+    expect(() =>
+      resolveDatabasePoolConfig('postgresql://user:pw@db.example.com:5432/app?sslmode=disable', {
+        NODE_ENV: 'production',
+      } as NodeJS.ProcessEnv)
+    ).toThrow(/Insecure PostgreSQL TLS configuration/);
+
+    const fakePem = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
+    const inlineCfg = resolveDatabasePoolConfig(supabaseUrl, {
+      NODE_ENV: 'production',
+      DATABASE_SSL_CA: fakePem.replace(/\n/g, '\\n'),
+    } as NodeJS.ProcessEnv);
+    expect((inlineCfg.ssl as tls.ConnectionOptions).rejectUnauthorized).toBe(true);
+    expect((inlineCfg.ssl as tls.ConnectionOptions).ca).toBe(fakePem);
+
+    const dir = mkdtempSync(join(tmpdir(), 'chakra-ca-'));
+    try {
+      const caPath = join(dir, 'prod-ca-2021.crt');
+      writeFileSync(caPath, fakePem, 'utf8');
+      const fileCfg = resolveDatabasePoolConfig(supabaseUrl, {
+        NODE_ENV: 'production',
+        DATABASE_SSL_CA_FILE: caPath,
+      } as NodeJS.ProcessEnv);
+      expect((fileCfg.ssl as tls.ConnectionOptions).rejectUnauthorized).toBe(true);
+      expect((fileCfg.ssl as tls.ConnectionOptions).ca).toBe(fakePem);
+
+      expect(() =>
+        resolveDatabasePoolConfig(supabaseUrl, {
+          NODE_ENV: 'production',
+          DATABASE_SSL_CA_FILE: join(dir, 'missing.crt'),
+        } as NodeJS.ProcessEnv)
+      ).toThrow(/Failed to read PostgreSQL CA certificate file/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
