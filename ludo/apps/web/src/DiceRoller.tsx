@@ -422,13 +422,17 @@ export const DiceRoller: React.FC<DiceRollerProps> = React.memo(({
             if (canRoll && !rolling) onRoll();
           }}
           disabled={!canRoll || rolling}
+          title={canRoll && !rolling ? 'Roll dice (Space or R)' : undefined}
         >
           <WinterSnowCap variant="pill" />
           <MatchMiniDieSvg />
           {rolling ? (
             <span className="animate-pulse">ROLLING…</span>
           ) : canRoll ? (
-            <span>TAP TO ROLL</span>
+            <>
+              <span>TAP TO ROLL</span>
+              <kbd className="dice-kbd-hint" aria-hidden="true">Space</kbd>
+            </>
           ) : isMyTurn && activeDice !== null ? (
             <span>CHOOSE A PAWN ({activeDice})</span>
           ) : (

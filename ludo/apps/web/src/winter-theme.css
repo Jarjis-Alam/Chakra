@@ -553,6 +553,8 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
 :root[data-seasonal-theme='winter'] .palace-menu-modal-card .profile-quest-card,
 :root[data-seasonal-theme='winter'] .palace-menu-modal-card .rv-info-list li,
 :root[data-seasonal-theme='winter'] .palace-menu-modal-card .quick-match-card,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .settings-shortcuts-list,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .howto-shortcuts-card,
 :root[data-seasonal-theme='winter'] .palace-menu-modal-card .account-link-card {
   background:
     linear-gradient(128deg, rgba(196, 232, 255, 0.16) 0%, rgba(28, 70, 126, 0.74) 48%, rgba(12, 34, 68, 0.88) 100%);
@@ -1333,3 +1335,30 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
   --footer-hairline: rgba(168, 218, 255, 0.32);
   border-top-color: rgba(168, 218, 255, 0.48);
 }
+
+:root[data-seasonal-theme='winter'] .match-rules-toggle {
+  border-color: rgba(176, 224, 255, 0.56);
+  background: linear-gradient(128deg, rgba(162, 216, 255, 0.16) 0%, rgba(16, 48, 92, 0.88) 100%);
+  color: #ebf6ff;
+}
+
+:root[data-seasonal-theme='winter'] .match-rules-toggle:hover {
+  border-color: #d4efff;
+}
+
+:root[data-seasonal-theme='winter'] .match-rules-caret {
+  color: #bae6fd;
+}
+
+:root[data-seasonal-theme='winter'] .match-rule-chip {
+  background: rgba(20, 62, 114, 0.88);
+  border-color: rgba(180, 228, 255, 0.55);
+  color: #f0f9ff;
+}
+
+:root[data-seasonal-theme='winter'] .match-spectator-pill--viewers {
+  background: rgba(12, 42, 82, 0.88);
+  border-color: rgba(180, 228, 255, 0.65);
+  color: #ebf6ff;
+}
+

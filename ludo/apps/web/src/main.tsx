@@ -284,6 +284,35 @@ const colorHex: Record<string, string> = {
   blue: '#3978F6',
 };
 
+const LOCAL_PASSPLAY_STORAGE_KEY = 'ludo_local_passplay_match_v1';
+
+const readStoredLocalMatch = (): { state: GameState; undoStack: GameState[] } | null => {
+  try {
+    const raw = localStorage.getItem(LOCAL_PASSPLAY_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      !parsed.state ||
+      parsed.state.status !== 'playing' ||
+      !Array.isArray(parsed.state.players) ||
+      parsed.state.players.length < 2
+    ) {
+      return null;
+    }
+    const turnDuration = parsed.state.turnDurationMs || DEFAULT_TURN_DURATION_MS;
+    return {
+      state: {
+        ...parsed.state,
+        turnExpiresAt: Date.now() + turnDuration,
+      },
+      undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
+    };
+  } catch {
+    return null;
+  }
+};
+
 const ACHIEVEMENT_MILESTONES: ReadonlyArray<{ key: string; title: string; description: string }> = [
   { key: 'first_match', title: 'Palace Debut', description: 'Complete your first Chakra match' },
   { key: 'first_win', title: 'Royal Victor', description: 'Win your first Chakra match' },
@@ -439,96 +468,96 @@ const PlayerTelemetryCard = React.memo<{
   captor,
   isRevengeTarget = false,
 }) => {
-    const finishedCount = tokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
-    const isUrgent = isActiveTurn && turnTimeLeft <= 5 && turnTimeLeft > 0;
-    const turnProgress = turnTimeLeft / Math.max(1, turnMaxSeconds);
+  const finishedCount = tokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
+  const isUrgent = isActiveTurn && turnTimeLeft <= 5 && turnTimeLeft > 0;
+  const turnProgress = turnTimeLeft / Math.max(1, turnMaxSeconds);
 
-    return (
-      <div
-        data-seat-color={player.color}
-        className={`player-hud-card winter-cap-host ${isActiveTurn ? 'active-turn' : ''} ${isUrgent ? 'urgent-border' : ''
-          } ${isRevengeTarget ? 'is-revenge-target' : ''} ${!player.connected ? 'player-disconnected' : ''}`}
-      >
-        <WinterSnowCap variant="bar" />
-        <WinterFrostWatermark className="hud-frost-watermark" />
-        {reaction && (
-          <span className="player-reaction-bubble" key={reaction.id}>
-            <span>{reaction.emoji}</span>
-            <span>{reaction.label}</span>
-          </span>
-        )}
-        <div className="hud-card-top-row">
-          <PlayerAvatar
-            seat={player.seat}
-            name={player.name}
-            avatarId={player.avatarId}
-            size={38}
-            isHost={isHost}
-            isActiveTurn={isActiveTurn && player.connected}
-            turnProgress={turnProgress}
-            isUrgent={isUrgent}
-          />
+  return (
+    <div
+      data-seat-color={player.color}
+      className={`player-hud-card winter-cap-host ${isActiveTurn ? 'active-turn' : ''} ${isUrgent ? 'urgent-border' : ''
+        } ${isRevengeTarget ? 'is-revenge-target' : ''} ${!player.connected ? 'player-disconnected' : ''}`}
+    >
+      <WinterSnowCap variant="bar" />
+      <WinterFrostWatermark className="hud-frost-watermark" />
+      {reaction && (
+        <span className="player-reaction-bubble" key={reaction.id}>
+          <span>{reaction.emoji}</span>
+          <span>{reaction.label}</span>
+        </span>
+      )}
+      <div className="hud-card-top-row">
+        <PlayerAvatar
+          seat={player.seat}
+          name={player.name}
+          avatarId={player.avatarId}
+          size={38}
+          isHost={isHost}
+          isActiveTurn={isActiveTurn && player.connected}
+          turnProgress={turnProgress}
+          isUrgent={isUrgent}
+        />
 
-          <div className="hud-identity">
-            <div className="hud-name-row">
-              <span className="hud-player-name">
-                {player.name}
-                {isLocal ? ' (You)' : ''}
-              </span>
-              {player.isBot && <span className="hud-ai-tag">AI</span>}
-              {isHost && <span className="hud-host-crown" aria-hidden="true">👑</span>}
-            </div>
-            <div className="hud-sub-row">
-              <span className="hud-home-pill">
-                <span aria-hidden="true">♟</span>
-                <span>{finishedCount}/4</span>
-              </span>
-              <span className="hud-mini-pips" aria-hidden="true">
-                {[0, 1, 2, 3].map((idx) => {
-                  const tok = tokens[idx];
-                  const isHome = !!tok && tok.kind === 'home' && tok.progress >= 6;
-                  const isInPlay = !!tok && !isHome && (tok.kind === 'path' || tok.kind === 'home');
-                  return (
-                    <span
-                      key={idx}
-                      className={`hud-mini-pip ${isHome ? 'is-home' : isInPlay ? 'is-inplay' : ''}`}
-                    />
-                  );
-                })}
-              </span>
-              {captor && (
-                <span
-                  className="hud-revenge-badge"
-                  data-captor-seat={captor.seat}
-                  data-captor-color={captor.color}
-                  title={`${player.name} was last captured by ${captor.name} — capture ${captor.name} back for REVENGE!`}
-                >
-                  <span className="revenge-dot" aria-hidden="true" />
-                  <span>⚔ {captor.name}</span>
-                </span>
-              )}
-              {!player.connected && (
-                <span className="conn-status-reconnecting">OFFLINE</span>
-              )}
-            </div>
+        <div className="hud-identity">
+          <div className="hud-name-row">
+            <span className="hud-player-name">
+              {player.name}
+              {isLocal ? ' (You)' : ''}
+            </span>
+            {player.isBot && <span className="hud-ai-tag">AI</span>}
+            {isHost && <span className="hud-host-crown" aria-hidden="true">👑</span>}
           </div>
-
-          {isActiveTurn && player.connected && (
-            <div className="turn-timer-chip-yellow">
-              <span>{turnTimeLeft}s</span>
-            </div>
-          )}
+          <div className="hud-sub-row">
+            <span className="hud-home-pill">
+              <span aria-hidden="true">♟</span>
+              <span>{finishedCount}/4</span>
+            </span>
+            <span className="hud-mini-pips" aria-hidden="true">
+              {[0, 1, 2, 3].map((idx) => {
+                const tok = tokens[idx];
+                const isHome = !!tok && tok.kind === 'home' && tok.progress >= 6;
+                const isInPlay = !!tok && !isHome && (tok.kind === 'path' || tok.kind === 'home');
+                return (
+                  <span
+                    key={idx}
+                    className={`hud-mini-pip ${isHome ? 'is-home' : isInPlay ? 'is-inplay' : ''}`}
+                  />
+                );
+              })}
+            </span>
+            {captor && (
+              <span
+                className="hud-revenge-badge"
+                data-captor-seat={captor.seat}
+                data-captor-color={captor.color}
+                title={`${player.name} was last captured by ${captor.name} — capture ${captor.name} back for REVENGE!`}
+              >
+                <span className="revenge-dot" aria-hidden="true" />
+                <span>⚔ {captor.name}</span>
+              </span>
+            )}
+            {!player.connected && (
+              <span className="conn-status-reconnecting">OFFLINE</span>
+            )}
+          </div>
         </div>
 
-        {/* Kept minimal for token progress consistency */}
-        <div className="token-pips-row">
-          <div className="hud-tokens-summary">
-            <span>{finishedCount}/4 HOME</span>
+        {isActiveTurn && player.connected && (
+          <div className="turn-timer-chip-yellow">
+            <span>{turnTimeLeft}s</span>
           </div>
+        )}
+      </div>
+
+      {/* Kept minimal for token progress consistency */}
+      <div className="token-pips-row">
+        <div className="hud-tokens-summary">
+          <span>{finishedCount}/4 HOME</span>
         </div>
       </div>
-    );
-  });
+    </div>
+  );
+});
 
 const SEAT_COLOR_ORDER = ['red', 'green', 'yellow', 'blue'] as const;
 
@@ -670,9 +699,8 @@ const MobilePlayerRibbon = React.memo<MobilePlayerRibbonProps>(({
           <div
             key={p.id}
             data-seat-color={p.color}
-            className={`master-player-card winter-cap-host ${isActive ? 'card-active-glow' : ''} ${
-              isRevengeTarget ? 'is-revenge-target' : ''
-            } ${!p.connected ? 'chip-offline' : ''}`}
+            className={`master-player-card winter-cap-host ${isActive ? 'card-active-glow' : ''} ${isRevengeTarget ? 'is-revenge-target' : ''
+              } ${!p.connected ? 'chip-offline' : ''}`}
           >
             <WinterSnowCap variant="bar" />
             <WinterFrostWatermark className="mobile-card-frost-watermark" />
@@ -1003,6 +1031,9 @@ function App() {
   const [elimination, setElimination] = useState<EliminationEvent | null>(null);
   const eliminationTimerRef = useRef<number | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [confirmExitOpen, setConfirmExitOpen] = useState(false);
+  const [rulesExpanded, setRulesExpanded] = useState(false);
+  const prevLocalMatchStatusRef = useRef<GameState['status'] | null>(null);
   const [activityFeedOpen, setActivityFeedOpen] = useState(false);
   const [hapticEnabled, setHapticEnabled] = useState(() => {
     const saved = localStorage.getItem('ludo_haptic_enabled');
@@ -2489,7 +2520,14 @@ function App() {
   };
 
   const leave = () => {
+    setConfirmExitOpen(false);
     if (localMatchState) {
+      prevLocalMatchStatusRef.current = null;
+      try {
+        localStorage.removeItem(LOCAL_PASSPLAY_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
       setLocalMatchState(null);
       setLocalUndoStack([]);
       setShareModalOpen(false);
@@ -2802,7 +2840,7 @@ function App() {
   const rollDiceRef = useRef(rollDice);
   rollDiceRef.current = rollDice;
   const handleRollDice = useCallback(() => rollDiceRef.current(), []);
-  const copyCodeRef = useRef<() => void>(() => {});
+  const copyCodeRef = useRef<() => void>(() => { });
   const handleCopyCode = useCallback(() => copyCodeRef.current(), []);
   const handleOpenShare = useCallback(() => setShareModalOpen(true), []);
   const handleToggleRibbon = useCallback(() => setRibbonExpanded((prev) => !prev), []);
@@ -2842,9 +2880,36 @@ function App() {
     p.raf = requestAnimationFrame(step);
   }, []);
 
+  const copyTextSafe = async (text: string): Promise<boolean> => {
+    if (!text) return false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fall through to execCommand fallback
+      }
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
   const copyCode = () => {
     if (!snapshot) return;
-    navigator.clipboard?.writeText(snapshot.roomCode);
+    void copyTextSafe(snapshot.roomCode);
     setCopiedCode(true);
     triggerHaptic('light');
     setMessage('Room code copied to clipboard!');
@@ -2858,7 +2923,7 @@ function App() {
   const copyInvite = () => {
     if (!snapshot) return;
     const url = `${window.location.origin}?room=${snapshot.roomCode}`;
-    navigator.clipboard?.writeText(url);
+    void copyTextSafe(url);
     setCopiedInvite(true);
     triggerHaptic('light');
     setMessage('Invite link copied!');
@@ -2866,6 +2931,15 @@ function App() {
       setCopiedInvite(false);
       setMessage('');
     }, 2000);
+  };
+
+  const requestLeave = () => {
+    if (snapshot?.status === 'playing' && !isSpectating) {
+      triggerHaptic('medium');
+      setConfirmExitOpen(true);
+      return;
+    }
+    leave();
   };
 
   const localPlayer = snapshot?.players.find((p) => p.id === sessionId);
@@ -2887,6 +2961,22 @@ function App() {
   /** Turn clock length in seconds, shared by the lobby picker and the turn bar. */
   const turnSeconds = Math.round((snapshot?.turnDurationMs ?? DEFAULT_TURN_DURATION_MS) / 1000);
   const activePlayer = snapshot?.players.find((p) => p.seat === snapshot.currentPlayer);
+
+  const activeRulePills = useMemo(() => {
+    const resolved = resolveGameRules(snapshot?.rules);
+    const pills: string[] = [];
+    if (resolved.mode === 'team') pills.push('Team 2v2');
+    else if (resolved.mode === 'blitz') pills.push('Blitz');
+    if (resolved.quickStart) pills.push('Quick Start');
+    if (resolved.deployOnOneOrSix) pills.push('Deploy 1 or 6');
+    if (resolved.pairFortress) pills.push('Pair Fortress');
+    if (resolved.captureToEnterHome) pills.push('Capture for Home');
+    if (!resolved.strictThreeSixes) pills.push('3-Sixes Forgiven');
+    if (!resolved.homeBonusRoll) pills.push('No Home Bonus');
+    if (resolved.pitySixThreshold > 0) pills.push(`Pity 6 (${resolved.pitySixThreshold})`);
+    if (turnSeconds !== Math.round(DEFAULT_TURN_DURATION_MS / 1000)) pills.push(`${turnSeconds}s Turn`);
+    return pills;
+  }, [snapshot?.rules, turnSeconds]);
 
   const legal = useMemo(
     () =>
@@ -2924,6 +3014,61 @@ function App() {
     }
   }, [snapshot?.currentPlayer, snapshot?.turnExpiresAt, snapshot?.status, localSeat]);
 
+  // Surface active turn in browser tab title when waiting on another window/tab
+  useEffect(() => {
+    if (snapshot?.status === 'playing' && isMyTurn && !isSpectating) {
+      document.title = '🎲 Your Turn! — Chakra';
+    } else {
+      document.title = 'Chakra — Multiplayer Ludo';
+    }
+    return () => {
+      document.title = 'Chakra — Multiplayer Ludo';
+    };
+  }, [snapshot?.status, isMyTurn, isSpectating]);
+
+  // Restore in-progress Pass & Play match on refresh when not rejoining an online room
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (localStorage.getItem('ludo-room')) return;
+    if (new URLSearchParams(window.location.search).get('room')) return;
+    const saved = readStoredLocalMatch();
+    if (!saved) return;
+    const actingSeat = effectiveActionSeat(saved.state, saved.state.currentPlayer);
+    const actingId =
+      saved.state.players.find((p) => p.seat === actingSeat)?.id || saved.state.players[0]?.id || 'local_0';
+    setLocalMatchState(saved.state);
+    setLocalUndoStack(saved.undoStack);
+    setSessionId(actingId);
+    setSnapshot(toLocalSnapshot(saved.state));
+    setMessage('Resumed local Pass & Play match.');
+    window.setTimeout(() => setMessage((m) => (m === 'Resumed local Pass & Play match.' ? '' : m)), 2200);
+  }, []);
+
+  // Keep Pass & Play snapshot synced while playing and clear when finished or exited
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (localMatchState?.status === 'playing') {
+      prevLocalMatchStatusRef.current = 'playing';
+      try {
+        localStorage.setItem(
+          LOCAL_PASSPLAY_STORAGE_KEY,
+          JSON.stringify({ state: localMatchState, undoStack: localUndoStack.slice(-15) }),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+      return;
+    }
+    if (prevLocalMatchStatusRef.current === 'playing') {
+      prevLocalMatchStatusRef.current = localMatchState?.status ?? null;
+      try {
+        localStorage.removeItem(LOCAL_PASSPLAY_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [localMatchState, localUndoStack]);
+
   // Desktop keyboard controls: Space/R rolls, 1–4 select a legal pawn, Escape closes panels
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -2938,7 +3083,16 @@ function App() {
       ) {
         return;
       }
-      if (settingsModalOpen || shareModalOpen || activityFeedOpen || quickMatchSheetOpen || Boolean(queueState?.queued)) return;
+      if (
+        settingsModalOpen ||
+        shareModalOpen ||
+        activityFeedOpen ||
+        quickMatchSheetOpen ||
+        confirmExitOpen ||
+        Boolean(queueState?.queued)
+      ) {
+        return;
+      }
       if (!snapshot || snapshot.status !== 'playing') return;
 
       const key = e.key.toLowerCase();
@@ -2966,6 +3120,8 @@ function App() {
     settingsModalOpen,
     shareModalOpen,
     activityFeedOpen,
+    quickMatchSheetOpen,
+    confirmExitOpen,
   ]);
 
   /**
@@ -3022,7 +3178,7 @@ function App() {
         }}
         unreadFeedCount={activityLog.length}
         showExitButton={Boolean(snapshot && snapshot.status !== 'lobby')}
-        onExit={leave}
+        onExit={requestLeave}
       />
 
       {renderStatusBanners()}
@@ -3039,6 +3195,37 @@ function App() {
           triggerHaptic={triggerHaptic}
         />
       )}
+      <Modal
+        isOpen={confirmExitOpen}
+        onClose={() => setConfirmExitOpen(false)}
+        title="Leave Live Match?"
+        eyebrow="ACTIVE TABLE"
+        ariaLabel="Leave Live Match"
+        maxWidth={400}
+        cardClassName="leave-confirm-modal"
+      >
+        <div className="leave-confirm-modal-body">
+          <p className="leave-confirm-modal-copy">
+            {localMatchState
+              ? 'Leaving now will clear this saved Pass & Play match from your device.'
+              : 'Leaving during a live match forfeits your seat to the remaining players.'}
+          </p>
+          <div className="leave-confirm-actions">
+            <Button
+              variant="secondary"
+              size="sm"
+              label="Stay at Table"
+              onClick={() => setConfirmExitOpen(false)}
+            />
+            <Button
+              variant="destructive"
+              size="sm"
+              label="Leave Match"
+              onClick={leave}
+            />
+          </div>
+        </div>
+      </Modal>
       <SettingsModal
         isOpen={settingsModalOpen}
         onClose={() => setSettingsModalOpen(false)}
@@ -3182,1782 +3369,1954 @@ function App() {
   );
 
   const renderCurrentView = () => {
-  // =========================================================================
-  // VIEW 0: RESTORING A SAVED TABLE (skeletons, no layout jump)
-  // =========================================================================
-  if (!snapshot && restoringSession) {
-    return (
-      <GameBackground dimmed>
-        <main className="match-skeleton-page" aria-busy="true" aria-label="Restoring your match">
-          <WinterSnowfallOverlay variant="bg" tone="dark" />
-          {renderHeader()}
-          <div className="match-skeleton">
-            <div className="skeleton-info-bar skeleton-shimmer" />
-            <div className="skeleton-ribbon">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="skeleton-player-card skeleton-shimmer" />
-              ))}
-            </div>
-            <div className="skeleton-main">
-              <div className="skeleton-board skeleton-shimmer" />
-              <div className="skeleton-side">
-                <div className="skeleton-panel skeleton-shimmer" />
-                <div className="skeleton-panel skeleton-shimmer" />
+    // =========================================================================
+    // VIEW 0: RESTORING A SAVED TABLE (skeletons, no layout jump)
+    // =========================================================================
+    if (!snapshot && restoringSession) {
+      return (
+        <GameBackground dimmed>
+          <main className="match-skeleton-page" aria-busy="true" aria-label="Restoring your match">
+            <WinterSnowfallOverlay variant="bg" tone="dark" />
+            {renderHeader()}
+            <div className="match-skeleton">
+              <div className="skeleton-info-bar skeleton-shimmer" />
+              <div className="skeleton-ribbon">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="skeleton-player-card skeleton-shimmer" />
+                ))}
+              </div>
+              <div className="skeleton-main">
+                <div className="skeleton-board skeleton-shimmer" />
+                <div className="skeleton-side">
+                  <div className="skeleton-panel skeleton-shimmer" />
+                  <div className="skeleton-panel skeleton-shimmer" />
+                </div>
               </div>
             </div>
-          </div>
-        </main>
-        <AppFooter />
-      </GameBackground>
-    );
-  }
+          </main>
+          <AppFooter />
+        </GameBackground>
+      );
+    }
 
-  // =========================================================================
-  // VIEW 1: HOME (Palace royal landing)
-  // =========================================================================
-  if (!snapshot) {
-    const entryTitle = entryMode === 'join' ? 'Join Room' : 'Create Room';
-    const entryBusy = entryMode === 'join' ? isJoining : isCreating;
-    const entryReady = entryMode === 'join' ? canJoin && roomInput.trim().length === 6 : canJoin;
-    const profileDisplayName = name.trim() || 'Jarvis';
-    const profileXp = accountProfile?.xp ?? myStats?.xp ?? 0;
-    const profileLevel = accountProfile?.level ?? 1 + Math.floor(profileXp / 150);
-    const profileXpPct = Math.round(((profileXp % 150) / 150) * 100);
-    const infoTitleMap: Record<'rules' | 'leaderboard' | 'stats' | 'profile', string> = {
-      leaderboard: 'Leaderboard',
-      rules: 'How to Play',
-      stats: 'Player Stats',
-      profile: 'Player Profile',
-    };
-    const infoTitle = infoSheet ? infoTitleMap[infoSheet] : 'How to Play';
+    // =========================================================================
+    // VIEW 1: HOME (Palace royal landing)
+    // =========================================================================
+    if (!snapshot) {
+      const entryTitle = entryMode === 'join' ? 'Join Room' : 'Create Room';
+      const entryBusy = entryMode === 'join' ? isJoining : isCreating;
+      const entryReady = entryMode === 'join' ? canJoin && roomInput.trim().length === 6 : canJoin;
+      const profileDisplayName = name.trim() || 'Jarvis';
+      const profileXp = accountProfile?.xp ?? myStats?.xp ?? 0;
+      const profileLevel = accountProfile?.level ?? 1 + Math.floor(profileXp / 150);
+      const profileXpPct = Math.round(((profileXp % 150) / 150) * 100);
+      const infoTitleMap: Record<'rules' | 'leaderboard' | 'stats' | 'profile', string> = {
+        leaderboard: 'Leaderboard',
+        rules: 'How to Play',
+        stats: 'Player Stats',
+        profile: 'Player Profile',
+      };
+      const infoTitle = infoSheet ? infoTitleMap[infoSheet] : 'How to Play';
 
-    const hasClaimableQuest = dailyQuests.some((q) => q.completed && !q.claimed);
-    const activeSkinOpt = PAWN_SKIN_OPTIONS.find((opt) => opt.id === pawnSkin) ?? PAWN_SKIN_OPTIONS[0];
-    const cycleHomePawnSkin = () => {
-      const idx = PAWN_SKIN_OPTIONS.findIndex((opt) => opt.id === pawnSkin);
-      const next = PAWN_SKIN_OPTIONS[(idx + 1) % PAWN_SKIN_OPTIONS.length];
-      if (next) changePawnSkin(next.id);
-    };
+      const hasClaimableQuest = dailyQuests.some((q) => q.completed && !q.claimed);
+      const activeSkinOpt = PAWN_SKIN_OPTIONS.find((opt) => opt.id === pawnSkin) ?? PAWN_SKIN_OPTIONS[0];
+      const cycleHomePawnSkin = () => {
+        const idx = PAWN_SKIN_OPTIONS.findIndex((opt) => opt.id === pawnSkin);
+        const next = PAWN_SKIN_OPTIONS[(idx + 1) % PAWN_SKIN_OPTIONS.length];
+        if (next) changePawnSkin(next.id);
+      };
 
-    const handleHomePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-      if (reducedMotion || e.pointerType === 'touch') return;
-      const nx = ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 2;
-      const ny = ((e.clientY / Math.max(1, window.innerHeight)) - 0.5) * 2;
-      scheduleParallax(e.currentTarget, nx, ny);
-    };
+      const handleHomePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+        if (reducedMotion || e.pointerType === 'touch') return;
+        const nx = ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 2;
+        const ny = ((e.clientY / Math.max(1, window.innerHeight)) - 0.5) * 2;
+        scheduleParallax(e.currentTarget, nx, ny);
+      };
 
-    return (
-      <GameBackground>
-        <main
-          className={`rv-home ${reducedMotion ? 'reduced-motion' : ''}`}
-          data-board-theme={boardTheme}
-          data-pawn-skin={pawnSkin}
-          onPointerMove={handleHomePointerMove}
-          onPointerLeave={(e) => {
-            scheduleParallax(e.currentTarget, 0, 0);
-          }}
-        >
-          <HomeScenicBackdrop boardTheme={boardTheme} />
-
-          {/* Header Bar: Profile Chip (left) + Framed Utility Icons (right) */}
-          <header className="home-header">
-            <button
-              type="button"
-              className="home-profile-chip winter-cap-host"
-              onClick={() => setInfoSheet('profile')}
-              aria-label={`Player profile: ${profileDisplayName}, Level ${profileLevel}`}
-            >
-              <WinterSnowCap variant="pill" />
-              <span className="home-avatar-ring">
-                <PlayerAvatar
-                  seat={0}
-                  avatarId={avatarId}
-                  name={profileDisplayName}
-                  size={52}
-                  showCrown={false}
-                  showSeatBadge={false}
-                  className="home-avatar-svg"
-                />
-                {hasClaimableQuest && <span className="home-quest-dot" title="Daily quest reward ready to claim!" />}
-              </span>
-              <span className="home-profile-meta">
-                <span className="home-profile-name-row">
-                  <span>{profileDisplayName}</span>
-                  <CrownEmojiBadge />
-                </span>
-                <span className="home-profile-level">Level {profileLevel}</span>
-                <span className="home-xp-bar" aria-hidden="true">
-                  <span className="home-xp-fill" style={{ width: `${profileXpPct}%`, display: 'block' }} />
-                </span>
-              </span>
-            </button>
-
-            <div className="home-header-actions">
-              <button
-                type="button"
-                className="home-square-btn winter-cap-host"
-                onClick={() => setInfoSheet('leaderboard')}
-                aria-label="Leaderboard"
-                title="Leaderboard"
-              >
-                <WinterSnowCap variant="icon" />
-                <HomeTrophySvg />
-              </button>
-              <button
-                type="button"
-                className="home-square-btn winter-cap-host"
-                onClick={() => setInfoSheet('stats')}
-                aria-label="Player stats"
-                title="Player stats"
-              >
-                <WinterSnowCap variant="icon" />
-                <HomeBarsSvg />
-              </button>
-              <button
-                type="button"
-                className="home-square-btn winter-cap-host"
-                onClick={() => setSettingsModalOpen(true)}
-                aria-label="Open settings"
-                title="Settings"
-              >
-                <WinterSnowCap variant="icon" />
-                <HomeGearSvg />
-              </button>
-              <button
-                type="button"
-                className="home-square-btn home-desktop-only-btn winter-cap-host"
-                onClick={() => openEntry('join')}
-                aria-label="Join with room code"
-                title="Join with room code"
-              >
-                <WinterSnowCap variant="icon" />
-                <HomeExitSvg />
-              </button>
-            </div>
-          </header>
-
-          <div className="home-account-bar">
-            <button
-              type="button"
-              className={`home-auth-pill ${accountType === 'google' ? 'is-synced' : ''}`}
-              onClick={() => (accountType === 'google' ? setInfoSheet('profile') : void handleGoogleSignIn())}
-              title={accountType === 'google' ? `Signed in (${accountProfile?.email || profileDisplayName})` : 'Sign in with Google'}
-              aria-label={accountType === 'google' ? 'Google account connected' : 'Sign in with Google'}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-                {accountType === 'google' ? (
-                  <path
-                    fill="currentColor"
-                    d="M12 2 4 5.5v5.6c0 5.1 3.4 9.8 8 10.9 4.6-1.1 8-5.8 8-10.9V5.5L12 2Zm-1.1 13.3-3.2-3.2 1.4-1.4 1.8 1.8 4-4 1.4 1.4-5.4 5.4Z"
-                  />
-                ) : (
-                  <>
-                    <path
-                      fill="#4285F4"
-                      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.02c-1.08.72-2.45 1.15-4.05 1.15-3.12 0-5.77-2.11-6.72-4.96H1.27v3.12A11.99 11.99 0 0 0 12 24Z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.28 14.26A7.19 7.19 0 0 1 4.9 12c0-.79.14-1.56.38-2.26V6.62H1.27A11.99 11.99 0 0 0 0 12c0 1.93.46 3.76 1.27 5.38l4.01-3.12Z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.27 6.62l4.01 3.12C6.23 6.88 8.88 4.77 12 4.77Z"
-                    />
-                  </>
-                )}
-              </svg>
-              <span className="home-auth-pill-label">
-                {accountType === 'google'
-                  ? 'Google Synced · Account'
-                  : authLoading
-                    ? 'Connecting with Google…'
-                    : 'Guest Mode · Sign in with Google'}
-              </span>
-            </button>
-          </div>
-
-          {kickedNotice && (
-            <div className="home-recovery-strip is-warning" role="alert">
-              <div className="home-recovery-text">
-                <strong>Removed from Room</strong>
-                <span>{kickedNotice}</span>
-              </div>
-              <button
-                type="button"
-                className="home-recovery-btn"
-                onClick={() => setKickedNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-
-          {authError && (
-            <div className="home-recovery-strip is-warning" role="alert">
-              <div className="home-recovery-text">
-                <strong>Account Notice</strong>
-                <span>{authError}</span>
-              </div>
-              <button
-                type="button"
-                className="home-recovery-btn"
-                onClick={() => setAuthError(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-
-          {activeMatch && (
-            <div className="home-recovery-strip" role="status">
-              <div className="home-recovery-text">
-                <strong>Active Match Ready · Room #{activeMatch.roomCode}</strong>
-                <span>
-                  {activeMatch.status === 'playing'
-                    ? `Match in progress (v${activeMatch.version}) — resume right where you left off.`
-                    : `Waiting room open with ${activeMatch.playerCount} player(s).`}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="home-recovery-btn"
-                onClick={() => resumeRecoveredMatch(activeMatch.roomCode)}
-              >
-                Resume Match
-              </button>
-            </div>
-          )}
-
-          {/* Centered Stage: Lotus Crest + Ludo Wordmark + Pawns/Die Court + CTAs + 4 Feature Cards */}
-          <section className="home-stage">
-            <HomeHeroHeader />
-
-            <HomeCenterpieceIllustration boardTheme={boardTheme} pawnSkin={pawnSkin} reducedMotion={reducedMotion} />
-
-            <div className="home-chamber-strip" role="group" aria-label="Preview board chamber">
-              {BOARD_THEME_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`home-chamber-pill ${boardTheme === opt.id ? 'is-active' : ''}`}
-                  aria-pressed={boardTheme === opt.id}
-                  onClick={() => changeBoardTheme(opt.id)}
-                  title={`Preview ${opt.label}`}
-                >
-                  <span className="home-chamber-dot" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
-                  <span>{opt.label.split(' ')[0]}</span>
-                </button>
-              ))}
-              <span className="home-chamber-divider" aria-hidden="true" />
-              <button
-                type="button"
-                className="home-chamber-pill home-pawn-skin-pill"
-                onClick={cycleHomePawnSkin}
-                title={`Cycle Pawn Finish (Current: ${activeSkinOpt.label})`}
-                aria-label={`Pawn finish ${activeSkinOpt.label}, tap to cycle`}
-              >
-                <span className="home-chamber-dot is-diamond" style={{ backgroundColor: activeSkinOpt.swatch }} aria-hidden="true" />
-                <span>{activeSkinOpt.label.split(' ').pop()}</span>
-              </button>
-              <span className="home-chamber-divider" aria-hidden="true" />
-              <SeasonalEditionSwitchPill />
-            </div>
-
-            <div className="home-cta-row rv-cta-row">
-              <button
-                type="button"
-                className="home-cta-btn home-cta-create winter-cap-host"
-                onClick={() => openEntry('create')}
-              >
-                <WinterSnowCap variant="cta-create" />
-                <HomePlusSvg />
-                <span>Create Room</span>
-              </button>
-              <button
-                type="button"
-                className="home-cta-btn home-cta-join winter-cap-host"
-                onClick={() => openEntry('join')}
-              >
-                <WinterSnowCap variant="cta-join" />
-                <HomeUsersSolidSvg />
-                <span>Join Room</span>
-              </button>
-            </div>
-
-            <div className="home-tiles-grid" role="navigation" aria-label="Quick actions">
-              <button
-                type="button"
-                className="home-tile-card winter-cap-host"
-                onClick={() => openEntry('create')}
-              >
-                <WinterSnowCap variant="tile-1" />
-                <HomeUsersSolidSvg />
-                <span>
-                  Play with
-                  <br />
-                  Friends
-                </span>
-              </button>
-              <button
-                type="button"
-                className="home-tile-card winter-cap-host"
-                onClick={() => setQuickMatchSheetOpen(true)}
-              >
-                <WinterSnowCap variant="tile-2" />
-                <HomeBoltSolidSvg />
-                <span>
-                  Quick
-                  <br />
-                  Match
-                </span>
-              </button>
-              <button
-                type="button"
-                className="home-tile-card winter-cap-host"
-                onClick={() => setInfoSheet('leaderboard')}
-              >
-                <WinterSnowCap variant="tile-3" />
-                <HomeCrownSolidSvg />
-                <span>Leaderboard</span>
-              </button>
-              <button
-                type="button"
-                className="home-tile-card winter-cap-host"
-                onClick={() => setInfoSheet('rules')}
-              >
-                <WinterSnowCap variant="tile-4" />
-                <HomeBookSolidSvg />
-                <span>How to Play</span>
-              </button>
-            </div>
-          </section>
-
-          <Modal
-            isOpen={entryMode !== null}
-            onClose={() => setEntryMode(null)}
-            title={entryTitle}
-            ariaLabel={entryTitle}
-            maxWidth={540}
-            hideHeader
-            cardClassName="entry-palace-modal-card"
+      return (
+        <GameBackground>
+          <main
+            className={`rv-home ${reducedMotion ? 'reduced-motion' : ''}`}
+            data-board-theme={boardTheme}
+            data-pawn-skin={pawnSkin}
+            onPointerMove={handleHomePointerMove}
+            onPointerLeave={(e) => {
+              scheduleParallax(e.currentTarget, 0, 0);
+            }}
           >
-            <div className="entry-palace-shell">
-              <EntryPalaceBackdropSvg />
+            <HomeScenicBackdrop boardTheme={boardTheme} />
+
+            {/* Header Bar: Profile Chip (left) + Framed Utility Icons (right) */}
+            <header className="home-header">
               <button
                 type="button"
-                className="entry-palace-close-btn"
-                aria-label="Close"
-                onClick={() => setEntryMode(null)}
+                className="home-profile-chip winter-cap-host"
+                onClick={() => setInfoSheet('profile')}
+                aria-label={`Player profile: ${profileDisplayName}, Level ${profileLevel}`}
               >
-                <CloseIcon size={16} />
+                <WinterSnowCap variant="pill" />
+                <span className="home-avatar-ring">
+                  <PlayerAvatar
+                    seat={0}
+                    avatarId={avatarId}
+                    name={profileDisplayName}
+                    size={52}
+                    showCrown={false}
+                    showSeatBadge={false}
+                    className="home-avatar-svg"
+                  />
+                  {hasClaimableQuest && <span className="home-quest-dot" title="Daily quest reward ready to claim!" />}
+                </span>
+                <span className="home-profile-meta">
+                  <span className="home-profile-name-row">
+                    <span>{profileDisplayName}</span>
+                    <CrownEmojiBadge />
+                  </span>
+                  <span className="home-profile-level">Level {profileLevel}</span>
+                  <span className="home-xp-bar" aria-hidden="true">
+                    <span className="home-xp-fill" style={{ width: `${profileXpPct}%`, display: 'block' }} />
+                  </span>
+                </span>
               </button>
 
-              <header className="entry-palace-head">
-                <EntryTitleCartouche
-                  title={
-                    entryMode === 'join'
-                      ? 'Join Room'
-                      : createFlowMode === 'passplay'
-                        ? 'Pass & Play'
-                        : createFlowMode === 'arena'
-                          ? 'Public Arena'
-                          : entryTitle
-                  }
-                />
-              </header>
+              <div className="home-header-actions">
+                <button
+                  type="button"
+                  className="home-square-btn winter-cap-host"
+                  onClick={() => setInfoSheet('leaderboard')}
+                  aria-label="Leaderboard"
+                  title="Leaderboard"
+                >
+                  <WinterSnowCap variant="icon" />
+                  <HomeTrophySvg />
+                </button>
+                <button
+                  type="button"
+                  className="home-square-btn winter-cap-host"
+                  onClick={() => setInfoSheet('stats')}
+                  aria-label="Player stats"
+                  title="Player stats"
+                >
+                  <WinterSnowCap variant="icon" />
+                  <HomeBarsSvg />
+                </button>
+                <button
+                  type="button"
+                  className="home-square-btn winter-cap-host"
+                  onClick={() => setSettingsModalOpen(true)}
+                  aria-label="Open settings"
+                  title="Settings"
+                >
+                  <WinterSnowCap variant="icon" />
+                  <HomeGearSvg />
+                </button>
+                <button
+                  type="button"
+                  className="home-square-btn home-desktop-only-btn winter-cap-host"
+                  onClick={() => openEntry('join')}
+                  aria-label="Join with room code"
+                  title="Join with room code"
+                >
+                  <WinterSnowCap variant="icon" />
+                  <HomeExitSvg />
+                </button>
+              </div>
+            </header>
 
-              <div className="rv-entry">
-                {entryMode === 'create' && (
-                  <div className="entry-mode-tabs" role="tablist" aria-label="Room mode">
+            <div className="home-account-bar">
+              <button
+                type="button"
+                className={`home-auth-pill ${accountType === 'google' ? 'is-synced' : ''}`}
+                onClick={() => (accountType === 'google' ? setInfoSheet('profile') : void handleGoogleSignIn())}
+                title={accountType === 'google' ? `Signed in (${accountProfile?.email || profileDisplayName})` : 'Sign in with Google'}
+                aria-label={accountType === 'google' ? 'Google account connected' : 'Sign in with Google'}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                  {accountType === 'google' ? (
+                    <path
+                      fill="currentColor"
+                      d="M12 2 4 5.5v5.6c0 5.1 3.4 9.8 8 10.9 4.6-1.1 8-5.8 8-10.9V5.5L12 2Zm-1.1 13.3-3.2-3.2 1.4-1.4 1.8 1.8 4-4 1.4 1.4-5.4 5.4Z"
+                    />
+                  ) : (
+                    <>
+                      <path
+                        fill="#4285F4"
+                        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.02c-1.08.72-2.45 1.15-4.05 1.15-3.12 0-5.77-2.11-6.72-4.96H1.27v3.12A11.99 11.99 0 0 0 12 24Z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.28 14.26A7.19 7.19 0 0 1 4.9 12c0-.79.14-1.56.38-2.26V6.62H1.27A11.99 11.99 0 0 0 0 12c0 1.93.46 3.76 1.27 5.38l4.01-3.12Z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.27 6.62l4.01 3.12C6.23 6.88 8.88 4.77 12 4.77Z"
+                      />
+                    </>
+                  )}
+                </svg>
+                <span className="home-auth-pill-label">
+                  {accountType === 'google'
+                    ? 'Google Synced · Account'
+                    : authLoading
+                      ? 'Connecting with Google…'
+                      : 'Guest Mode · Sign in with Google'}
+                </span>
+              </button>
+            </div>
+
+            {kickedNotice && (
+              <div className="home-recovery-strip is-warning" role="alert">
+                <div className="home-recovery-text">
+                  <strong>Removed from Room</strong>
+                  <span>{kickedNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  className="home-recovery-btn"
+                  onClick={() => setKickedNotice(null)}
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {authError && (
+              <div className="home-recovery-strip is-warning" role="alert">
+                <div className="home-recovery-text">
+                  <strong>Account Notice</strong>
+                  <span>{authError}</span>
+                </div>
+                <button
+                  type="button"
+                  className="home-recovery-btn"
+                  onClick={() => setAuthError(null)}
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {activeMatch && (
+              <div className="home-recovery-strip" role="status">
+                <div className="home-recovery-text">
+                  <strong>Active Match Ready · Room #{activeMatch.roomCode}</strong>
+                  <span>
+                    {activeMatch.status === 'playing'
+                      ? `Match in progress (v${activeMatch.version}) — resume right where you left off.`
+                      : `Waiting room open with ${activeMatch.playerCount} player(s).`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="home-recovery-btn"
+                  onClick={() => resumeRecoveredMatch(activeMatch.roomCode)}
+                >
+                  Resume Match
+                </button>
+              </div>
+            )}
+
+            {/* Centered Stage: Lotus Crest + Ludo Wordmark + Pawns/Die Court + CTAs + 4 Feature Cards */}
+            <section className="home-stage">
+              <HomeHeroHeader />
+
+              <HomeCenterpieceIllustration boardTheme={boardTheme} pawnSkin={pawnSkin} reducedMotion={reducedMotion} />
+
+              <div className="home-chamber-strip" role="group" aria-label="Preview board chamber">
+                {BOARD_THEME_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`home-chamber-pill ${boardTheme === opt.id ? 'is-active' : ''}`}
+                    aria-pressed={boardTheme === opt.id}
+                    onClick={() => changeBoardTheme(opt.id)}
+                    title={`Preview ${opt.label}`}
+                  >
+                    <span className="home-chamber-dot" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
+                    <span>{opt.label.split(' ')[0]}</span>
+                  </button>
+                ))}
+                <span className="home-chamber-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="home-chamber-pill home-pawn-skin-pill"
+                  onClick={cycleHomePawnSkin}
+                  title={`Cycle Pawn Finish (Current: ${activeSkinOpt.label})`}
+                  aria-label={`Pawn finish ${activeSkinOpt.label}, tap to cycle`}
+                >
+                  <span className="home-chamber-dot is-diamond" style={{ backgroundColor: activeSkinOpt.swatch }} aria-hidden="true" />
+                  <span>{activeSkinOpt.label.split(' ').pop()}</span>
+                </button>
+                <span className="home-chamber-divider" aria-hidden="true" />
+                <SeasonalEditionSwitchPill />
+              </div>
+
+              <div className="home-cta-row rv-cta-row">
+                <button
+                  type="button"
+                  className="home-cta-btn home-cta-create winter-cap-host"
+                  onClick={() => openEntry('create')}
+                >
+                  <WinterSnowCap variant="cta-create" />
+                  <HomePlusSvg />
+                  <span>Create Room</span>
+                </button>
+                <button
+                  type="button"
+                  className="home-cta-btn home-cta-join winter-cap-host"
+                  onClick={() => openEntry('join')}
+                >
+                  <WinterSnowCap variant="cta-join" />
+                  <HomeUsersSolidSvg />
+                  <span>Join Room</span>
+                </button>
+              </div>
+
+              <div className="home-tiles-grid" role="navigation" aria-label="Quick actions">
+                <button
+                  type="button"
+                  className="home-tile-card winter-cap-host"
+                  onClick={() => openEntry('create')}
+                >
+                  <WinterSnowCap variant="tile-1" />
+                  <HomeUsersSolidSvg />
+                  <span>
+                    Play with
+                    <br />
+                    Friends
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="home-tile-card winter-cap-host"
+                  onClick={() => setQuickMatchSheetOpen(true)}
+                >
+                  <WinterSnowCap variant="tile-2" />
+                  <HomeBoltSolidSvg />
+                  <span>
+                    Quick
+                    <br />
+                    Match
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="home-tile-card winter-cap-host"
+                  onClick={() => setInfoSheet('leaderboard')}
+                >
+                  <WinterSnowCap variant="tile-3" />
+                  <HomeCrownSolidSvg />
+                  <span>Leaderboard</span>
+                </button>
+                <button
+                  type="button"
+                  className="home-tile-card winter-cap-host"
+                  onClick={() => setInfoSheet('rules')}
+                >
+                  <WinterSnowCap variant="tile-4" />
+                  <HomeBookSolidSvg />
+                  <span>How to Play</span>
+                </button>
+              </div>
+            </section>
+
+            <Modal
+              isOpen={entryMode !== null}
+              onClose={() => setEntryMode(null)}
+              title={entryTitle}
+              ariaLabel={entryTitle}
+              maxWidth={540}
+              hideHeader
+              cardClassName="entry-palace-modal-card"
+            >
+              <div className="entry-palace-shell">
+                <EntryPalaceBackdropSvg />
+                <button
+                  type="button"
+                  className="entry-palace-close-btn"
+                  aria-label="Close"
+                  onClick={() => setEntryMode(null)}
+                >
+                  <CloseIcon size={16} />
+                </button>
+
+                <header className="entry-palace-head">
+                  <EntryTitleCartouche
+                    title={
+                      entryMode === 'join'
+                        ? 'Join Room'
+                        : createFlowMode === 'passplay'
+                          ? 'Pass & Play'
+                          : createFlowMode === 'arena'
+                            ? 'Public Arena'
+                            : entryTitle
+                    }
+                  />
+                </header>
+
+                <div className="rv-entry">
+                  {entryMode === 'create' && (
+                    <div className="entry-mode-tabs" role="tablist" aria-label="Room mode">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={createFlowMode === 'online'}
+                        className={`entry-mode-tab ${createFlowMode === 'online' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setCreateFlowMode('online');
+                          setMessage('');
+                        }}
+                      >
+                        Online Table
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={createFlowMode === 'arena'}
+                        className={`entry-mode-tab ${createFlowMode === 'arena' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setCreateFlowMode('arena');
+                          setMessage('');
+                        }}
+                      >
+                        Public Arena
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={createFlowMode === 'passplay'}
+                        className={`entry-mode-tab ${createFlowMode === 'passplay' ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setCreateFlowMode('passplay');
+                          setMessage('');
+                        }}
+                      >
+                        Pass &amp; Play
+                      </button>
+                    </div>
+                  )}
+
+                  {createFlowMode !== 'passplay' || entryMode === 'join' ? (
+                    <label className="rv-field">
+                      <span className="entry-field-label">
+                        <EntryUserIconSvg />
+                        <span>YOUR NAME</span>
+                      </span>
+                      <div className="entry-palace-input-wrap">
+                        <input
+                          className="royal-input"
+                          value={name}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            if (message) setMessage('');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && entryReady) {
+                              e.preventDefault();
+                              if (entryMode === 'join') join();
+                              else create();
+                            }
+                          }}
+                          maxLength={16}
+                          placeholder="Enter your name"
+                          autoFocus
+                          autoComplete="off"
+                        />
+                        <EntryInputMandalaSvg />
+                      </div>
+                    </label>
+                  ) : (
+                    <>
+                      <div className="entry-variant-row" role="group" aria-label="Pass and play player count">
+                        <span className="lobby-ai-diff-label">PLAYERS:</span>
+                        {([2, 3, 4] as const).map((cnt) => (
+                          <button
+                            key={cnt}
+                            type="button"
+                            disabled={selectedGameMode === 'team' && cnt !== 4}
+                            className={`entry-variant-chip ${(selectedGameMode === 'team' ? 4 : localPassCount) === cnt ? 'is-active' : ''}`}
+                            onClick={() => setLocalPassCount(cnt)}
+                          >
+                            {cnt}P
+                          </button>
+                        ))}
+                      </div>
+                      <div className="passplay-roster">
+                        {Array.from({ length: selectedGameMode === 'team' ? 4 : localPassCount }, (_, idx) => {
+                          const dots = ['#ED3945', '#08A66A', '#FFAA13', '#3978F6'];
+                          return (
+                            <div key={idx} className="passplay-seat-row">
+                              <span className="passplay-seat-dot" style={{ background: dots[idx] }} />
+                              <input
+                                className="passplay-seat-input"
+                                maxLength={14}
+                                value={localPassNames[idx] ?? `Player ${idx + 1}`}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setLocalPassNames((prev) => prev.map((n, i) => (i === idx ? val : n)));
+                                }}
+                                aria-label={`Player ${idx + 1} name`}
+                              />
+                              {idx > 0 && (
+                                <button
+                                  type="button"
+                                  className={`passplay-ai-toggle ${localPassBots[idx] ? 'is-bot' : ''}`}
+                                  onClick={() =>
+                                    setLocalPassBots((prev) => prev.map((b, i) => (i === idx ? !b : b)))
+                                  }
+                                >
+                                  {localPassBots[idx] ? 'AI' : 'Human'}
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+
+                  {entryMode === 'create' && (
+                    <div className="entry-variant-row" role="group" aria-label="Game format">
+                      {(
+                        [
+                          { id: 'classic', label: 'Classic' },
+                          { id: 'team', label: 'Team 2v2' },
+                          { id: 'blitz', label: '5m Blitz' },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className={`entry-variant-chip ${selectedGameMode === m.id ? 'is-active' : ''}`}
+                          onClick={() => setSelectedGameMode(m.id)}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                      {createFlowMode === 'arena' && selectedGameMode !== 'team' && (
+                        <button
+                          type="button"
+                          className="entry-variant-chip is-active"
+                          onClick={() => setArenaSize((s) => (s === 2 ? 4 : 2))}
+                        >
+                          {arenaSize}P Queue
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {entryMode === 'join' && (
+                    <label className="rv-field">
+                      <span className="entry-field-label">
+                        <EntryKeyIconSvg />
+                        <span>ROOM CODE</span>
+                      </span>
+                      <div className="entry-palace-input-wrap">
+                        <input
+                          className="royal-input"
+                          value={roomInput}
+                          onChange={(e) => {
+                            setRoomInput(e.target.value.toUpperCase());
+                            if (message) setMessage('');
+                            if (spectatePromptCode) setSpectatePromptCode(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && entryReady) {
+                              e.preventDefault();
+                              join();
+                            }
+                          }}
+                          maxLength={6}
+                          placeholder="ABC123"
+                          autoComplete="off"
+                        />
+                        <EntryInputMandalaSvg />
+                      </div>
+                    </label>
+                  )}
+
+                  {message && <div className="table-error-banner">{message}</div>}
+                  {entryMode === 'join' && spectatePromptCode && (
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={createFlowMode === 'online'}
-                      className={`entry-mode-tab ${createFlowMode === 'online' ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setCreateFlowMode('online');
-                        setMessage('');
-                      }}
+                      className="spectate-prompt-btn"
+                      onClick={() => spectateRoom(spectatePromptCode)}
                     >
-                      Online Table
+                      👁️ Watch Room #{spectatePromptCode} as Spectator
                     </button>
+                  )}
+
+                  <div className="entry-submit-ornament-row">
+                    <LobbyButtonFlourishSvg side="left" />
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={createFlowMode === 'arena'}
-                      className={`entry-mode-tab ${createFlowMode === 'arena' ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setCreateFlowMode('arena');
-                        setMessage('');
-                      }}
+                      className="rv-entry-submit entry-palace-submit winter-cap-host"
+                      disabled={createFlowMode === 'passplay' ? false : !entryReady}
+                      aria-disabled={createFlowMode === 'passplay' ? false : !entryReady}
+                      onClick={() => (entryMode === 'join' ? join() : create())}
                     >
-                      Public Arena
+                      <WinterSnowCap variant="pill" />
+                      <EntryDoubleDiceSvg />
+                      <span>
+                        {entryBusy
+                          ? entryMode === 'join'
+                            ? 'Entering Room…'
+                            : 'Creating Room…'
+                          : entryMode === 'join'
+                            ? 'Join Room'
+                            : createFlowMode === 'passplay'
+                              ? 'Start Pass & Play'
+                              : createFlowMode === 'arena'
+                                ? 'Find Live Match'
+                                : 'Create Room'}
+                      </span>
                     </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={createFlowMode === 'passplay'}
-                      className={`entry-mode-tab ${createFlowMode === 'passplay' ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setCreateFlowMode('passplay');
-                        setMessage('');
-                      }}
-                    >
-                      Pass &amp; Play
-                    </button>
+                    <LobbyButtonFlourishSvg side="right" />
                   </div>
-                )}
 
-                {createFlowMode !== 'passplay' || entryMode === 'join' ? (
+                  <EntryDividerLotusSvg />
+
+                  <div className="entry-switch-footer">
+                    <div className="entry-switch-row">
+                      <LobbyUsersSvg />
+                      <span>
+                        {entryMode === 'join' ? 'Need a new table?' : 'Already have a room code?'}
+                      </span>
+                      <button
+                        type="button"
+                        className="home-entry-switch"
+                        onClick={() => openEntry(entryMode === 'join' ? 'create' : 'join')}
+                      >
+                        {entryMode === 'join' ? 'Create a room' : 'Join a room'}
+                      </button>
+                    </div>
+                    <span className="entry-bottom-rule" aria-hidden="true" />
+                  </div>
+                </div>
+              </div>
+            </Modal>
+
+            <Modal
+              isOpen={infoSheet !== null}
+              onClose={() => setInfoSheet(null)}
+              title={infoTitle}
+              eyebrow="CHAKRA CLUB"
+              ariaLabel={infoTitle}
+              cardClassName="info-modal-card"
+            >
+              {infoSheet === 'leaderboard' ? (
+                <div className="rv-entry">
+                  {leaderboard.length > 0 ? (
+                    <ul className="home-leaderboard-list">
+                      {leaderboard.map((entry, idx) => {
+                        const isSelf = entry.id === sessionId;
+                        return (
+                          <li
+                            key={entry.id}
+                            className={`home-leaderboard-row ${isSelf ? 'is-you' : ''}`}
+                          >
+                            <span className="home-leaderboard-left">
+                              <span className="home-leaderboard-rank">#{idx + 1}</span>
+                              <PlayerAvatar
+                                seat={idx % 4}
+                                avatarId={entry.avatarId}
+                                name={entry.name}
+                                size={32}
+                                showCrown={false}
+                                showSeatBadge={false}
+                              />
+                              <span className="home-leaderboard-meta">
+                                <span className="home-leaderboard-player">
+                                  {entry.name}
+                                  {isSelf ? ' (You)' : ''}
+                                </span>
+                                <span className="home-leaderboard-sub">
+                                  {entry.wins}W · {entry.captures} captures · {entry.matchesPlayed} played
+                                </span>
+                              </span>
+                            </span>
+                            <span className="home-leaderboard-score">{entry.xp} XP</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <ul className="home-leaderboard-list">
+                      <li className="home-leaderboard-row is-you">
+                        <span className="home-leaderboard-left">
+                          <span className="home-leaderboard-rank">#1</span>
+                          <PlayerAvatar
+                            seat={0}
+                            avatarId={avatarId}
+                            name={profileDisplayName}
+                            size={32}
+                            showCrown={false}
+                            showSeatBadge={false}
+                          />
+                          <span className="home-leaderboard-meta">
+                            <span className="home-leaderboard-player">{profileDisplayName} (You)</span>
+                            <span className="home-leaderboard-sub">0W · 0 matches completed yet</span>
+                          </span>
+                        </span>
+                        <span className="home-leaderboard-score">{profileXp} XP</span>
+                      </li>
+                    </ul>
+                  )}
+                  <p className="home-modal-hint">
+                    Rankings persist across matches — earn +150 XP per victory, +90 XP for podium finishes, and +20 XP per capture.
+                  </p>
+                </div>
+              ) : infoSheet === 'stats' ? (
+                <div className="rv-entry">
+                  <div className="home-stats-grid">
+                    <div className="home-stat-box">
+                      <strong>{myStats?.matchesPlayed ?? 0}</strong>
+                      <span>Matches</span>
+                    </div>
+                    <div className="home-stat-box">
+                      <strong>{myStats?.wins ?? 0}</strong>
+                      <span>Wins</span>
+                    </div>
+                    <div className="home-stat-box">
+                      <strong>{myStats?.captures ?? 0}</strong>
+                      <span>Captures</span>
+                    </div>
+                    <div className="home-stat-box">
+                      <strong>{myStats?.podiums ?? 0}</strong>
+                      <span>Podiums</span>
+                    </div>
+                    <div className="home-stat-box">
+                      <strong>Lvl {profileLevel}</strong>
+                      <span>Rank ({profileXpPct}%)</span>
+                    </div>
+                    <div className="home-stat-box">
+                      <strong>{profileXp}</strong>
+                      <span>Total XP</span>
+                    </div>
+                  </div>
+                  <p className="home-modal-hint">
+                    Your career Chakra statistics update automatically after every completed solo or multiplayer match.
+                  </p>
+                </div>
+              ) : infoSheet === 'profile' ? (
+                <div className="rv-entry">
+                  <div className={`profile-account-banner ${accountType === 'google' ? 'is-google' : ''}`}>
+                    <div className="profile-account-id">
+                      <PlayerAvatar
+                        seat={0}
+                        avatarId={avatarId}
+                        name={profileDisplayName}
+                        size={44}
+                        showCrown={false}
+                        showSeatBadge={false}
+                      />
+                      <div className="profile-account-meta">
+                        <strong>{profileDisplayName}</strong>
+                        <span className="profile-account-status-chip">
+                          {accountType === 'google'
+                            ? `Google Linked${accountProfile?.email ? ` · ${accountProfile.email}` : ''}`
+                            : 'Guest Profile (saved locally)'}
+                        </span>
+                      </div>
+                    </div>
+                    {accountType === 'google' ? (
+                      <button
+                        type="button"
+                        className="profile-auth-action-btn"
+                        onClick={() => void handleLogout()}
+                      >
+                        Sign Out
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="profile-auth-action-btn is-primary-google"
+                        disabled={authLoading}
+                        onClick={() => void handleGoogleSignIn()}
+                      >
+                        {authLoading ? 'Connecting…' : 'Link Google'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="profile-xp-panel">
+                    <div className="profile-xp-top">
+                      <span>Level {accountProfile?.level ?? profileLevel}</span>
+                      <span>{accountProfile?.xp ?? profileXp} XP · {profileXpPct}% to next</span>
+                    </div>
+                    <div className="profile-xp-track" aria-hidden="true">
+                      <div className="profile-xp-fill" style={{ width: `${profileXpPct}%` }} />
+                    </div>
+                    <div className="profile-meta-dates">
+                      <span>
+                        {accountProfile?.totalGames ?? myStats?.matchesPlayed ?? 0} Games ·{' '}
+                        {accountProfile?.wins ?? myStats?.wins ?? 0}W /{' '}
+                        {accountProfile?.losses ?? Math.max(0, (myStats?.matchesPlayed ?? 0) - (myStats?.wins ?? 0))}L (
+                        {accountProfile?.winRate ??
+                          ((myStats?.matchesPlayed ?? 0) > 0
+                            ? Math.round(((myStats?.wins ?? 0) / (myStats?.matchesPlayed ?? 1)) * 100)
+                            : 0)}
+                        % WR)
+                      </span>
+                      <span>
+                        Joined {formatShortDate(accountProfile?.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+
                   <label className="rv-field">
                     <span className="entry-field-label">
                       <EntryUserIconSvg />
-                      <span>YOUR NAME</span>
+                      <span>DISPLAY NAME</span>
                     </span>
                     <div className="entry-palace-input-wrap">
                       <input
                         className="royal-input"
                         value={name}
-                        onChange={(e) => {
-                          setName(e.target.value);
-                          if (message) setMessage('');
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && entryReady) {
-                            e.preventDefault();
-                            if (entryMode === 'join') join();
-                            else create();
-                          }
-                        }}
+                        onChange={(e) => setName(e.target.value)}
                         maxLength={16}
-                        placeholder="Enter your name"
+                        placeholder="Jarvis"
                         autoFocus
                         autoComplete="off"
                       />
                       <EntryInputMandalaSvg />
                     </div>
                   </label>
-                ) : (
-                  <>
-                    <div className="entry-variant-row" role="group" aria-label="Pass and play player count">
-                      <span className="lobby-ai-diff-label">PLAYERS:</span>
-                      {([2, 3, 4] as const).map((cnt) => (
-                        <button
-                          key={cnt}
-                          type="button"
-                          disabled={selectedGameMode === 'team' && cnt !== 4}
-                          className={`entry-variant-chip ${(selectedGameMode === 'team' ? 4 : localPassCount) === cnt ? 'is-active' : ''}`}
-                          onClick={() => setLocalPassCount(cnt)}
-                        >
-                          {cnt}P
-                        </button>
-                      ))}
-                    </div>
-                    <div className="passplay-roster">
-                      {Array.from({ length: selectedGameMode === 'team' ? 4 : localPassCount }, (_, idx) => {
-                        const dots = ['#ED3945', '#08A66A', '#FFAA13', '#3978F6'];
-                        return (
-                          <div key={idx} className="passplay-seat-row">
-                            <span className="passplay-seat-dot" style={{ background: dots[idx] }} />
-                            <input
-                              className="passplay-seat-input"
-                              maxLength={14}
-                              value={localPassNames[idx] ?? `Player ${idx + 1}`}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setLocalPassNames((prev) => prev.map((n, i) => (i === idx ? val : n)));
-                              }}
-                              aria-label={`Player ${idx + 1} name`}
-                            />
-                            {idx > 0 && (
-                              <button
-                                type="button"
-                                className={`passplay-ai-toggle ${localPassBots[idx] ? 'is-bot' : ''}`}
-                                onClick={() =>
-                                  setLocalPassBots((prev) => prev.map((b, i) => (i === idx ? !b : b)))
-                                }
-                              >
-                                {localPassBots[idx] ? 'AI' : 'Human'}
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
-
-                {entryMode === 'create' && (
-                  <div className="entry-variant-row" role="group" aria-label="Game format">
-                    {(
-                      [
-                        { id: 'classic', label: 'Classic' },
-                        { id: 'team', label: 'Team 2v2' },
-                        { id: 'blitz', label: '5m Blitz' },
-                      ] as const
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        className={`entry-variant-chip ${selectedGameMode === m.id ? 'is-active' : ''}`}
-                        onClick={() => setSelectedGameMode(m.id)}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                    {createFlowMode === 'arena' && selectedGameMode !== 'team' && (
-                      <button
-                        type="button"
-                        className="entry-variant-chip is-active"
-                        onClick={() => setArenaSize((s) => (s === 2 ? 4 : 2))}
-                      >
-                        {arenaSize}P Queue
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {entryMode === 'join' && (
-                  <label className="rv-field">
+                  <div className="rv-field">
                     <span className="entry-field-label">
-                      <EntryKeyIconSvg />
-                      <span>ROOM CODE</span>
+                      <span>CHOOSE ROYAL PORTRAIT</span>
                     </span>
-                    <div className="entry-palace-input-wrap">
-                      <input
-                        className="royal-input"
-                        value={roomInput}
-                        onChange={(e) => {
-                          setRoomInput(e.target.value.toUpperCase());
-                          if (message) setMessage('');
-                          if (spectatePromptCode) setSpectatePromptCode(null);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && entryReady) {
-                            e.preventDefault();
-                            join();
-                          }
-                        }}
-                        maxLength={6}
-                        placeholder="ABC123"
-                        autoComplete="off"
-                      />
-                      <EntryInputMandalaSvg />
-                    </div>
-                  </label>
-                )}
-
-                {message && <div className="table-error-banner">{message}</div>}
-                {entryMode === 'join' && spectatePromptCode && (
-                  <button
-                    type="button"
-                    className="spectate-prompt-btn"
-                    onClick={() => spectateRoom(spectatePromptCode)}
-                  >
-                    👁️ Watch Room #{spectatePromptCode} as Spectator
-                  </button>
-                )}
-
-                <div className="entry-submit-ornament-row">
-                  <LobbyButtonFlourishSvg side="left" />
-                  <button
-                    type="button"
-                    className="rv-entry-submit entry-palace-submit winter-cap-host"
-                    disabled={createFlowMode === 'passplay' ? false : !entryReady}
-                    aria-disabled={createFlowMode === 'passplay' ? false : !entryReady}
-                    onClick={() => (entryMode === 'join' ? join() : create())}
-                  >
-                    <WinterSnowCap variant="pill" />
-                    <EntryDoubleDiceSvg />
-                    <span>
-                      {entryBusy
-                        ? entryMode === 'join'
-                          ? 'Entering Room…'
-                          : 'Creating Room…'
-                        : entryMode === 'join'
-                          ? 'Join Room'
-                          : createFlowMode === 'passplay'
-                            ? 'Start Pass & Play'
-                            : createFlowMode === 'arena'
-                              ? 'Find Live Match'
-                              : 'Create Room'}
-                    </span>
-                  </button>
-                  <LobbyButtonFlourishSvg side="right" />
-                </div>
-
-                <EntryDividerLotusSvg />
-
-                <div className="entry-switch-footer">
-                  <div className="entry-switch-row">
-                    <LobbyUsersSvg />
-                    <span>
-                      {entryMode === 'join' ? 'Need a new table?' : 'Already have a room code?'}
-                    </span>
-                    <button
-                      type="button"
-                      className="home-entry-switch"
-                      onClick={() => openEntry(entryMode === 'join' ? 'create' : 'join')}
-                    >
-                      {entryMode === 'join' ? 'Create a room' : 'Join a room'}
-                    </button>
-                  </div>
-                  <span className="entry-bottom-rule" aria-hidden="true" />
-                </div>
-              </div>
-            </div>
-          </Modal>
-
-          <Modal
-            isOpen={infoSheet !== null}
-            onClose={() => setInfoSheet(null)}
-            title={infoTitle}
-            eyebrow="CHAKRA CLUB"
-            ariaLabel={infoTitle}
-            cardClassName="info-modal-card"
-          >
-            {infoSheet === 'leaderboard' ? (
-              <div className="rv-entry">
-                {leaderboard.length > 0 ? (
-                  <ul className="home-leaderboard-list">
-                    {leaderboard.map((entry, idx) => {
-                      const isSelf = entry.id === sessionId;
-                      return (
-                        <li
-                          key={entry.id}
-                          className={`home-leaderboard-row ${isSelf ? 'is-you' : ''}`}
-                        >
-                          <span className="home-leaderboard-left">
-                            <span className="home-leaderboard-rank">#{idx + 1}</span>
+                    <div className="profile-avatar-grid" role="radiogroup" aria-label="Choose royal portrait">
+                      {AVATAR_OPTIONS.map((opt, idx) => {
+                        const selected = avatarId === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            className={`profile-avatar-option ${selected ? 'is-selected' : ''}`}
+                            onClick={() => {
+                              triggerHaptic('light');
+                              setAvatarId(opt.id);
+                              saveProfile(name.trim(), opt.id);
+                            }}
+                          >
                             <PlayerAvatar
                               seat={idx % 4}
-                              avatarId={entry.avatarId}
-                              name={entry.name}
-                              size={32}
+                              avatarId={opt.id}
+                              name={opt.label}
+                              size={44}
                               showCrown={false}
                               showSeatBadge={false}
                             />
-                            <span className="home-leaderboard-meta">
-                              <span className="home-leaderboard-player">
-                                {entry.name}
-                                {isSelf ? ' (You)' : ''}
-                              </span>
-                              <span className="home-leaderboard-sub">
-                                {entry.wins}W · {entry.captures} captures · {entry.matchesPlayed} played
-                              </span>
-                            </span>
-                          </span>
-                          <span className="home-leaderboard-score">{entry.xp} XP</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <ul className="home-leaderboard-list">
-                    <li className="home-leaderboard-row is-you">
-                      <span className="home-leaderboard-left">
-                        <span className="home-leaderboard-rank">#1</span>
-                        <PlayerAvatar
-                          seat={0}
-                          avatarId={avatarId}
-                          name={profileDisplayName}
-                          size={32}
-                          showCrown={false}
-                          showSeatBadge={false}
-                        />
-                        <span className="home-leaderboard-meta">
-                          <span className="home-leaderboard-player">{profileDisplayName} (You)</span>
-                          <span className="home-leaderboard-sub">0W · 0 matches completed yet</span>
-                        </span>
-                      </span>
-                      <span className="home-leaderboard-score">{profileXp} XP</span>
-                    </li>
-                  </ul>
-                )}
-                <p className="home-modal-hint">
-                  Rankings persist across matches — earn +150 XP per victory, +90 XP for podium finishes, and +20 XP per capture.
-                </p>
-              </div>
-            ) : infoSheet === 'stats' ? (
-              <div className="rv-entry">
-                <div className="home-stats-grid">
-                  <div className="home-stat-box">
-                    <strong>{myStats?.matchesPlayed ?? 0}</strong>
-                    <span>Matches</span>
-                  </div>
-                  <div className="home-stat-box">
-                    <strong>{myStats?.wins ?? 0}</strong>
-                    <span>Wins</span>
-                  </div>
-                  <div className="home-stat-box">
-                    <strong>{myStats?.captures ?? 0}</strong>
-                    <span>Captures</span>
-                  </div>
-                  <div className="home-stat-box">
-                    <strong>{myStats?.podiums ?? 0}</strong>
-                    <span>Podiums</span>
-                  </div>
-                  <div className="home-stat-box">
-                    <strong>Lvl {profileLevel}</strong>
-                    <span>Rank ({profileXpPct}%)</span>
-                  </div>
-                  <div className="home-stat-box">
-                    <strong>{profileXp}</strong>
-                    <span>Total XP</span>
-                  </div>
-                </div>
-                <p className="home-modal-hint">
-                  Your career Chakra statistics update automatically after every completed solo or multiplayer match.
-                </p>
-              </div>
-            ) : infoSheet === 'profile' ? (
-              <div className="rv-entry">
-                <div className={`profile-account-banner ${accountType === 'google' ? 'is-google' : ''}`}>
-                  <div className="profile-account-id">
-                    <PlayerAvatar
-                      seat={0}
-                      avatarId={avatarId}
-                      name={profileDisplayName}
-                      size={44}
-                      showCrown={false}
-                      showSeatBadge={false}
-                    />
-                    <div className="profile-account-meta">
-                      <strong>{profileDisplayName}</strong>
-                      <span className="profile-account-status-chip">
-                        {accountType === 'google'
-                          ? `Google Linked${accountProfile?.email ? ` · ${accountProfile.email}` : ''}`
-                          : 'Guest Profile (saved locally)'}
-                      </span>
-                    </div>
-                  </div>
-                  {accountType === 'google' ? (
-                    <button
-                      type="button"
-                      className="profile-auth-action-btn"
-                      onClick={() => void handleLogout()}
-                    >
-                      Sign Out
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="profile-auth-action-btn is-primary-google"
-                      disabled={authLoading}
-                      onClick={() => void handleGoogleSignIn()}
-                    >
-                      {authLoading ? 'Connecting…' : 'Link Google'}
-                    </button>
-                  )}
-                </div>
-
-                <div className="profile-xp-panel">
-                  <div className="profile-xp-top">
-                    <span>Level {accountProfile?.level ?? profileLevel}</span>
-                    <span>{accountProfile?.xp ?? profileXp} XP · {profileXpPct}% to next</span>
-                  </div>
-                  <div className="profile-xp-track" aria-hidden="true">
-                    <div className="profile-xp-fill" style={{ width: `${profileXpPct}%` }} />
-                  </div>
-                  <div className="profile-meta-dates">
-                    <span>
-                      {accountProfile?.totalGames ?? myStats?.matchesPlayed ?? 0} Games ·{' '}
-                      {accountProfile?.wins ?? myStats?.wins ?? 0}W /{' '}
-                      {accountProfile?.losses ?? Math.max(0, (myStats?.matchesPlayed ?? 0) - (myStats?.wins ?? 0))}L (
-                      {accountProfile?.winRate ??
-                        ((myStats?.matchesPlayed ?? 0) > 0
-                          ? Math.round(((myStats?.wins ?? 0) / (myStats?.matchesPlayed ?? 1)) * 100)
-                          : 0)}
-                      % WR)
-                    </span>
-                    <span>
-                      Joined {formatShortDate(accountProfile?.createdAt)}
-                    </span>
-                  </div>
-                </div>
-
-                <label className="rv-field">
-                  <span className="entry-field-label">
-                    <EntryUserIconSvg />
-                    <span>DISPLAY NAME</span>
-                  </span>
-                  <div className="entry-palace-input-wrap">
-                    <input
-                      className="royal-input"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      maxLength={16}
-                      placeholder="Jarvis"
-                      autoFocus
-                      autoComplete="off"
-                    />
-                    <EntryInputMandalaSvg />
-                  </div>
-                </label>
-                <div className="rv-field">
-                  <span className="entry-field-label">
-                    <span>CHOOSE ROYAL PORTRAIT</span>
-                  </span>
-                  <div className="profile-avatar-grid" role="radiogroup" aria-label="Choose royal portrait">
-                    {AVATAR_OPTIONS.map((opt, idx) => {
-                      const selected = avatarId === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          className={`profile-avatar-option ${selected ? 'is-selected' : ''}`}
-                          onClick={() => {
-                            triggerHaptic('light');
-                            setAvatarId(opt.id);
-                            saveProfile(name.trim(), opt.id);
-                          }}
-                        >
-                          <PlayerAvatar
-                            seat={idx % 4}
-                            avatarId={opt.id}
-                            name={opt.label}
-                            size={44}
-                            showCrown={false}
-                            showSeatBadge={false}
-                          />
-                          <span className="profile-avatar-name">{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <p className="profile-section-heading">Achievements ({achievements.length}/{ACHIEVEMENT_MILESTONES.length})</p>
-                <div className="profile-achievements-grid">
-                  {ACHIEVEMENT_MILESTONES.map((m) => {
-                    const unlocked = achievements.find((a) => a.key === m.key);
-                    return (
-                      <div key={m.key} className={`profile-achievement-card ${unlocked ? 'is-unlocked' : ''}`}>
-                        <span className="profile-achievement-title">
-                          {unlocked ? '★ ' : ''}{m.title}
-                        </span>
-                        <span className="profile-achievement-desc">{m.description}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {dailyQuests.length > 0 && (
-                  <>
-                    <p className="profile-section-heading">Daily Quests</p>
-                    <div className="profile-quests-list">
-                      {dailyQuests.map((q) => {
-                        const pct = Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100));
-                        return (
-                          <div
-                            key={q.key}
-                            className={`profile-quest-card ${q.completed && !q.claimed ? 'is-ready' : ''}`}
-                          >
-                            <div className="profile-quest-meta">
-                              <strong>
-                                {q.title} ({q.progress}/{q.target})
-                              </strong>
-                              <span>{q.description}</span>
-                              <div className="profile-quest-progress-bar" aria-hidden="true">
-                                <div className="profile-quest-progress-fill" style={{ width: `${pct}%` }} />
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              className="profile-quest-claim-btn"
-                              disabled={!q.completed || q.claimed || claimingQuestKey === q.key}
-                              onClick={() => claimDailyQuest(q.key)}
-                            >
-                              {q.claimed
-                                ? 'Claimed ✓'
-                                : q.completed
-                                  ? claimingQuestKey === q.key
-                                    ? 'Claiming…'
-                                    : `Claim +${q.xpBonus} XP`
-                                  : `+${q.xpBonus} XP`}
-                            </button>
-                          </div>
+                            <span className="profile-avatar-name">{opt.label}</span>
+                          </button>
                         );
                       })}
                     </div>
-                  </>
-                )}
-
-                {matchHistory.length > 0 && (
-                  <>
-                    <p className="profile-section-heading">Recent Matches</p>
-                    <ul className="profile-history-list">
-                      {matchHistory.slice(0, 5).map((item) => (
-                        <li key={item.matchId} className="profile-history-row">
-                          <div className="profile-history-left">
-                            <strong>
-                              Room #{item.roomCode} · {item.isWinner ? 'Victory' : item.rank ? `Rank #${item.rank}` : 'Finished'}
-                            </strong>
-                            <span>
-                              {item.captures} captures · {formatShortDate(item.finishedAt)}
-                            </span>
-                          </div>
-                          <span className="profile-history-xp">+{item.xpAwarded} XP</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-
-                <Button
-                  className="rv-entry-submit"
-                  variant="primary"
-                  size="lg"
-                  width="100%"
-                  label="Done"
-                  onClick={() => {
-                    saveProfile();
-                    setInfoSheet(null);
-                  }}
-                />
-              </div>
-            ) : (
-              <ol className="rv-info-list">
-                <li>Roll a 6 to bring a pawn out of your yard onto its start cell.</li>
-                <li>Land on an opponent and their pawn goes back to the yard — that earns you a bonus roll.</li>
-                <li>A 6, a capture or getting a pawn home all grant another roll.</li>
-                <li>The first player to bring all four pawns to the centre crown wins.</li>
-                <li>Each turn runs on the table clock (30s by default) and passes or picks a legal move on timeout.</li>
-              </ol>
-            )}
-          </Modal>
-
-          <AccountLinkModal
-            conflict={linkConflict}
-            busy={linkBusy}
-            error={linkError}
-            onChooseDecision={handleResolveAccountLink}
-            onCancel={handleCancelAccountLink}
-          />
-
-          {renderModals()}
-        </main>
-        <AppFooter />
-      </GameBackground>
-    );
-  }
-
-  // =========================================================================
-  // VIEW 2: PRIVATE WAITING ROOM / LOBBY
-  // =========================================================================
-  if (snapshot.status === 'lobby') {
-    const resolvedLobbyRules = resolveGameRules(snapshot.rules);
-    const need4ForTeam = resolvedLobbyRules.mode === 'team' && snapshot.players.length !== 4;
-    const startDisabled =
-      starting ||
-      snapshot.host !== sessionId ||
-      snapshot.players.length < 2 ||
-      snapshot.players.length > 4 ||
-      need4ForTeam ||
-      snapshot.players.some((p) => !p.connected);
-    const rules = normalizeRules(snapshot.rules);
-    const isLobbyHost = snapshot.host === sessionId;
-
-    return (
-      <GameBackground>
-        <main
-          className={`lobby-page-root ${reducedMotion ? 'reduced-motion' : ''} ${resolvedLobbyRules.mode === 'team' ? 'is-team-mode' : ''
-            }`}
-          data-board-theme={boardTheme}
-          data-pawn-skin={pawnSkin}
-        >
-          <LobbyPalaceBackdrop boardTheme={boardTheme} />
-          {renderHeader()}
-          <div className="lobby-container">
-            <div className="lobby-jharokha-shell">
-              <LobbyJharokhaFrame />
-              <div className="lobby-jharokha-content">
-                <div className="lobby-head-card">
-                  <div className="lobby-head-info">
-                    <span className="hero-eyebrow">Private Game Lobby</span>
-                    <div className="room-code-tag">ROOM #{snapshot.roomCode}</div>
-                    <p className="hero-lede">
-                      Invite friends or fill open seats with Chakra AI bots to play right away.
-                    </p>
                   </div>
-                  <div className="room-actions">
-                    <button type="button" className="lobby-pill-action-btn" onClick={copyInvite}>
-                      <LobbyClipboardSvg />
-                      <span>Copy Invite</span>
-                    </button>
-                    <button type="button" className="lobby-pill-action-btn" onClick={copyCode}>
-                      <LobbyCodeTagSvg />
-                      <span>Copy Code</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="lobby-pill-action-btn"
-                      onClick={() => setShareModalOpen(true)}
-                    >
-                      <LobbyQrSvg />
-                      <span>QR Code</span>
-                    </button>
-                  </div>
-                </div>
 
-                {/* Game Format Switcher (Classic / Team 2v2 / 5m Blitz) */}
-                <div className="lobby-mode-strip" role="group" aria-label="Game format">
-                  {(
-                    [
-                      { id: 'classic', label: 'Classic Ludo' },
-                      { id: 'team', label: '🛡️ Team 2v2 (R+Y vs G+B)' },
-                      { id: 'blitz', label: '⚡ 5-Min Royal Blitz' },
-                    ] as const
-                  ).map((fmt) => (
-                    <button
-                      key={fmt.id}
-                      type="button"
-                      className={`lobby-mode-pill ${resolvedLobbyRules.mode === fmt.id ? 'is-active' : ''}`}
-                      disabled={!isLobbyHost}
-                      onClick={() => updateRules({ ...rules, mode: fmt.id })}
-                    >
-                      {fmt.label}
-                    </button>
-                  ))}
-                </div>
-
-                {isLobbyHost && swapSourceSeat !== null && (() => {
-                  const sourcePlayer = snapshot.players.find((p) => p.seat === swapSourceSeat);
-                  return (
-                    <div className="lobby-swap-hint" role="status">
-                      <span>
-                        Swapping <strong>{sourcePlayer ? sourcePlayer.name : `Seat ${swapSourceSeat + 1}`}</strong> — tap any other seat card to swap, or
-                      </span>
-                      <button
-                        type="button"
-                        className="lobby-swap-cancel-btn"
-                        onClick={() => setSwapSourceSeat(null)}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  );
-                })()}
-
-                {/* 4 Player Slots in Midnight Palace Jharokha Layout */}
-                <div className="slots-grid">
-                  {[0, 1, 2, 3].map((seat) => {
-                    const player = snapshot.players.find((p) => p.seat === seat);
-                    const isHostSeat = !!player && player.id === snapshot.host;
-                    const isSwapSource = isLobbyHost && swapSourceSeat === seat;
-                    const isSwapTarget = isLobbyHost && swapSourceSeat !== null && swapSourceSeat !== seat;
-                    return (
-                      <div
-                        key={`${seat}-${player?.id || 'vacant'}`}
-                        data-seat-color={SEAT_COLOR_ORDER[seat] || 'blue'}
-                        className={`royal-slot-card master-slot-card winter-cap-host ${player ? 'occupied lobby-seat-arrive' : 'vacant is-invite-clickable'
-                          } ${isSwapSource ? 'is-swap-source' : ''} ${isSwapTarget ? 'is-swap-target' : ''}`}
-                        onClick={
-                          isSwapTarget
-                            ? () => swapSeats(swapSourceSeat!, seat)
-                            : isSwapSource
-                              ? () => setSwapSourceSeat(null)
-                              : !player
-                                ? () => setShareModalOpen(true)
-                                : undefined
-                        }
-                      >
-                        <WinterSnowCap variant="bar" />
-                        <LobbySlotMandalaSvg />
-                        {player ? (
-                          <div className="lobby-seat-avatar-wrap">
-                            <PlayerAvatar
-                              seat={seat}
-                              name={player.name}
-                              avatarId={player.avatarId}
-                              size={50}
-                              isHost={false}
-                            />
-                            <span
-                              className={`lobby-seat-pawn-badge skin-${pawnSkin}`}
-                              title={`${PAWN_SKIN_OPTIONS.find((s) => s.id === pawnSkin)?.label || 'Pawn'} finish`}
-                              aria-hidden="true"
-                            >
-                              <VictoryMughalPawnSvg
-                                color={SEAT_COLOR_ORDER[seat] || 'blue'}
-                                uid={`lobby-seat-${seat}`}
-                              />
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="slot-empty-avatar" aria-hidden="true">
-                            <span>{isSwapTarget ? '⇄' : '+'}</span>
-                          </div>
-                        )}
-                        <div className="slot-info">
-                          <span className="slot-name">
-                            <span className="slot-name-text">
-                              {player ? player.name : `Seat ${seat + 1} (Available)`}
-                              {player?.id === sessionId ? ' (You)' : ''}
-                            </span>
-                            {resolvedLobbyRules.mode === 'team' && (
-                              <span className={`lobby-team-badge team-${teamOf(seat as PlayerIndex)}`}>
-                                {teamOf(seat as PlayerIndex) === 0 ? 'Team Gold' : 'Team Emerald'}
-                              </span>
-                            )}
-                            {player?.isBot && <span className="lobby-ai-badge">AI</span>}
-                            {isHostSeat && <LobbyCrownSvg />}
-                          </span>
-                          <span className="slot-status">
-                            {player ? (
-                              <>
-                                <span
-                                  className={`lobby-status-dot ${player.connected ? 'is-online' : 'is-reconnecting'
-                                    }`}
-                                  aria-hidden="true"
-                                />
-                                <span>
-                                  {isSwapSource
-                                    ? 'Selected for swap — tap another seat'
-                                    : isSwapTarget
-                                      ? 'Tap card or ⇄ to swap here'
-                                      : player.isBot
-                                        ? `AI (${(player.botDifficulty || lobbyBotDifficulty).replace(/^[a-z]/, (c) => c.toUpperCase())}) · Ready`
-                                        : `${isHostSeat ? 'Host · ' : ''}${player.connected ? 'Online & Ready' : 'Reconnecting'
-                                        }`}
-                                </span>
-                              </>
-                            ) : isSwapTarget ? (
-                              'Tap to move here'
-                            ) : (
-                              'Tap Invite Link to invite friends'
-                            )}
-                          </span>
-                        </div>
-                        {isLobbyHost && player && (
-                          <div className="lobby-slot-actions">
-                            <button
-                              type="button"
-                              className={`lobby-slot-swap-btn ${isSwapSource ? 'is-active' : ''} ${isSwapTarget ? 'is-target' : ''}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (isSwapTarget) swapSeats(swapSourceSeat!, seat);
-                                else setSwapSourceSeat(isSwapSource ? null : seat);
-                              }}
-                              aria-label={
-                                isSwapSource
-                                  ? `Cancel seat swap for ${player.name}`
-                                  : isSwapTarget
-                                    ? `Swap with ${player.name}`
-                                    : `Swap ${player.name}'s seat`
-                              }
-                              title={
-                                isSwapSource
-                                  ? 'Cancel swap'
-                                  : isSwapTarget
-                                    ? `Swap with ${player.name}`
-                                    : 'Swap seat'
-                              }
-                            >
-                              ⇄
-                            </button>
-                            {!isHostSeat && player.id !== sessionId && (
-                              <button
-                                type="button"
-                                className={`lobby-bot-remove-btn ${player.isBot ? '' : 'is-kick-human'}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (player.isBot) removeBot(player.id);
-                                  else kickPlayer(player.id);
-                                }}
-                                aria-label={player.isBot ? `Remove ${player.name}` : `Kick ${player.name}`}
-                                title={player.isBot ? `Remove ${player.name}` : `Kick ${player.name} from lobby`}
-                              >
-                                ×
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {isLobbyHost && (snapshot.players.length < 4 || snapshot.players.some((p) => p.isBot)) && (
-                  <div className="lobby-ai-actions">
-                    <div className="lobby-ai-difficulty-bar" role="group" aria-label="AI difficulty">
-                      <span className="lobby-ai-diff-label">AI:</span>
-                      {(['casual', 'balanced', 'hunter'] as const).map((diff) => (
-                        <button
-                          key={diff}
-                          type="button"
-                          className={`lobby-ai-diff-btn ${lobbyBotDifficulty === diff ? 'is-active' : ''}`}
-                          onClick={() => updateLobbyBotDifficulty(diff)}
-                        >
-                          {diff === 'casual' ? 'Casual' : diff === 'balanced' ? 'Balanced' : 'Hunter'}
-                        </button>
-                      ))}
-                    </div>
-                    {snapshot.players.length < 4 && (
-                      <button type="button" className="lobby-ai-pill-btn" onClick={addBot}>
-                        + Add AI Bot
-                      </button>
-                    )}
-                    {snapshot.players.length < 3 && (
-                      <button type="button" className="lobby-ai-pill-btn" onClick={fillBots}>
-                        Fill Seats with AI
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {message && <p className="lobby-message text-amber-400 text-xs text-center">{message}</p>}
-
-                {/* House Rules toggles for the table */}
-                <div className="lobby-rules-bar" role="group" aria-label="House rules">
-                  <span className="lobby-rules-label">House Rules</span>
-                  <button
-                    type="button"
-                    className={`lobby-rule-chip ${rules.quickStart ? 'is-active' : ''}`}
-                    aria-pressed={rules.quickStart}
-                    disabled={!isLobbyHost}
-                    onClick={() => updateRules({ ...rules, quickStart: !rules.quickStart })}
-                    title="Each player starts with 1 pawn already deployed on their start cell"
-                  >
-                    ⚡ Quick Start
-                  </button>
-                  <button
-                    type="button"
-                    className={`lobby-rule-chip ${rules.strictThreeSixes ? 'is-active' : ''}`}
-                    aria-pressed={rules.strictThreeSixes}
-                    disabled={!isLobbyHost}
-                    onClick={() => updateRules({ ...rules, strictThreeSixes: !rules.strictThreeSixes })}
-                    title="Rolling three consecutive 6s forfeits your turn"
-                  >
-                    🎲 Strict 3 Sixes
-                  </button>
-                  <button
-                    type="button"
-                    className={`lobby-rule-chip ${rules.captureToEnterHome ? 'is-active' : ''}`}
-                    aria-pressed={rules.captureToEnterHome}
-                    disabled={!isLobbyHost}
-                    onClick={() => updateRules({ ...rules, captureToEnterHome: !rules.captureToEnterHome })}
-                    title="Players must capture at least one opponent pawn before entering the home lane"
-                  >
-                    ⚔️ Capture to Home
-                  </button>
-                  <button
-                    type="button"
-                    className={`lobby-rule-chip ${resolvedLobbyRules.deployOnOneOrSix ? 'is-active' : ''}`}
-                    aria-pressed={resolvedLobbyRules.deployOnOneOrSix}
-                    disabled={!isLobbyHost}
-                    onClick={() => updateRules({ ...rules, deployOnOneOrSix: !resolvedLobbyRules.deployOnOneOrSix })}
-                    title="Allow deploying a pawn onto the board on either 1 or 6"
-                  >
-                    1️⃣ Deploy 1 or 6
-                  </button>
-                  <button
-                    type="button"
-                    className={`lobby-rule-chip ${resolvedLobbyRules.pairFortress ? 'is-active' : ''}`}
-                    aria-pressed={resolvedLobbyRules.pairFortress}
-                    disabled={!isLobbyHost}
-                    onClick={() => updateRules({ ...rules, pairFortress: !resolvedLobbyRules.pairFortress })}
-                    title="Two allied pawns stacked on a track cell form a shield against captures"
-                  >
-                    🛡️ Pair Fortress
-                  </button>
-                  <button
-                    type="button"
-                    className={`lobby-rule-chip ${resolvedLobbyRules.homeBonusRoll ? 'is-active' : ''}`}
-                    aria-pressed={resolvedLobbyRules.homeBonusRoll}
-                    disabled={!isLobbyHost}
-                    onClick={() => updateRules({ ...rules, homeBonusRoll: !resolvedLobbyRules.homeBonusRoll })}
-                    title="Grant a bonus roll when a pawn reaches the center crown"
-                  >
-                    👑 Home Bonus
-                  </button>
-                  <button
-                    type="button"
-                    className={`lobby-rule-chip ${resolvedLobbyRules.pitySixThreshold > 0 ? 'is-active' : ''}`}
-                    aria-pressed={resolvedLobbyRules.pitySixThreshold > 0}
-                    disabled={!isLobbyHost}
-                    onClick={() =>
-                      updateRules({
-                        ...rules,
-                        pitySixThreshold: resolvedLobbyRules.pitySixThreshold > 0 ? 0 : 5,
-                      })
-                    }
-                    title="Guarantee a 6 after 5 consecutive missed rolls while all pawns are stuck in yard"
-                  >
-                    🌟 Pity 6
-                  </button>
-                </div>
-
-                {/* Turn clock — the host picks it here so a table can play relaxed. */}
-                <div className="lobby-turn-clock">
-                  <span className="lobby-turn-clock-head">
-                    <LobbyHourglassSvg />
-                    <span className="lobby-turn-clock-label">TURN CLOCK</span>
-                  </span>
-                  <div className="lobby-turn-clock-options" role="group" aria-label="Turn time limit">
-                    {TURN_DURATION_OPTIONS.map((seconds) => {
-                      const isActive = turnSeconds === seconds;
+                  <p className="profile-section-heading">Achievements ({achievements.length}/{ACHIEVEMENT_MILESTONES.length})</p>
+                  <div className="profile-achievements-grid">
+                    {ACHIEVEMENT_MILESTONES.map((m) => {
+                      const unlocked = achievements.find((a) => a.key === m.key);
                       return (
-                        <button
-                          key={seconds}
-                          type="button"
-                          className={`lobby-turn-option ${isActive ? 'is-active' : ''}`}
-                          aria-pressed={isActive}
-                          disabled={snapshot.host !== sessionId}
-                          onClick={() => {
-                            socket.emit(
-                              'set_turn_duration',
-                              { roomCode: snapshot.roomCode, seconds },
-                              (result: any) => {
-                                if (result?.state) setSnapshot(result.state);
-                                if (!result?.ok) {
-                                  setMessage(result?.error || 'Could not change the turn clock');
-                                }
-                              }
-                            );
-                          }}
-                        >
-                          {seconds}s
-                        </button>
+                        <div key={m.key} className={`profile-achievement-card ${unlocked ? 'is-unlocked' : ''}`}>
+                          <span className="profile-achievement-title">
+                            {unlocked ? '★ ' : ''}{m.title}
+                          </span>
+                          <span className="profile-achievement-desc">{m.description}</span>
+                        </div>
                       );
                     })}
                   </div>
-                  <span className="lobby-turn-clock-hint">
-                    {snapshot.host === sessionId
-                      ? 'Seconds per turn before it auto-passes'
-                      : 'The host sets the turn clock'}
-                  </span>
-                </div>
 
-                {/* Live Board Material & Pawn Skin Swatches */}
-                <div className="lobby-style-strip" role="group" aria-label="Table visual style">
-                  <div className="lobby-style-group">
-                    <span className="lobby-style-label">TABLE</span>
-                    <div className="lobby-style-options">
-                      {BOARD_THEME_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          className={`lobby-style-chip ${boardTheme === opt.id ? 'is-active' : ''}`}
-                          aria-pressed={boardTheme === opt.id}
-                          onClick={() => changeBoardTheme(opt.id)}
-                          title={`Board Theme: ${opt.label}`}
-                        >
-                          <span className="lobby-style-swatch" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
-                          <span>{opt.label}</span>
-                        </button>
-                      ))}
+                  {dailyQuests.length > 0 && (
+                    <>
+                      <p className="profile-section-heading">Daily Quests</p>
+                      <div className="profile-quests-list">
+                        {dailyQuests.map((q) => {
+                          const pct = Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100));
+                          return (
+                            <div
+                              key={q.key}
+                              className={`profile-quest-card ${q.completed && !q.claimed ? 'is-ready' : ''}`}
+                            >
+                              <div className="profile-quest-meta">
+                                <strong>
+                                  {q.title} ({q.progress}/{q.target})
+                                </strong>
+                                <span>{q.description}</span>
+                                <div className="profile-quest-progress-bar" aria-hidden="true">
+                                  <div className="profile-quest-progress-fill" style={{ width: `${pct}%` }} />
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                className="profile-quest-claim-btn"
+                                disabled={!q.completed || q.claimed || claimingQuestKey === q.key}
+                                onClick={() => claimDailyQuest(q.key)}
+                              >
+                                {q.claimed
+                                  ? 'Claimed ✓'
+                                  : q.completed
+                                    ? claimingQuestKey === q.key
+                                      ? 'Claiming…'
+                                      : `Claim +${q.xpBonus} XP`
+                                    : `+${q.xpBonus} XP`}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+
+                  {matchHistory.length > 0 && (
+                    <>
+                      <p className="profile-section-heading">Recent Matches</p>
+                      <ul className="profile-history-list">
+                        {matchHistory.slice(0, 5).map((item) => (
+                          <li key={item.matchId} className="profile-history-row">
+                            <div className="profile-history-left">
+                              <strong>
+                                Room #{item.roomCode} · {item.isWinner ? 'Victory' : item.rank ? `Rank #${item.rank}` : 'Finished'}
+                              </strong>
+                              <span>
+                                {item.captures} captures · {formatShortDate(item.finishedAt)}
+                              </span>
+                            </div>
+                            <span className="profile-history-xp">+{item.xpAwarded} XP</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+
+                  <Button
+                    className="rv-entry-submit"
+                    variant="primary"
+                    size="lg"
+                    width="100%"
+                    label="Done"
+                    onClick={() => {
+                      saveProfile();
+                      setInfoSheet(null);
+                    }}
+                  />
+                </div>
+              ) : (
+                <>
+                  <ol className="rv-info-list">
+                    <li>Roll a 6 to bring a pawn out of your yard onto its start cell.</li>
+                    <li>Land on an opponent and their pawn goes back to the yard — that earns you a bonus roll.</li>
+                    <li>A 6, a capture or getting a pawn home all grant another roll.</li>
+                    <li>The first player to bring all four pawns to the centre crown wins.</li>
+                    <li>Each turn runs on the table clock (30s by default) and passes or picks a legal move on timeout.</li>
+                  </ol>
+                  <div className="howto-shortcuts-card" aria-label="Desktop keyboard shortcuts">
+                    <div className="howto-shortcuts-title">Desktop Keyboard Shortcuts</div>
+                    <div className="howto-shortcuts-grid">
+                      <span><kbd>Space</kbd> / <kbd>R</kbd> Roll dice</span>
+                      <span><kbd>1</kbd>–<kbd>4</kbd> Move legal pawn</span>
+                      <span><kbd>M</kbd> Mute audio</span>
                     </div>
                   </div>
-                  <div className="lobby-style-group">
-                    <span className="lobby-style-label">PAWNS</span>
-                    <div className="lobby-style-options">
-                      {PAWN_SKIN_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          className={`lobby-style-chip ${pawnSkin === opt.id ? 'is-active' : ''}`}
-                          aria-pressed={pawnSkin === opt.id}
-                          onClick={() => changePawnSkin(opt.id)}
-                          title={`Pawn Finish: ${opt.label}`}
-                        >
-                          <span className="lobby-style-swatch is-pawn" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
-                          <span>{opt.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                </>
+              )}
+            </Modal>
 
-                <div className="lobby-footer-bar">
-                  <span className="lobby-seats-count">
-                    <LobbyUsersSvg />
-                    <span>
-                      {snapshot.players.length}/4 Players ·{' '}
-                      {snapshot.players.filter((p) => p.connected).length} Connected
-                    </span>
-                  </span>
-                  <div className="lobby-footer-actions">
-                    <div className="lobby-start-ornament-group">
-                      <LobbyButtonFlourishSvg side="left" />
+            <AccountLinkModal
+              conflict={linkConflict}
+              busy={linkBusy}
+              error={linkError}
+              onChooseDecision={handleResolveAccountLink}
+              onCancel={handleCancelAccountLink}
+            />
+
+            {renderModals()}
+          </main>
+          <AppFooter />
+        </GameBackground>
+      );
+    }
+
+    // =========================================================================
+    // VIEW 2: PRIVATE WAITING ROOM / LOBBY
+    // =========================================================================
+    if (snapshot.status === 'lobby') {
+      const resolvedLobbyRules = resolveGameRules(snapshot.rules);
+      const need4ForTeam = resolvedLobbyRules.mode === 'team' && snapshot.players.length !== 4;
+      const startDisabled =
+        starting ||
+        snapshot.host !== sessionId ||
+        snapshot.players.length < 2 ||
+        snapshot.players.length > 4 ||
+        need4ForTeam ||
+        snapshot.players.some((p) => !p.connected);
+      const rules = normalizeRules(snapshot.rules);
+      const isLobbyHost = snapshot.host === sessionId;
+
+      return (
+        <GameBackground>
+          <main
+            className={`lobby-page-root ${reducedMotion ? 'reduced-motion' : ''} ${resolvedLobbyRules.mode === 'team' ? 'is-team-mode' : ''
+              }`}
+            data-board-theme={boardTheme}
+            data-pawn-skin={pawnSkin}
+          >
+            <LobbyPalaceBackdrop boardTheme={boardTheme} />
+            {renderHeader()}
+            <div className="lobby-container">
+              <div className="lobby-jharokha-shell">
+                <LobbyJharokhaFrame />
+                <div className="lobby-jharokha-content">
+                  <div className="lobby-head-card">
+                    <div className="lobby-head-info">
+                      <span className="hero-eyebrow">Private Game Lobby</span>
+                      <div className="room-code-tag">ROOM #{snapshot.roomCode}</div>
+                      <p className="hero-lede">
+                        Invite friends or fill open seats with Chakra AI bots to play right away.
+                      </p>
+                    </div>
+                    <div className="room-actions">
+                      <button type="button" className="lobby-pill-action-btn" onClick={copyInvite}>
+                        <LobbyClipboardSvg />
+                        <span>{copiedInvite ? 'Invite Copied ✓' : 'Copy Invite'}</span>
+                      </button>
+                      <button type="button" className="lobby-pill-action-btn" onClick={copyCode}>
+                        <LobbyCodeTagSvg />
+                        <span>{copiedCode ? 'Code Copied ✓' : 'Copy Code'}</span>
+                      </button>
                       <button
                         type="button"
-                        className="lobby-start-btn winter-cap-host"
-                        onClick={start}
-                        disabled={startDisabled}
+                        className="lobby-pill-action-btn"
+                        onClick={() => setShareModalOpen(true)}
                       >
-                        <WinterSnowCap variant="pill" />
-                        <LobbyPlaySvg />
-                        <span>
-                          {starting
-                            ? 'Starting match…'
-                            : snapshot.host === sessionId
-                              ? need4ForTeam
-                                ? `Team 2v2 needs 4 (${snapshot.players.length}/4)`
-                                : snapshot.players.length >= 2
-                                  ? `Start game (${snapshot.players.length} Players)`
-                                  : 'Start game (min 2 players)'
-                              : 'Waiting for Host to start…'}
-                        </span>
+                        <LobbyQrSvg />
+                        <span>QR Code</span>
                       </button>
-                      <LobbyButtonFlourishSvg side="right" />
                     </div>
-                    <button type="button" className="lobby-leave-btn winter-cap-host" onClick={leave}>
-                      <WinterSnowCap variant="pill" />
-                      <LobbyLeaveSvg />
-                      <span>Leave Lobby</span>
+                  </div>
+
+                  {/* Game Format Switcher (Classic / Team 2v2 / 5m Blitz) */}
+                  <div className="lobby-mode-strip" role="group" aria-label="Game format">
+                    {(
+                      [
+                        { id: 'classic', label: 'Classic Ludo' },
+                        { id: 'team', label: '🛡️ Team 2v2 (R+Y vs G+B)' },
+                        { id: 'blitz', label: '⚡ 5-Min Royal Blitz' },
+                      ] as const
+                    ).map((fmt) => (
+                      <button
+                        key={fmt.id}
+                        type="button"
+                        className={`lobby-mode-pill ${resolvedLobbyRules.mode === fmt.id ? 'is-active' : ''}`}
+                        disabled={!isLobbyHost}
+                        onClick={() => updateRules({ ...rules, mode: fmt.id })}
+                      >
+                        {fmt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {isLobbyHost && swapSourceSeat !== null && (() => {
+                    const sourcePlayer = snapshot.players.find((p) => p.seat === swapSourceSeat);
+                    return (
+                      <div className="lobby-swap-hint" role="status">
+                        <span>
+                          Swapping <strong>{sourcePlayer ? sourcePlayer.name : `Seat ${swapSourceSeat + 1}`}</strong> — tap any other seat card to swap, or
+                        </span>
+                        <button
+                          type="button"
+                          className="lobby-swap-cancel-btn"
+                          onClick={() => setSwapSourceSeat(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    );
+                  })()}
+
+                  {/* 4 Player Slots in Midnight Palace Jharokha Layout */}
+                  <div className="slots-grid">
+                    {[0, 1, 2, 3].map((seat) => {
+                      const player = snapshot.players.find((p) => p.seat === seat);
+                      const isHostSeat = !!player && player.id === snapshot.host;
+                      const isSwapSource = isLobbyHost && swapSourceSeat === seat;
+                      const isSwapTarget = isLobbyHost && swapSourceSeat !== null && swapSourceSeat !== seat;
+                      return (
+                        <div
+                          key={`${seat}-${player?.id || 'vacant'}`}
+                          data-seat-color={SEAT_COLOR_ORDER[seat] || 'blue'}
+                          className={`royal-slot-card master-slot-card winter-cap-host ${player ? 'occupied lobby-seat-arrive' : 'vacant is-invite-clickable'
+                            } ${isSwapSource ? 'is-swap-source' : ''} ${isSwapTarget ? 'is-swap-target' : ''}`}
+                          onClick={
+                            isSwapTarget
+                              ? () => swapSeats(swapSourceSeat!, seat)
+                              : isSwapSource
+                                ? () => setSwapSourceSeat(null)
+                                : !player
+                                  ? () => setShareModalOpen(true)
+                                  : undefined
+                          }
+                        >
+                          <WinterSnowCap variant="bar" />
+                          <LobbySlotMandalaSvg />
+                          {player ? (
+                            <div className="lobby-seat-avatar-wrap">
+                              <PlayerAvatar
+                                seat={seat}
+                                name={player.name}
+                                avatarId={player.avatarId}
+                                size={50}
+                                isHost={false}
+                              />
+                              <span
+                                className={`lobby-seat-pawn-badge skin-${pawnSkin}`}
+                                title={`${PAWN_SKIN_OPTIONS.find((s) => s.id === pawnSkin)?.label || 'Pawn'} finish`}
+                                aria-hidden="true"
+                              >
+                                <VictoryMughalPawnSvg
+                                  color={SEAT_COLOR_ORDER[seat] || 'blue'}
+                                  uid={`lobby-seat-${seat}`}
+                                />
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="slot-empty-avatar" aria-hidden="true">
+                              <span>{isSwapTarget ? '⇄' : '+'}</span>
+                            </div>
+                          )}
+                          <div className="slot-info">
+                            <span className="slot-name">
+                              <span className="slot-name-text">
+                                {player ? player.name : `Seat ${seat + 1} (Available)`}
+                                {player?.id === sessionId ? ' (You)' : ''}
+                              </span>
+                              {resolvedLobbyRules.mode === 'team' && (
+                                <span className={`lobby-team-badge team-${teamOf(seat as PlayerIndex)}`}>
+                                  {teamOf(seat as PlayerIndex) === 0 ? 'Team Gold' : 'Team Emerald'}
+                                </span>
+                              )}
+                              {player?.isBot && <span className="lobby-ai-badge">AI</span>}
+                              {isHostSeat && <LobbyCrownSvg />}
+                            </span>
+                            <span className="slot-status">
+                              {player ? (
+                                <>
+                                  <span
+                                    className={`lobby-status-dot ${player.connected ? 'is-online' : 'is-reconnecting'
+                                      }`}
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    {isSwapSource
+                                      ? 'Selected for swap — tap another seat'
+                                      : isSwapTarget
+                                        ? 'Tap card or ⇄ to swap here'
+                                        : player.isBot
+                                          ? `AI (${(player.botDifficulty || lobbyBotDifficulty).replace(/^[a-z]/, (c) => c.toUpperCase())}) · Ready`
+                                          : `${isHostSeat ? 'Host · ' : ''}${player.connected ? 'Online & Ready' : 'Reconnecting'
+                                          }`}
+                                  </span>
+                                </>
+                              ) : isSwapTarget ? (
+                                'Tap to move here'
+                              ) : (
+                                'Tap Invite Link to invite friends'
+                              )}
+                            </span>
+                          </div>
+                          {isLobbyHost && player && (
+                            <div className="lobby-slot-actions">
+                              <button
+                                type="button"
+                                className={`lobby-slot-swap-btn ${isSwapSource ? 'is-active' : ''} ${isSwapTarget ? 'is-target' : ''}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (isSwapTarget) swapSeats(swapSourceSeat!, seat);
+                                  else setSwapSourceSeat(isSwapSource ? null : seat);
+                                }}
+                                aria-label={
+                                  isSwapSource
+                                    ? `Cancel seat swap for ${player.name}`
+                                    : isSwapTarget
+                                      ? `Swap with ${player.name}`
+                                      : `Swap ${player.name}'s seat`
+                                }
+                                title={
+                                  isSwapSource
+                                    ? 'Cancel swap'
+                                    : isSwapTarget
+                                      ? `Swap with ${player.name}`
+                                      : 'Swap seat'
+                                }
+                              >
+                                ⇄
+                              </button>
+                              {!isHostSeat && player.id !== sessionId && (
+                                <button
+                                  type="button"
+                                  className={`lobby-bot-remove-btn ${player.isBot ? '' : 'is-kick-human'}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (player.isBot) removeBot(player.id);
+                                    else kickPlayer(player.id);
+                                  }}
+                                  aria-label={player.isBot ? `Remove ${player.name}` : `Kick ${player.name}`}
+                                  title={player.isBot ? `Remove ${player.name}` : `Kick ${player.name} from lobby`}
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {isLobbyHost && (snapshot.players.length < 4 || snapshot.players.some((p) => p.isBot)) && (
+                    <div className="lobby-ai-actions">
+                      <div className="lobby-ai-difficulty-bar" role="group" aria-label="AI difficulty">
+                        <span className="lobby-ai-diff-label">AI:</span>
+                        {(['casual', 'balanced', 'hunter'] as const).map((diff) => (
+                          <button
+                            key={diff}
+                            type="button"
+                            className={`lobby-ai-diff-btn ${lobbyBotDifficulty === diff ? 'is-active' : ''}`}
+                            onClick={() => updateLobbyBotDifficulty(diff)}
+                          >
+                            {diff === 'casual' ? 'Casual' : diff === 'balanced' ? 'Balanced' : 'Hunter'}
+                          </button>
+                        ))}
+                      </div>
+                      {snapshot.players.length < 4 && (
+                        <button type="button" className="lobby-ai-pill-btn" onClick={addBot}>
+                          + Add AI Bot
+                        </button>
+                      )}
+                      {snapshot.players.length < 3 && (
+                        <button type="button" className="lobby-ai-pill-btn" onClick={fillBots}>
+                          Fill Seats with AI
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {message && <p className="lobby-message text-amber-400 text-xs text-center">{message}</p>}
+
+                  {/* House Rules toggles for the table */}
+                  <div className="lobby-rules-bar" role="group" aria-label="House rules">
+                    <span className="lobby-rules-label">House Rules</span>
+                    <button
+                      type="button"
+                      className={`lobby-rule-chip ${rules.quickStart ? 'is-active' : ''}`}
+                      aria-pressed={rules.quickStart}
+                      disabled={!isLobbyHost}
+                      onClick={() => updateRules({ ...rules, quickStart: !rules.quickStart })}
+                      title="Each player starts with 1 pawn already deployed on their start cell"
+                    >
+                      ⚡ Quick Start
                     </button>
+                    <button
+                      type="button"
+                      className={`lobby-rule-chip ${rules.strictThreeSixes ? 'is-active' : ''}`}
+                      aria-pressed={rules.strictThreeSixes}
+                      disabled={!isLobbyHost}
+                      onClick={() => updateRules({ ...rules, strictThreeSixes: !rules.strictThreeSixes })}
+                      title="Rolling three consecutive 6s forfeits your turn"
+                    >
+                      🎲 Strict 3 Sixes
+                    </button>
+                    <button
+                      type="button"
+                      className={`lobby-rule-chip ${rules.captureToEnterHome ? 'is-active' : ''}`}
+                      aria-pressed={rules.captureToEnterHome}
+                      disabled={!isLobbyHost}
+                      onClick={() => updateRules({ ...rules, captureToEnterHome: !rules.captureToEnterHome })}
+                      title="Players must capture at least one opponent pawn before entering the home lane"
+                    >
+                      ⚔️ Capture to Home
+                    </button>
+                    <button
+                      type="button"
+                      className={`lobby-rule-chip ${resolvedLobbyRules.deployOnOneOrSix ? 'is-active' : ''}`}
+                      aria-pressed={resolvedLobbyRules.deployOnOneOrSix}
+                      disabled={!isLobbyHost}
+                      onClick={() => updateRules({ ...rules, deployOnOneOrSix: !resolvedLobbyRules.deployOnOneOrSix })}
+                      title="Allow deploying a pawn onto the board on either 1 or 6"
+                    >
+                      1️⃣ Deploy 1 or 6
+                    </button>
+                    <button
+                      type="button"
+                      className={`lobby-rule-chip ${resolvedLobbyRules.pairFortress ? 'is-active' : ''}`}
+                      aria-pressed={resolvedLobbyRules.pairFortress}
+                      disabled={!isLobbyHost}
+                      onClick={() => updateRules({ ...rules, pairFortress: !resolvedLobbyRules.pairFortress })}
+                      title="Two allied pawns stacked on a track cell form a shield against captures"
+                    >
+                      🛡️ Pair Fortress
+                    </button>
+                    <button
+                      type="button"
+                      className={`lobby-rule-chip ${resolvedLobbyRules.homeBonusRoll ? 'is-active' : ''}`}
+                      aria-pressed={resolvedLobbyRules.homeBonusRoll}
+                      disabled={!isLobbyHost}
+                      onClick={() => updateRules({ ...rules, homeBonusRoll: !resolvedLobbyRules.homeBonusRoll })}
+                      title="Grant a bonus roll when a pawn reaches the center crown"
+                    >
+                      👑 Home Bonus
+                    </button>
+                    <button
+                      type="button"
+                      className={`lobby-rule-chip ${resolvedLobbyRules.pitySixThreshold > 0 ? 'is-active' : ''}`}
+                      aria-pressed={resolvedLobbyRules.pitySixThreshold > 0}
+                      disabled={!isLobbyHost}
+                      onClick={() =>
+                        updateRules({
+                          ...rules,
+                          pitySixThreshold: resolvedLobbyRules.pitySixThreshold > 0 ? 0 : 5,
+                        })
+                      }
+                      title="Guarantee a 6 after 5 consecutive missed rolls while all pawns are stuck in yard"
+                    >
+                      🌟 Pity 6
+                    </button>
+                  </div>
+
+                  {/* Turn clock — the host picks it here so a table can play relaxed. */}
+                  <div className="lobby-turn-clock">
+                    <span className="lobby-turn-clock-head">
+                      <LobbyHourglassSvg />
+                      <span className="lobby-turn-clock-label">TURN CLOCK</span>
+                    </span>
+                    <div className="lobby-turn-clock-options" role="group" aria-label="Turn time limit">
+                      {TURN_DURATION_OPTIONS.map((seconds) => {
+                        const isActive = turnSeconds === seconds;
+                        return (
+                          <button
+                            key={seconds}
+                            type="button"
+                            className={`lobby-turn-option ${isActive ? 'is-active' : ''}`}
+                            aria-pressed={isActive}
+                            disabled={snapshot.host !== sessionId}
+                            onClick={() => {
+                              socket.emit(
+                                'set_turn_duration',
+                                { roomCode: snapshot.roomCode, seconds },
+                                (result: any) => {
+                                  if (result?.state) setSnapshot(result.state);
+                                  if (!result?.ok) {
+                                    setMessage(result?.error || 'Could not change the turn clock');
+                                  }
+                                }
+                              );
+                            }}
+                          >
+                            {seconds}s
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span className="lobby-turn-clock-hint">
+                      {snapshot.host === sessionId
+                        ? 'Seconds per turn before it auto-passes'
+                        : 'The host sets the turn clock'}
+                    </span>
+                  </div>
+
+                  {/* Live Board Material & Pawn Skin Swatches */}
+                  <div className="lobby-style-strip" role="group" aria-label="Table visual style">
+                    <div className="lobby-style-group">
+                      <span className="lobby-style-label">TABLE</span>
+                      <div className="lobby-style-options">
+                        {BOARD_THEME_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            className={`lobby-style-chip ${boardTheme === opt.id ? 'is-active' : ''}`}
+                            aria-pressed={boardTheme === opt.id}
+                            onClick={() => changeBoardTheme(opt.id)}
+                            title={`Board Theme: ${opt.label}`}
+                          >
+                            <span className="lobby-style-swatch" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
+                            <span>{opt.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="lobby-style-group">
+                      <span className="lobby-style-label">PAWNS</span>
+                      <div className="lobby-style-options">
+                        {PAWN_SKIN_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            className={`lobby-style-chip ${pawnSkin === opt.id ? 'is-active' : ''}`}
+                            aria-pressed={pawnSkin === opt.id}
+                            onClick={() => changePawnSkin(opt.id)}
+                            title={`Pawn Finish: ${opt.label}`}
+                          >
+                            <span className="lobby-style-swatch is-pawn" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
+                            <span>{opt.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="lobby-footer-bar">
+                    <span className="lobby-seats-count">
+                      <LobbyUsersSvg />
+                      <span>
+                        {snapshot.players.length}/4 Players ·{' '}
+                        {snapshot.players.filter((p) => p.connected).length} Connected
+                      </span>
+                    </span>
+                    <div className="lobby-footer-actions">
+                      <div className="lobby-start-ornament-group">
+                        <LobbyButtonFlourishSvg side="left" />
+                        <button
+                          type="button"
+                          className="lobby-start-btn winter-cap-host"
+                          onClick={start}
+                          disabled={startDisabled}
+                        >
+                          <WinterSnowCap variant="pill" />
+                          <LobbyPlaySvg />
+                          <span>
+                            {starting
+                              ? 'Starting match…'
+                              : snapshot.host === sessionId
+                                ? need4ForTeam
+                                  ? `Team 2v2 needs 4 (${snapshot.players.length}/4)`
+                                  : snapshot.players.length >= 2
+                                    ? `Start game (${snapshot.players.length} Players)`
+                                    : 'Start game (min 2 players)'
+                                : 'Waiting for Host to start…'}
+                          </span>
+                        </button>
+                        <LobbyButtonFlourishSvg side="right" />
+                      </div>
+                      <button type="button" className="lobby-leave-btn winter-cap-host" onClick={leave}>
+                        <WinterSnowCap variant="pill" />
+                        <LobbyLeaveSvg />
+                        <span>Leave Lobby</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+            <AppFooter />
+            {renderModals()}
+          </main>
+        </GameBackground>
+      );
+    }
+
+    // =========================================================================
+    // VIEW 3: MATCH COMPLETE / VICTORY PODIUM
+    // =========================================================================
+    if (snapshot.status === 'finished') {
+      const victoryPlayers = snapshot.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        avatarId: p.avatarId,
+        isBot: p.isBot,
+        color: p.color,
+        seat: p.seat,
+        tokensHome: snapshot.tokens[p.seat]?.filter((t) => t.kind === 'home' && t.progress === 6).length || 0,
+      }));
+
+      return (
+        <main
+          className={`victory-page-root ${reducedMotion ? 'reduced-motion' : ''}`}
+          data-board-theme={boardTheme}
+        >
+          {renderHeader()}
+          <VictoryPodium
+            roomCode={snapshot.roomCode}
+            winnerSeat={snapshot.winner ?? 0}
+            rankings={snapshot.rankings || []}
+            players={victoryPlayers}
+            sessionId={sessionId}
+            hostId={snapshot.host}
+            rematching={rematching}
+            rematchReadyIds={snapshot.rematchReadyIds || []}
+            message={message}
+            stats={snapshot.matchStats ?? null}
+            mode={resolveGameRules(snapshot.rules).mode}
+            winningTeam={snapshot.winningTeam ?? null}
+            scores={snapshot.scores}
+            awards={snapshot.awards}
+            boardTheme={boardTheme}
+            onRematch={rematch}
+            onToggleReady={toggleRematchReady}
+            onLeave={leave}
+            onShare={() => setShareModalOpen(true)}
+          />
           <AppFooter />
           {renderModals()}
         </main>
-      </GameBackground>
-    );
-  }
+      );
+    }
 
-  // =========================================================================
-  // VIEW 3: MATCH COMPLETE / VICTORY PODIUM
-  // =========================================================================
-  if (snapshot.status === 'finished') {
-    const victoryPlayers = snapshot.players.map((p) => ({
-      id: p.id,
-      name: p.name,
-      avatarId: p.avatarId,
-      isBot: p.isBot,
-      color: p.color,
-      seat: p.seat,
-      tokensHome: snapshot.tokens[p.seat]?.filter((t) => t.kind === 'home' && t.progress === 6).length || 0,
-    }));
+    // =========================================================================
+    // VIEW 4: ACTIVE 2D GAME ARENA (DIRECT MATCH SCREENSHOT RECREATION)
+    // =========================================================================
+    const displayDiceValue = rolling ? lastDice : (snapshot.dice ?? lastDice);
+
+    const recentNotice =
+      snapshot.lastNotice && Date.now() - snapshot.lastNotice.timestamp < 6000 ? snapshot.lastNotice : null;
+    let turnPhase: TurnPhase = 'waiting';
+    let turnNoticeMessage: string | null = null;
+    if (isMyTurn) {
+      if (snapshot.dice === null) {
+        turnPhase = recentNotice?.type === 'extra_turn' ? 'extra' : 'roll';
+      } else if (legal.length > 0) {
+        turnPhase = 'select';
+      } else {
+        turnPhase = 'passed';
+      }
+    } else if (
+      recentNotice?.type === 'extra_turn' &&
+      recentNotice.seat === snapshot.currentPlayer &&
+      snapshot.dice === null
+    ) {
+      turnPhase = 'extra';
+    } else if (
+      recentNotice &&
+      (recentNotice.type === 'timeout' ||
+        recentNotice.type === 'auto_pass' ||
+        recentNotice.type === 'three_sixes' ||
+        recentNotice.type === 'auto_move' ||
+        recentNotice.type === 'pity_six' ||
+        recentNotice.type === 'blitz_end')
+    ) {
+      turnPhase = 'notice';
+      turnNoticeMessage = recentNotice.message;
+    }
+
+    // Empty seats are surfaced once on the room bar, and that pill opens the
+    // invite sheet that fills them.
+    const seatsLeft = Math.max(0, 4 - snapshot.players.length);
+    const resolvedMatchRules = resolveGameRules(snapshot.rules);
+    const activeSeatTokens = snapshot.tokens[snapshot.currentPlayer] || [];
+    const streakCue: { mode: 'sixes' | 'pity'; count: number; max: number } | null =
+      resolvedMatchRules.strictThreeSixes && (snapshot.consecutiveSixes ?? 0) > 0
+        ? { mode: 'sixes', count: Math.min(3, snapshot.consecutiveSixes ?? 0), max: 3 }
+        : resolvedMatchRules.pitySixThreshold > 0 &&
+          (snapshot.deadRolls?.[snapshot.currentPlayer] ?? 0) > 0 &&
+          activeSeatTokens.every((t) => t.kind === 'base')
+          ? {
+            mode: 'pity',
+            count: Math.min(resolvedMatchRules.pitySixThreshold, snapshot.deadRolls?.[snapshot.currentPlayer] ?? 0),
+            max: resolvedMatchRules.pitySixThreshold,
+          }
+          : null;
+    const isUrgentTurn = turnTimeLeft > 0 && turnTimeLeft <= 5;
 
     return (
-      <main
-        className={`victory-page-root ${reducedMotion ? 'reduced-motion' : ''}`}
-        data-board-theme={boardTheme}
-      >
-        {renderHeader()}
-        <VictoryPodium
-          roomCode={snapshot.roomCode}
-          winnerSeat={snapshot.winner ?? 0}
-          rankings={snapshot.rankings || []}
-          players={victoryPlayers}
-          sessionId={sessionId}
-          hostId={snapshot.host}
-          rematching={rematching}
-          rematchReadyIds={snapshot.rematchReadyIds || []}
-          message={message}
-          stats={snapshot.matchStats ?? null}
-          mode={resolveGameRules(snapshot.rules).mode}
-          winningTeam={snapshot.winningTeam ?? null}
-          scores={snapshot.scores}
-          awards={snapshot.awards}
-          boardTheme={boardTheme}
-          onRematch={rematch}
-          onToggleReady={toggleRematchReady}
-          onLeave={leave}
-          onShare={() => setShareModalOpen(true)}
-        />
-        <AppFooter />
-        {renderModals()}
-      </main>
-    );
-  }
+      <GameBackground dimmed>
+        <main
+          data-active-seat={activePlayer?.color || 'gold'}
+          data-board-theme={boardTheme}
+          data-urgent-turn={isUrgentTurn ? 'true' : 'false'}
+          className={`game-screen-main match-palace-screen ${reducedMotion ? 'reduced-motion' : ''}`}
+        >
+          <MatchPalaceBackdrop boardTheme={boardTheme} />
+          {renderStatusBanners()}
 
-  // =========================================================================
-  // VIEW 4: ACTIVE 2D GAME ARENA (DIRECT MATCH SCREENSHOT RECREATION)
-  // =========================================================================
-  const displayDiceValue = rolling ? lastDice : (snapshot.dice ?? lastDice);
+          <div className="game-screen-wrapper match-palace-shell">
+            <div className="sr-only" aria-live="polite" aria-atomic="true">
+              {turnAnnouncement}
+            </div>
 
-  const recentNotice =
-    snapshot.lastNotice && Date.now() - snapshot.lastNotice.timestamp < 6000 ? snapshot.lastNotice : null;
-  let turnPhase: TurnPhase = 'waiting';
-  let turnNoticeMessage: string | null = null;
-  if (isMyTurn) {
-    if (snapshot.dice === null) {
-      turnPhase = recentNotice?.type === 'extra_turn' ? 'extra' : 'roll';
-    } else if (legal.length > 0) {
-      turnPhase = 'select';
-    } else {
-      turnPhase = 'passed';
-    }
-  } else if (
-    recentNotice?.type === 'extra_turn' &&
-    recentNotice.seat === snapshot.currentPlayer &&
-    snapshot.dice === null
-  ) {
-    turnPhase = 'extra';
-  } else if (
-    recentNotice &&
-    (recentNotice.type === 'timeout' ||
-      recentNotice.type === 'auto_pass' ||
-      recentNotice.type === 'three_sixes' ||
-      recentNotice.type === 'auto_move' ||
-      recentNotice.type === 'pity_six' ||
-      recentNotice.type === 'blitz_end')
-  ) {
-    turnPhase = 'notice';
-    turnNoticeMessage = recentNotice.message;
-  }
+            <div className="game-main-stage match-palace-grid">
+              {/* Desktop Left Rail: Crest + Room Card + 4-Seat Telemetry Cards */}
+              {isDesktop && (
+                <aside className="match-left-rail desktop-only" aria-label="Room and players">
+                  <MatchBrandHeaderSvg />
 
-  // Empty seats are surfaced once on the room bar, and that pill opens the
-  // invite sheet that fills them.
-  const seatsLeft = Math.max(0, 4 - snapshot.players.length);
-  const resolvedMatchRules = resolveGameRules(snapshot.rules);
-  const activeSeatTokens = snapshot.tokens[snapshot.currentPlayer] || [];
-  const streakCue: { mode: 'sixes' | 'pity'; count: number; max: number } | null =
-    resolvedMatchRules.strictThreeSixes && (snapshot.consecutiveSixes ?? 0) > 0
-      ? { mode: 'sixes', count: Math.min(3, snapshot.consecutiveSixes ?? 0), max: 3 }
-      : resolvedMatchRules.pitySixThreshold > 0 &&
-        (snapshot.deadRolls?.[snapshot.currentPlayer] ?? 0) > 0 &&
-        activeSeatTokens.every((t) => t.kind === 'base')
-        ? {
-          mode: 'pity',
-          count: Math.min(resolvedMatchRules.pitySixThreshold, snapshot.deadRolls?.[snapshot.currentPlayer] ?? 0),
-          max: resolvedMatchRules.pitySixThreshold,
-        }
-        : null;
-  const isUrgentTurn = turnTimeLeft > 0 && turnTimeLeft <= 5;
+                  <RoomInfoBar
+                    roomCode={snapshot.roomCode}
+                    playerCount={snapshot.players.length}
+                    maxPlayers={4}
+                    latency={latency}
+                    copied={copiedCode}
+                    onCopy={handleCopyCode}
+                    openSeats={seatsLeft}
+                    onInvite={handleOpenShare}
+                  />
 
-  return (
-    <GameBackground dimmed>
-      <main
-        data-active-seat={activePlayer?.color || 'gold'}
-        data-board-theme={boardTheme}
-        data-urgent-turn={isUrgentTurn ? 'true' : 'false'}
-        className={`game-screen-main match-palace-screen ${reducedMotion ? 'reduced-motion' : ''}`}
-      >
-        <MatchPalaceBackdrop boardTheme={boardTheme} />
-        {renderStatusBanners()}
-
-        <div className="game-screen-wrapper match-palace-shell">
-          <div className="sr-only" aria-live="polite" aria-atomic="true">
-            {turnAnnouncement}
-          </div>
-
-          <div className="game-main-stage match-palace-grid">
-            {/* Desktop Left Rail: Crest + Room Card + 4-Seat Telemetry Cards */}
-            {isDesktop && (
-              <aside className="match-left-rail desktop-only" aria-label="Room and players">
-                <MatchBrandHeaderSvg />
-
-                <RoomInfoBar
-                  roomCode={snapshot.roomCode}
-                  playerCount={snapshot.players.length}
-                  maxPlayers={4}
-                  latency={latency}
-                  copied={copiedCode}
-                  onCopy={handleCopyCode}
-                  openSeats={seatsLeft}
-                  onInvite={handleOpenShare}
-                />
-
-                <div className="telemetry-section match-telemetry-stack">
-                  <div className="telemetry-section-head">
-                    <span className="hero-eyebrow">PLAYERS</span>
-                    <span>{snapshot.players.length}/4 ACTIVE</span>
+                  <div className="match-rules-bar">
+                    <button
+                      type="button"
+                      className={`match-rules-toggle ${rulesExpanded ? 'is-open' : ''}`}
+                      onClick={() => setRulesExpanded((prev) => !prev)}
+                      aria-expanded={rulesExpanded}
+                      title="Inspect active house rules"
+                    >
+                      <span className="match-rules-summary">
+                        {activeRulePills.length > 0
+                          ? `Rules: ${activeRulePills.slice(0, 2).join(' · ')}${activeRulePills.length > 2 ? ` +${activeRulePills.length - 2}` : ''}`
+                          : `Classic Rules · ${turnSeconds}s`}
+                      </span>
+                      {activeRulePills.length > 0 && (
+                        <span className="match-rules-caret" aria-hidden="true">
+                          {rulesExpanded ? '▴' : '▾'}
+                        </span>
+                      )}
+                    </button>
+                    {rulesExpanded && activeRulePills.length > 0 && (
+                      <div className="match-rules-chips">
+                        {activeRulePills.map((pill) => (
+                          <span key={pill} className="match-rule-chip">
+                            {pill}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
-                  <div className="telemetry-list">
-                    {[0, 1, 2, 3].map((seatIdx) => {
-                      const p = snapshot.players.find((pl) => pl.seat === seatIdx);
-                      if (!p) {
+                  <div className="telemetry-section match-telemetry-stack">
+                    <div className="telemetry-section-head">
+                      <span className="hero-eyebrow">PLAYERS</span>
+                      <span>{snapshot.players.length}/4 ACTIVE</span>
+                    </div>
+
+                    <div className="telemetry-list">
+                      {[0, 1, 2, 3].map((seatIdx) => {
+                        const p = snapshot.players.find((pl) => pl.seat === seatIdx);
+                        if (!p) {
+                          return (
+                            <VacantSeatCard
+                              key={`vacant-${seatIdx}`}
+                              seat={seatIdx}
+                              onInvite={handleOpenShare}
+                            />
+                          );
+                        }
+                        const isActive = p.seat === snapshot.currentPlayer;
+                        const captorSeat = snapshot.lastCapturedBy?.[p.seat] ?? null;
+                        const captor = captorSeat !== null ? snapshot.players.find((pl) => pl.seat === captorSeat) : undefined;
                         return (
-                          <VacantSeatCard
-                            key={`vacant-${seatIdx}`}
-                            seat={seatIdx}
-                            onInvite={handleOpenShare}
+                          <PlayerTelemetryCard
+                            key={p.id}
+                            player={p}
+                            isLocal={p.id === sessionId}
+                            isHost={p.id === snapshot.host}
+                            isActiveTurn={isActive}
+                            dice={snapshot.dice}
+                            tokens={snapshot.tokens[p.seat] || []}
+                            turnTimeLeft={isActive ? turnTimeLeft : 0}
+                            turnMaxSeconds={turnSeconds}
+                            reaction={seatReactions[p.seat]}
+                            captor={captor}
+                            isRevengeTarget={isMyTurn && localSeat >= 0 && snapshot.lastCapturedBy?.[localSeat] === p.seat}
                           />
                         );
-                      }
-                      const isActive = p.seat === snapshot.currentPlayer;
-                      const captorSeat = snapshot.lastCapturedBy?.[p.seat] ?? null;
-                      const captor = captorSeat !== null ? snapshot.players.find((pl) => pl.seat === captorSeat) : undefined;
-                      return (
-                        <PlayerTelemetryCard
-                          key={p.id}
-                          player={p}
-                          isLocal={p.id === sessionId}
-                          isHost={p.id === snapshot.host}
-                          isActiveTurn={isActive}
-                          dice={snapshot.dice}
-                          tokens={snapshot.tokens[p.seat] || []}
-                          turnTimeLeft={isActive ? turnTimeLeft : 0}
-                          turnMaxSeconds={turnSeconds}
-                          reaction={seatReactions[p.seat]}
-                          captor={captor}
-                          isRevengeTarget={isMyTurn && localSeat >= 0 && snapshot.lastCapturedBy?.[localSeat] === p.seat}
-                        />
-                      );
-                    })}
+                      })}
+                    </div>
                   </div>
-                </div>
-              </aside>
-            )}
-
-            {/* Center Stage: Mobile Ribbon + Ornate Framed 15x15 Board + Mobile Dock */}
-            <div className="board-column match-center-board">
-              {!isDesktop && (
-                <MobilePlayerRibbon
-                  players={snapshot.players}
-                  currentPlayer={snapshot.currentPlayer}
-                  localSeat={localSeat}
-                  tokens={snapshot.tokens}
-                  turnTimeLeft={turnTimeLeft}
-                  turnMaxSeconds={turnSeconds}
-                  expanded={ribbonExpanded}
-                  onToggleExpanded={handleToggleRibbon}
-                  seatReactions={seatReactions}
-                  lastCapturedBy={snapshot.lastCapturedBy}
-                />
+                </aside>
               )}
 
-              {isSpectating && (
-                <div className="match-spectator-pill" role="status">
-                  <span>👁️ Spectating Live Match</span>
-                  {typeof snapshot.spectatorCount === 'number' && snapshot.spectatorCount > 1 && (
-                    <span>· {snapshot.spectatorCount} watching</span>
-                  )}
-                </div>
-              )}
+              {/* Center Stage: Mobile Ribbon + Ornate Framed 15x15 Board + Mobile Dock */}
+              <div className="board-column match-center-board">
+                {!isDesktop && (
+                  <MobilePlayerRibbon
+                    players={snapshot.players}
+                    currentPlayer={snapshot.currentPlayer}
+                    localSeat={localSeat}
+                    tokens={snapshot.tokens}
+                    turnTimeLeft={turnTimeLeft}
+                    turnMaxSeconds={turnSeconds}
+                    expanded={ribbonExpanded}
+                    onToggleExpanded={handleToggleRibbon}
+                    seatReactions={seatReactions}
+                    lastCapturedBy={snapshot.lastCapturedBy}
+                  />
+                )}
 
-              {localSeat >= 0 && snapshot.autopilotSeats?.[localSeat] && (
-                <div className="match-afk-banner" role="alert">
-                  <span>🤖 AI Autopilot active due to AFK timeouts</span>
-                  <button type="button" className="match-afk-resume-btn" onClick={resumeFromAfk}>
-                    I&apos;m Back
-                  </button>
-                </div>
-              )}
-
-              {resolveGameRules(snapshot.rules).mode === 'blitz' && (
-                <BlitzTimerStrip
-                  blitzEndsAt={snapshot.blitzEndsAt}
-                  serverNow={snapshot.serverNow}
-                  players={snapshot.players}
-                  scores={snapshot.scores}
-                />
-              )}
-
-              {resolveGameRules(snapshot.rules).mode === 'team' && (
-                <div className="match-mode-hud-strip" role="status" aria-label="Team 2v2 status">
-                  <span>🛡️ Team 2v2 · Gold (Red+Yellow) vs Emerald (Green+Blue)</span>
-                  {isMyTurn && actionSeat !== localSeat && actionSeat >= 0 && (
-                    <strong>· Partner Assist Active!</strong>
-                  )}
-                </div>
-              )}
-
-              <div className="game-board-container">
-                {matchRibbon && (
-                  <div
-                    key={matchRibbon.id}
-                    className={`match-event-ribbon is-${matchRibbon.tone}`}
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <strong>{matchRibbon.title}</strong>
-                    <span>{matchRibbon.subtitle}</span>
+                {isSpectating && (
+                  <div className="match-spectator-pill" role="status">
+                    <span>👁️ Spectating Live Match</span>
+                    {typeof snapshot.spectatorCount === 'number' && snapshot.spectatorCount > 1 && (
+                      <span>· {snapshot.spectatorCount} watching</span>
+                    )}
                   </div>
                 )}
-                <Board2D
-                  players={snapshot.players}
-                  tokens={snapshot.tokens}
-                  currentPlayer={snapshot.currentPlayer}
-                  localSeat={localSeat}
-                  actionSeat={isMyTurn ? actionSeat : localSeat}
-                  dice={snapshot.dice}
-                  diceDisplay={displayDiceValue}
-                  legal={legal}
-                  isMoving={isMoving}
-                  onTokenClick={handleTokenClick}
-                  reducedMotion={reducedMotion}
-                  showCaptureHints={captureHints}
-                  rules={snapshot.rules}
-                  capturedSeats={snapshot.capturedSeats}
-                  lastCapturedBy={snapshot.lastCapturedBy}
-                  lastCaptureTag={snapshot.lastNotice?.captureTag ?? null}
-                  boardTheme={boardTheme}
-                  pawnSkin={pawnSkin}
-                  impactShake={impactShake}
-                  boardTilt3D={boardTilt3D}
-                />
+
+                {!isSpectating && typeof snapshot.spectatorCount === 'number' && snapshot.spectatorCount > 0 && (
+                  <div className="match-spectator-pill match-spectator-pill--viewers" role="status" aria-live="polite">
+                    <span>👁️ {snapshot.spectatorCount} watching</span>
+                  </div>
+                )}
+
+                {localSeat >= 0 && snapshot.autopilotSeats?.[localSeat] && (
+                  <div className="match-afk-banner" role="alert">
+                    <span>🤖 AI Autopilot active due to AFK timeouts</span>
+                    <button type="button" className="match-afk-resume-btn" onClick={resumeFromAfk}>
+                      I&apos;m Back
+                    </button>
+                  </div>
+                )}
+
+                {resolveGameRules(snapshot.rules).mode === 'blitz' && (
+                  <BlitzTimerStrip
+                    blitzEndsAt={snapshot.blitzEndsAt}
+                    serverNow={snapshot.serverNow}
+                    players={snapshot.players}
+                    scores={snapshot.scores}
+                  />
+                )}
+
+                {resolveGameRules(snapshot.rules).mode === 'team' && (
+                  <div className="match-mode-hud-strip" role="status" aria-label="Team 2v2 status">
+                    <span>🛡️ Team 2v2 · Gold (Red+Yellow) vs Emerald (Green+Blue)</span>
+                    {isMyTurn && actionSeat !== localSeat && actionSeat >= 0 && (
+                      <strong>· Partner Assist Active!</strong>
+                    )}
+                  </div>
+                )}
+
+                <div className="game-board-container">
+                  {matchRibbon && (
+                    <div
+                      key={matchRibbon.id}
+                      className={`match-event-ribbon is-${matchRibbon.tone}`}
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <strong>{matchRibbon.title}</strong>
+                      <span>{matchRibbon.subtitle}</span>
+                    </div>
+                  )}
+                  <Board2D
+                    players={snapshot.players}
+                    tokens={snapshot.tokens}
+                    currentPlayer={snapshot.currentPlayer}
+                    localSeat={localSeat}
+                    actionSeat={isMyTurn ? actionSeat : localSeat}
+                    dice={snapshot.dice}
+                    diceDisplay={displayDiceValue}
+                    legal={legal}
+                    isMoving={isMoving}
+                    onTokenClick={handleTokenClick}
+                    reducedMotion={reducedMotion}
+                    showCaptureHints={captureHints}
+                    rules={snapshot.rules}
+                    capturedSeats={snapshot.capturedSeats}
+                    lastCapturedBy={snapshot.lastCapturedBy}
+                    lastCaptureTag={snapshot.lastNotice?.captureTag ?? null}
+                    boardTheme={boardTheme}
+                    pawnSkin={pawnSkin}
+                    impactShake={impactShake}
+                    boardTilt3D={boardTilt3D}
+                  />
+                </div>
+
+                {!isDesktop && (
+                  <div className="board-under-rail">
+                    {/* Landscape keeps player identity visible when ribbon hides */}
+                    <div className="landscape-seat-strip" aria-label="Players and progress">
+                      {snapshot.players.map((p) => {
+                        const home = (snapshot.tokens[p.seat] || []).filter(
+                          (t) => t.kind === 'home' && t.progress >= 6
+                        ).length;
+                        return (
+                          <div
+                            key={p.id}
+                            className={`landscape-seat ${p.seat === snapshot.currentPlayer ? 'is-active' : ''} ${!p.connected ? 'is-offline' : ''
+                              }`}
+                          >
+                            <PlayerAvatar
+                              seat={p.seat}
+                              name={p.name}
+                              avatarId={p.avatarId}
+                              size={24}
+                              isHost={p.id === snapshot.host}
+                            />
+                            <span className="landscape-seat-name">{p.name}</span>
+                            <span className="landscape-seat-home">{home}/4</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <TurnIndicatorBar
+                      playerName={activePlayer?.name || 'Player'}
+                      seat={snapshot.currentPlayer}
+                      isMyTurn={isMyTurn}
+                      timeLeft={turnTimeLeft}
+                      maxTime={turnSeconds}
+                      diceValue={snapshot.dice}
+                      hasLegalMoves={legal.length > 0}
+                      phase={turnPhase}
+                      noticeMessage={
+                        isMyTurn && actionSeat !== localSeat && actionSeat >= 0
+                          ? "Partner Assist — tap your teammate's glowing pawn!"
+                          : turnNoticeMessage
+                      }
+                    />
+
+                    <MobileBottomDock
+                      isMyTurn={isMyTurn}
+                      dice={snapshot.dice}
+                      displayDice={displayDiceValue}
+                      rolling={rolling}
+                      isMoving={isMoving}
+                      turnTimeLeft={turnTimeLeft}
+                      legal={legal}
+                      tokens={snapshot.tokens}
+                      localSeat={localSeat}
+                      activePlayer={activePlayer}
+                      activityNotice={activityNotice}
+                      lastNotice={snapshot.lastNotice}
+                      reducedMotion={reducedMotion}
+                      streakCue={streakCue}
+                      onRoll={handleRollDice}
+                      onMoveToken={handleTokenClick}
+                    />
+
+                    {/* Mobile Bottom Action Bar matching the 3-4 pill strip at bottom */}
+                    <div className="mobile-utility-dock header-controls" role="toolbar" aria-label="Match actions">
+                      <button
+                        type="button"
+                        className="match-palace-icon-btn btn-feed winter-cap-host"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setActivityFeedOpen((prev) => !prev);
+                        }}
+                        title="Match Activity Feed"
+                        aria-label="Activity Feed"
+                      >
+                        <WinterSnowCap variant="icon" />
+                        <MatchChatSvg />
+                        {activityLog.length > 0 && (
+                          <span className="activity-unread-badge">{activityLog.length}</span>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="match-palace-icon-btn btn-share winter-cap-host"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setShareModalOpen(true);
+                        }}
+                        title="Share Room / QR"
+                        aria-label="Share Room"
+                      >
+                        <WinterSnowCap variant="icon" />
+                        <MatchInviteUsersSvg />
+                      </button>
+
+                      <button
+                        type="button"
+                        className="match-palace-icon-btn sound-toggle-btn winter-cap-host"
+                        onClick={toggleSound}
+                        title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
+                        aria-label={isMuted ? 'Unmute' : 'Mute'}
+                      >
+                        <WinterSnowCap variant="icon" />
+                        <SpeakerIcon muted={isMuted} />
+                      </button>
+
+                      <button
+                        type="button"
+                        className="match-palace-icon-btn btn-settings winter-cap-host"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setSettingsModalOpen(true);
+                        }}
+                        title="Game Settings"
+                        aria-label="Settings"
+                      >
+                        <WinterSnowCap variant="icon" />
+                        <GearIcon />
+                      </button>
+
+                      <div className="reaction-tray-wrap">
+                        <button
+                          type="button"
+                          className="match-palace-icon-btn btn-emote winter-cap-host"
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setReactionMenuOpen((prev) => !prev);
+                          }}
+                          title="Send table reaction"
+                          aria-label="Send table reaction"
+                          aria-expanded={reactionMenuOpen}
+                        >
+                          <WinterSnowCap variant="icon" />
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9.5" />
+                            <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" />
+                            <circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none" />
+                            <circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none" />
+                          </svg>
+                        </button>
+                        {reactionMenuOpen && (
+                          <div className="match-reaction-popover" role="menu" aria-label="Table reactions">
+                            {TABLE_REACTION_PRESETS.map((rx) => (
+                              <button
+                                key={rx.id}
+                                type="button"
+                                role="menuitem"
+                                className="match-reaction-option"
+                                onClick={() => sendReaction(rx.id)}
+                              >
+                                <span>{rx.emoji}</span>
+                                <span>{rx.label}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {localMatchState && localUndoStack.length > 0 && localSeat >= 0 && (
+                        <button
+                          type="button"
+                          className="match-palace-icon-btn"
+                          onClick={undoLocalMove}
+                          title="Undo last local move"
+                          aria-label="Undo move"
+                        >
+                          ↩
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        className="match-palace-icon-btn btn-header-exit winter-cap-host"
+                        onClick={requestLeave}
+                        title="Exit Match"
+                        aria-label="Exit Table"
+                      >
+                        <WinterSnowCap variant="icon" />
+                        <MatchExitDoorSvg />
+                        <span>Exit</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {!isDesktop && (
-                <div className="board-under-rail">
-                  {/* Landscape keeps player identity visible when ribbon hides */}
-                  <div className="landscape-seat-strip" aria-label="Players and progress">
-                    {snapshot.players.map((p) => {
-                      const home = (snapshot.tokens[p.seat] || []).filter(
-                        (t) => t.kind === 'home' && t.progress >= 6
-                      ).length;
-                      return (
-                        <div
-                          key={p.id}
-                          className={`landscape-seat ${p.seat === snapshot.currentPlayer ? 'is-active' : ''} ${!p.connected ? 'is-offline' : ''
-                            }`}
-                        >
-                          <PlayerAvatar
-                            seat={p.seat}
-                            name={p.name}
-                            avatarId={p.avatarId}
-                            size={24}
-                            isHost={p.id === snapshot.host}
-                          />
-                          <span className="landscape-seat-name">{p.name}</span>
-                          <span className="landscape-seat-home">{home}/4</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <TurnIndicatorBar
-                    playerName={activePlayer?.name || 'Player'}
-                    seat={snapshot.currentPlayer}
-                    isMyTurn={isMyTurn}
-                    timeLeft={turnTimeLeft}
-                    maxTime={turnSeconds}
-                    diceValue={snapshot.dice}
-                    hasLegalMoves={legal.length > 0}
-                    phase={turnPhase}
-                    noticeMessage={
-                      isMyTurn && actionSeat !== localSeat && actionSeat >= 0
-                        ? "Partner Assist — tap your teammate's glowing pawn!"
-                        : turnNoticeMessage
-                    }
-                  />
-
-                  <MobileBottomDock
-                    isMyTurn={isMyTurn}
-                    dice={snapshot.dice}
-                    displayDice={displayDiceValue}
-                    rolling={rolling}
-                    isMoving={isMoving}
-                    turnTimeLeft={turnTimeLeft}
-                    legal={legal}
-                    tokens={snapshot.tokens}
-                    localSeat={localSeat}
-                    activePlayer={activePlayer}
-                    activityNotice={activityNotice}
-                    lastNotice={snapshot.lastNotice}
-                    reducedMotion={reducedMotion}
-                    streakCue={streakCue}
-                    onRoll={handleRollDice}
-                    onMoveToken={handleTokenClick}
-                  />
-
-                  {/* Mobile Bottom Action Bar matching the 3-4 pill strip at bottom */}
-                  <div className="mobile-utility-dock header-controls" role="toolbar" aria-label="Match actions">
+              {/* Desktop Right Rail: Utility Icons + Turn Pill + Glowing Die + CTA + Quick Pills */}
+              {isDesktop && (
+                <aside className="match-right-rail side-panel desktop-only" aria-label="Turn and actions">
+                  <div className="match-right-top-controls header-controls">
                     <button
                       type="button"
                       className="match-palace-icon-btn btn-feed winter-cap-host"
@@ -4982,7 +5341,7 @@ function App() {
                         triggerHaptic('light');
                         setShareModalOpen(true);
                       }}
-                      title="Share Room / QR"
+                      title="Share Room / Invite"
                       aria-label="Share Room"
                     >
                       <WinterSnowCap variant="icon" />
@@ -5051,212 +5410,86 @@ function App() {
                         </div>
                       )}
                     </div>
-
-                    {localMatchState && localUndoStack.length > 0 && localSeat >= 0 && (
-                      <button
-                        type="button"
-                        className="match-palace-icon-btn"
-                        onClick={undoLocalMove}
-                        title="Undo last local move"
-                        aria-label="Undo move"
-                      >
-                        ↩
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      className="match-palace-icon-btn btn-header-exit winter-cap-host"
-                      onClick={leave}
-                      title="Exit Match"
-                      aria-label="Exit Table"
-                    >
-                      <WinterSnowCap variant="icon" />
-                      <MatchExitDoorSvg />
-                      <span>Exit</span>
-                    </button>
                   </div>
-                </div>
-              )}
-            </div>
 
-            {/* Desktop Right Rail: Utility Icons + Turn Pill + Glowing Die + CTA + Quick Pills */}
-            {isDesktop && (
-              <aside className="match-right-rail side-panel desktop-only" aria-label="Turn and actions">
-                <div className="match-right-top-controls header-controls">
-                  <button
-                    type="button"
-                    className="match-palace-icon-btn btn-feed winter-cap-host"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      setActivityFeedOpen((prev) => !prev);
-                    }}
-                    title="Match Activity Feed"
-                    aria-label="Activity Feed"
-                  >
-                    <WinterSnowCap variant="icon" />
-                    <MatchChatSvg />
-                    {activityLog.length > 0 && (
-                      <span className="activity-unread-badge">{activityLog.length}</span>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="match-palace-icon-btn btn-share winter-cap-host"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      setShareModalOpen(true);
-                    }}
-                    title="Share Room / Invite"
-                    aria-label="Share Room"
-                  >
-                    <WinterSnowCap variant="icon" />
-                    <MatchInviteUsersSvg />
-                  </button>
-
-                  <button
-                    type="button"
-                    className="match-palace-icon-btn sound-toggle-btn winter-cap-host"
-                    onClick={toggleSound}
-                    title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-                    aria-label={isMuted ? 'Unmute' : 'Mute'}
-                  >
-                    <WinterSnowCap variant="icon" />
-                    <SpeakerIcon muted={isMuted} />
-                  </button>
-
-                  <button
-                    type="button"
-                    className="match-palace-icon-btn btn-settings winter-cap-host"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      setSettingsModalOpen(true);
-                    }}
-                    title="Game Settings"
-                    aria-label="Settings"
-                  >
-                    <WinterSnowCap variant="icon" />
-                    <GearIcon />
-                  </button>
-
-                  <div className="reaction-tray-wrap">
-                    <button
-                      type="button"
-                      className="match-palace-icon-btn btn-emote winter-cap-host"
-                      onClick={() => {
-                        triggerHaptic('light');
-                        setReactionMenuOpen((prev) => !prev);
-                      }}
-                      title="Send table reaction"
-                      aria-label="Send table reaction"
-                      aria-expanded={reactionMenuOpen}
-                    >
-                      <WinterSnowCap variant="icon" />
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9.5" />
-                        <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" />
-                        <circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none" />
-                        <circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none" />
-                      </svg>
-                    </button>
-                    {reactionMenuOpen && (
-                      <div className="match-reaction-popover" role="menu" aria-label="Table reactions">
-                        {TABLE_REACTION_PRESETS.map((rx) => (
-                          <button
-                            key={rx.id}
-                            type="button"
-                            role="menuitem"
-                            className="match-reaction-option"
-                            onClick={() => sendReaction(rx.id)}
-                          >
-                            <span>{rx.emoji}</span>
-                            <span>{rx.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <TurnIndicatorBar
-                  playerName={activePlayer?.name || 'Player'}
-                  seat={snapshot.currentPlayer}
-                  isMyTurn={isMyTurn}
-                  timeLeft={turnTimeLeft}
-                  maxTime={turnSeconds}
-                  diceValue={snapshot.dice}
-                  hasLegalMoves={legal.length > 0}
-                  phase={turnPhase}
-                  noticeMessage={
-                    isMyTurn && actionSeat !== localSeat && actionSeat >= 0
-                      ? "Partner Assist — tap your teammate's glowing pawn!"
-                      : turnNoticeMessage
-                  }
-                />
-
-                <div className="dice-tray-card match-right-dice-card">
-                  <DiceRoller
-                    value={displayDiceValue}
-                    activeDice={snapshot.dice}
-                    rolling={rolling}
-                    canRoll={isMyTurn && snapshot.dice === null}
+                  <TurnIndicatorBar
+                    playerName={activePlayer?.name || 'Player'}
+                    seat={snapshot.currentPlayer}
                     isMyTurn={isMyTurn}
-                    onRoll={handleRollDice}
-                    playerColor={activePlayer?.color}
-                    playerName={activePlayer?.name}
                     timeLeft={turnTimeLeft}
                     maxTime={turnSeconds}
-                    reducedMotion={reducedMotion}
-                    streakCue={streakCue}
+                    diceValue={snapshot.dice}
+                    hasLegalMoves={legal.length > 0}
+                    phase={turnPhase}
+                    noticeMessage={
+                      isMyTurn && actionSeat !== localSeat && actionSeat >= 0
+                        ? "Partner Assist — tap your teammate's glowing pawn!"
+                        : turnNoticeMessage
+                    }
                   />
-                </div>
 
-                <div className="match-right-secondary-actions">
-                  {localMatchState && localUndoStack.length > 0 && localSeat >= 0 && (
-                    <button type="button" className="match-pill-action" onClick={undoLocalMove}>
-                      <span>↩ Undo</span>
+                  <div className="dice-tray-card match-right-dice-card">
+                    <DiceRoller
+                      value={displayDiceValue}
+                      activeDice={snapshot.dice}
+                      rolling={rolling}
+                      canRoll={isMyTurn && snapshot.dice === null}
+                      isMyTurn={isMyTurn}
+                      onRoll={handleRollDice}
+                      playerColor={activePlayer?.color}
+                      playerName={activePlayer?.name}
+                      timeLeft={turnTimeLeft}
+                      maxTime={turnSeconds}
+                      reducedMotion={reducedMotion}
+                      streakCue={streakCue}
+                    />
+                  </div>
+
+                  <div className="match-right-secondary-actions">
+                    {localMatchState && localUndoStack.length > 0 && localSeat >= 0 && (
+                      <button type="button" className="match-pill-action" onClick={undoLocalMove}>
+                        <span>↩ Undo</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={`match-pill-action ${captureHints ? 'is-active' : ''}`}
+                      onClick={toggleCaptureHints}
+                    >
+                      <MatchBulbSvg />
+                      <span>{captureHints ? 'Capture Hints: On' : 'Capture Hints'}</span>
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className={`match-pill-action ${captureHints ? 'is-active' : ''}`}
-                    onClick={toggleCaptureHints}
-                  >
-                    <MatchBulbSvg />
-                    <span>{captureHints ? 'Capture Hints: On' : 'Capture Hints'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="match-pill-action btn-header-exit"
-                    onClick={leave}
-                    aria-label="Exit Table"
-                  >
-                    <MatchExitDoorSvg />
-                    <span>Exit Table</span>
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      className="match-pill-action btn-header-exit"
+                      onClick={requestLeave}
+                      aria-label="Exit Table"
+                    >
+                      <MatchExitDoorSvg />
+                      <span>Exit Table</span>
+                    </button>
+                  </div>
 
-                {message && <p className="text-amber-300 text-xs text-center p-2">{message}</p>}
-              </aside>
-            )}
+                  {message && <p className="text-amber-300 text-xs text-center p-2">{message}</p>}
+                </aside>
+              )}
+            </div>
           </div>
-        </div>
 
-        <AppFooter />
+          <AppFooter />
 
-        {elimination && (
-          <EliminationOverlay
-            key={elimination.id}
-            event={elimination}
-            reducedMotion={reducedMotion}
-          />
-        )}
+          {elimination && (
+            <EliminationOverlay
+              key={elimination.id}
+              event={elimination}
+              reducedMotion={reducedMotion}
+            />
+          )}
 
-        {renderModals()}
-      </main>
-    </GameBackground>
-  );
+          {renderModals()}
+        </main>
+      </GameBackground>
+    );
   };
 
   return (

@@ -429,7 +429,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           );
         })()}
 
-        {/* Setting 6: Leave Match Table (only shown while inside a room) */}
+        {/* Setting 6: Desktop Keyboard Shortcuts */}
+        <div className="setting-group settings-shortcuts-group" aria-label="Desktop keyboard shortcuts">
+          <div className="setting-label">Keyboard Shortcuts (Desktop)</div>
+          <div className="settings-shortcuts-list">
+            <div className="settings-shortcut-row">
+              <span>Roll dice</span>
+              <span><kbd>Space</kbd> / <kbd>R</kbd></span>
+            </div>
+            <div className="settings-shortcut-row">
+              <span>Move pawn (legal 1–4)</span>
+              <span><kbd>1</kbd> – <kbd>4</kbd></span>
+            </div>
+            <div className="settings-shortcut-row">
+              <span>Mute audio</span>
+              <span><kbd>M</kbd></span>
+            </div>
+          </div>
+        </div>
+
+        {/* Setting 7: Leave Match Table (only shown while inside a room) */}
         {inRoom && (
           <div className="settings-danger-zone">
             {!confirmLeave ? (
