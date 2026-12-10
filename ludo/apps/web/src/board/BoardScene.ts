@@ -259,6 +259,7 @@ export class BoardScene {
   private captureImpulseMs = 0;
   private rootCenterX = 0;
   private rootCenterY = 0;
+  private lastBoardPx = 0;
   private keyboardIndex = -1;
   private lockedUntil = 0;
   private lastActivation = 0;
@@ -1353,7 +1354,15 @@ export class BoardScene {
 
   private syncPawnPointerBox(pawn: PawnView): void {
     const tex = pawn.sprite.texture;
-    const pad = pawn.legal && (pawn.kind === 'track' || pawn.kind === 'base') ? 0.72 : 0.52;
+    const isTouchOrCompact =
+      typeof window !== 'undefined' &&
+      (Boolean(window.matchMedia?.('(pointer: coarse)')?.matches) ||
+        (this.lastBoardPx > 0 && this.lastBoardPx < 420));
+    const legalPad = isTouchOrCompact ? 0.94 : 0.72;
+    const pad =
+      pawn.legal && (pawn.kind === 'track' || pawn.kind === 'base' || (isTouchOrCompact && pawn.kind === 'cluster'))
+        ? legalPad
+        : 0.52;
     pawn.sprite.hitArea = new Rectangle(-tex.width * pad, -tex.height * pad, tex.width * pad * 2, tex.height * pad * 2);
     pawn.sprite.zIndex = Math.round(pawn.restY * 10) + pawn.token + (pawn.legal ? 500 : 0);
   }
@@ -3010,6 +3019,7 @@ export class BoardScene {
     this.app.renderer.resize(bounds.width, bounds.height, resolution);
 
     const boardPx = Math.min(bounds.width, bounds.height) / (1 + CANVAS_MARGIN * 2);
+    this.lastBoardPx = boardPx;
     this.rootCenterX = bounds.width / 2;
     this.rootCenterY = bounds.height / 2;
     this.root.position.set(this.rootCenterX, this.rootCenterY);

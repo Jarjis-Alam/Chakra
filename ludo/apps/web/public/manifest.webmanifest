@@ -1,0 +1,19 @@
+{
+  "name": "Chakra — Royal Ludo",
+  "short_name": "Chakra",
+  "description": "Real-time multiplayer 3D Ludo salon with Classic and Winter Royal editions.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09182e",
+  "theme_color": "#09182e",
+  "icons": [
+    {
+      "src": "/chakra-favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

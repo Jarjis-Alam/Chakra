@@ -555,6 +555,7 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
 :root[data-seasonal-theme='winter'] .palace-menu-modal-card .quick-match-card,
 :root[data-seasonal-theme='winter'] .palace-menu-modal-card .settings-shortcuts-list,
 :root[data-seasonal-theme='winter'] .palace-menu-modal-card .howto-shortcuts-card,
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .settings-rule-chip,
 :root[data-seasonal-theme='winter'] .palace-menu-modal-card .account-link-card {
   background:
     linear-gradient(128deg, rgba(196, 232, 255, 0.16) 0%, rgba(28, 70, 126, 0.74) 48%, rgba(12, 34, 68, 0.88) 100%);
@@ -568,6 +569,16 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
 :root[data-seasonal-theme='winter'] .palace-menu-modal-card .quick-match-card:hover {
   border-color: rgba(182, 226, 255, 0.85);
   background: linear-gradient(180deg, rgba(32, 74, 128, 0.82) 0%, rgba(17, 44, 84, 0.9) 100%);
+}
+
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .share-url-readout {
+  background: rgba(8, 28, 56, 0.78);
+  border-color: rgba(168, 220, 255, 0.34);
+  color: rgba(232, 246, 255, 0.9);
+}
+
+:root[data-seasonal-theme='winter'] .palace-menu-modal-card .share-status-note {
+  color: #bae6fd;
 }
 
 :root[data-seasonal-theme='winter'] .palace-menu-modal-card .home-leaderboard-row.is-you {

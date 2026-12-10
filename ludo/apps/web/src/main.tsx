@@ -105,6 +105,12 @@ import {
   SpeakerIcon,
 } from './AppIcons';
 import { Modal } from './Modal';
+import { copyTextSafe } from './clipboard';
+import {
+  buildCanonicalRoomUrl,
+  buildRoomShareMessage,
+  extractRoomCodeFromLocation,
+} from './roomShare';
 import { AccountLinkModal } from './AccountLinkModal';
 import {
   consumeOAuthUrlFeedback,
@@ -994,10 +1000,17 @@ function App() {
   const [seatReactions, setSeatReactions] = useState<Record<number, TableReaction | undefined>>({});
   const [reactionMenuOpen, setReactionMenuOpen] = useState(false);
   const reactionTimersRef = useRef<Record<number, number>>({});
-  const [roomInput, setRoomInput] = useState(new URLSearchParams(location.search).get('room') || '');
+  const initialInviteCodeRef = useRef<string>(
+    typeof location !== 'undefined' ? extractRoomCodeFromLocation(location) : ''
+  );
+  const hasSavedIdentityOnBootRef = useRef<boolean>(
+    typeof localStorage !== 'undefined' && Boolean((localStorage.getItem('ludo_player_name') || '').trim())
+  );
+  const autoJoinInviteRef = useRef(false);
+  const [roomInput, setRoomInput] = useState(initialInviteCodeRef.current);
   /** Which homepage entry sheet is open, if any. An invite link opens join. */
   const [entryMode, setEntryMode] = useState<'create' | 'join' | null>(() =>
-    typeof location !== 'undefined' && new URLSearchParams(location.search).get('room') ? 'join' : null
+    initialInviteCodeRef.current ? 'join' : null
   );
   /** Homepage info sheets: rules, leaderboard, stats, or profile. */
   const [infoSheet, setInfoSheet] = useState<'rules' | 'leaderboard' | 'stats' | 'profile' | null>(null);
@@ -2551,6 +2564,9 @@ function App() {
         setActivityFeedOpen(false);
         setSnapshot(null);
         setMessage('');
+        if (typeof window !== 'undefined' && extractRoomCodeFromLocation(window.location)) {
+          window.history.replaceState({}, document.title, '/');
+        }
       });
   };
 
@@ -2880,33 +2896,6 @@ function App() {
     p.raf = requestAnimationFrame(step);
   }, []);
 
-  const copyTextSafe = async (text: string): Promise<boolean> => {
-    if (!text) return false;
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch {
-        // Fall through to execCommand fallback
-      }
-    }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      return ok;
-    } catch {
-      return false;
-    }
-  };
-
   const copyCode = () => {
     if (!snapshot) return;
     void copyTextSafe(snapshot.roomCode);
@@ -2922,11 +2911,12 @@ function App() {
 
   const copyInvite = () => {
     if (!snapshot) return;
-    const url = `${window.location.origin}?room=${snapshot.roomCode}`;
-    void copyTextSafe(url);
+    const roomUrl = buildCanonicalRoomUrl(snapshot.roomCode);
+    const shareMessage = buildRoomShareMessage(snapshot.roomCode, roomUrl);
+    void copyTextSafe(shareMessage);
     setCopiedInvite(true);
     triggerHaptic('light');
-    setMessage('Invite link copied!');
+    setMessage('Invite copied to clipboard!');
     setTimeout(() => {
       setCopiedInvite(false);
       setMessage('');
@@ -3026,11 +3016,69 @@ function App() {
     };
   }, [snapshot?.status, isMyTurn, isSpectating]);
 
+  // Dismiss open modals/drawers on Android/iOS Back gesture instead of exiting the site
+  const hasOpenOverlay = Boolean(
+    confirmExitOpen ||
+    settingsModalOpen ||
+    shareModalOpen ||
+    activityFeedOpen ||
+    quickMatchSheetOpen ||
+    entryMode !== null ||
+    infoSheet !== null
+  );
+  const overlayHistoryActiveRef = useRef(false);
+  const closingViaPopstateRef = useRef(false);
+  const ignoreNextPopstateRef = useRef(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      if (ignoreNextPopstateRef.current > 0) {
+        ignoreNextPopstateRef.current -= 1;
+        return;
+      }
+      if (!overlayHistoryActiveRef.current) return;
+      overlayHistoryActiveRef.current = false;
+      closingViaPopstateRef.current = true;
+      setConfirmExitOpen(false);
+      setSettingsModalOpen(false);
+      setShareModalOpen(false);
+      setActivityFeedOpen(false);
+      setQuickMatchSheetOpen(false);
+      setEntryMode(null);
+      setInfoSheet(null);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (hasOpenOverlay) {
+      if (!overlayHistoryActiveRef.current) {
+        overlayHistoryActiveRef.current = true;
+        window.history.pushState({ ...(window.history.state || {}), chakraOverlay: true }, '');
+      }
+      return;
+    }
+    if (closingViaPopstateRef.current) {
+      closingViaPopstateRef.current = false;
+      return;
+    }
+    if (overlayHistoryActiveRef.current) {
+      overlayHistoryActiveRef.current = false;
+      if (window.history.state?.chakraOverlay) {
+        ignoreNextPopstateRef.current += 1;
+        window.history.back();
+      }
+    }
+  }, [hasOpenOverlay]);
+
   // Restore in-progress Pass & Play match on refresh when not rejoining an online room
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (localStorage.getItem('ludo-room')) return;
-    if (new URLSearchParams(window.location.search).get('room')) return;
+    if (extractRoomCodeFromLocation(window.location)) return;
     const saved = readStoredLocalMatch();
     if (!saved) return;
     const actingSeat = effectiveActionSeat(saved.state, saved.state.currentPlayer);
@@ -3043,6 +3091,37 @@ function App() {
     setMessage('Resumed local Pass & Play match.');
     window.setTimeout(() => setMessage((m) => (m === 'Resumed local Pass & Play match.' ? '' : m)), 2200);
   }, []);
+
+  // Returning players opening /room/:roomCode (or ?room=) directly enter the validated lobby
+  useEffect(() => {
+    const inviteCode = initialInviteCodeRef.current;
+    if (!inviteCode || inviteCode.length !== 6) return;
+    if (autoJoinInviteRef.current) return;
+    if (!connected || authLoading || snapshot || localMatchState || isJoining) return;
+    if (typeof window !== 'undefined' && localStorage.getItem('ludo-room')) return;
+    const savedName = hasSavedIdentityOnBootRef.current
+      ? (typeof localStorage !== 'undefined' ? localStorage.getItem('ludo_player_name') || '' : '').trim()
+      : (accountProfile?.username || '').trim();
+    if (!savedName) return;
+    autoJoinInviteRef.current = true;
+    setIsJoining(true);
+    socket.emit('join_room', { roomCode: inviteCode, name: savedName, avatarId }, (result: any) => {
+      setIsJoining(false);
+      if (!result?.ok) {
+        const errText = String(result?.error || 'Unable to join room. Verify the code.');
+        setMessage(errText);
+        if (/full|started/i.test(errText)) {
+          setSpectatePromptCode(inviteCode);
+        }
+        return;
+      }
+      localStorage.setItem('ludo-room', result.roomCode);
+      setEntryMode(null);
+      setInfoSheet(null);
+      setSnapshot(result.state);
+      setMessage('Joined the royal salon.');
+    });
+  }, [connected, authLoading, snapshot, localMatchState, isJoining, accountProfile, avatarId]);
 
   // Keep Pass & Play snapshot synced while playing and clear when finished or exited
   useEffect(() => {
@@ -3250,6 +3329,8 @@ function App() {
         boardTilt3D={boardTilt3D}
         onToggleBoardTilt3D={toggleBoardTilt3D}
         inRoom={Boolean(snapshot)}
+        activeRulePills={activeRulePills}
+        turnSeconds={turnSeconds}
         onLeaveMatch={() => {
           setSettingsModalOpen(false);
           leave();

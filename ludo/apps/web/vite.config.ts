@@ -43,8 +43,25 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('node_modules/socket.io-client')) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('socket.io-client') || id.includes('engine.io-client')) {
               return 'socket-io';
+            }
+            if (id.includes('/pixi.js/') || id.includes('/@pixi/')) {
+              return 'pixi';
+            }
+            if (id.includes('/@supabase/')) {
+              return 'supabase';
+            }
+            if (id.includes('/@astryxdesign/') || id.includes('/qrcode/')) {
+              return 'ui-kit';
+            }
+            if (
+              id.includes('/react/') ||
+              id.includes('/react-dom/') ||
+              id.includes('/scheduler/')
+            ) {
+              return 'react-vendor';
             }
           },
         },

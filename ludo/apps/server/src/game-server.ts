@@ -1071,7 +1071,7 @@ export class LudoService {
       ...room.state,
       roomCode: room.code,
       host: room.host,
-      invitationPath: `${this.invitationOrigin}/?room=${room.code}`,
+      invitationPath: `${this.invitationOrigin}/room/${room.code}`,
       players: [...room.players.values()],
       serverNow: Date.now(),
       matchStats: room.matchStats,

@@ -46,6 +46,8 @@ interface SettingsModalProps {
   boardTilt3D?: boolean;
   onToggleBoardTilt3D?: () => void;
   inRoom?: boolean;
+  activeRulePills?: string[];
+  turnSeconds?: number;
   onLeaveMatch: () => void;
   triggerHaptic?: (type?: 'light' | 'medium' | 'success') => void;
 }
@@ -74,6 +76,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   boardTilt3D = false,
   onToggleBoardTilt3D,
   inRoom = true,
+  activeRulePills = [],
+  turnSeconds = 30,
   onLeaveMatch,
   triggerHaptic,
 }) => {
@@ -428,6 +432,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           );
         })()}
+
+        {/* Active Table Rules Summary (helpful on mobile where left rail is hidden) */}
+        {inRoom && (
+          <div className="setting-group settings-rules-group" aria-label="Active table rules">
+            <div className="setting-label">Table Rules</div>
+            <div className="settings-rules-chips">
+              {activeRulePills.length > 0 ? (
+                <>
+                  {activeRulePills.map((pill) => (
+                    <span key={pill} className="settings-rule-chip">
+                      {pill}
+                    </span>
+                  ))}
+                  {!activeRulePills.some((p) => p.endsWith('s Turn')) && (
+                    <span className="settings-rule-chip">{turnSeconds}s Turn</span>
+                  )}
+                </>
+              ) : (
+                <span className="settings-rule-chip">Classic Rules · {turnSeconds}s Turn</span>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Setting 6: Desktop Keyboard Shortcuts */}
         <div className="setting-group settings-shortcuts-group" aria-label="Desktop keyboard shortcuts">

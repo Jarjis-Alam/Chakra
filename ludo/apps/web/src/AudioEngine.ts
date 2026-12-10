@@ -36,7 +36,9 @@ class AudioEngineManager {
       const stored = storedRaw === null ? 1 : Number(storedRaw);
       if (Number.isFinite(stored) && stored >= 0 && stored <= 1) this.volume = stored;
 
-      void this.fetchCaptureRaw();
+      if (!this.muted) {
+        void this.fetchCaptureRaw();
+      }
 
       const onUserGesture = () => {
         if (!this.muted && this.init()) {
@@ -55,6 +57,12 @@ class AudioEngineManager {
 
       if (typeof document !== 'undefined') {
         document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && !this.muted && this.ctx) {
+            const state = this.ctx.state as string;
+            if (state === 'suspended' || state === 'interrupted') {
+              void this.ctx.resume().catch(() => {});
+            }
+          }
           this.syncBgmState();
         });
       }
@@ -280,8 +288,11 @@ class AudioEngineManager {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       if (AudioCtx) this.ctx = new AudioCtx();
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+    if (this.ctx) {
+      const state = this.ctx.state as string;
+      if (state === 'suspended' || state === 'interrupted') {
+        void this.ctx.resume().catch(() => {});
+      }
     }
     return !!this.ctx;
   }
