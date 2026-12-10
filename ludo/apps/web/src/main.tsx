@@ -3101,7 +3101,9 @@ function App() {
     if (typeof window !== 'undefined' && localStorage.getItem('ludo-room')) return;
     const savedName = hasSavedIdentityOnBootRef.current
       ? (typeof localStorage !== 'undefined' ? localStorage.getItem('ludo_player_name') || '' : '').trim()
-      : (accountProfile?.username || '').trim();
+      : accountProfile?.accountType === 'google'
+        ? (accountProfile.username || '').trim()
+        : '';
     if (!savedName) return;
     autoJoinInviteRef.current = true;
     setIsJoining(true);
