@@ -60,8 +60,20 @@ export async function joinTable(page: Page, name: string, roomCode: string): Pro
   if (url.searchParams.get('room') !== roomCode) {
     await page.goto(`${url.origin}/?room=${roomCode}`, { waitUntil: 'domcontentloaded' });
   }
-  await page.locator('.rv-entry').waitFor({ state: 'visible', timeout: 15000 });
-  const inputs = page.locator('.rv-entry .royal-input');
+  await page.locator('.entry-palace-modal-card[open] .rv-entry').waitFor({ state: 'visible', timeout: 15000 });
+  await page
+    .waitForFunction(
+      () => {
+        const dlg = document.querySelector<HTMLDialogElement>('.entry-palace-modal-card[open]');
+        if (!dlg || typeof dlg.getAnimations !== 'function') return Boolean(dlg);
+        return dlg.getAnimations().every((a) => a.playState !== 'running');
+      },
+      null,
+      { timeout: 1500 }
+    )
+    .catch(() => undefined);
+  const inputs = page.locator('.entry-palace-modal-card[open] .rv-entry .royal-input');
+  await inputs.nth(0).waitFor({ state: 'visible', timeout: 10000 });
   await inputs.nth(0).fill(name);
   if ((await inputs.count()) > 1) await inputs.nth(1).fill(roomCode);
   await submitEntry(page);

@@ -118,11 +118,13 @@ export async function waitForLegalPawn(page: Page, seat: number, token: number, 
 
 /** Real mouse click on the canvas at the pawn's rendered position. */
 export async function tapPawn(page: Page, seat: number, token: number): Promise<BoardPawnInfo> {
+  await waitForBoardIdle(page, 5000).catch(() => undefined);
   const pawn = await pawnInfo(page, seat, token);
   if (!pawn || !Number.isFinite(pawn.screenX)) {
     throw new Error(`Pawn ${seat}-${token} is not rendered, cannot tap it`);
   }
-  await page.mouse.click(pawn.screenX, pawn.screenY);
+  await page.mouse.move(pawn.screenX, pawn.screenY);
+  await page.mouse.click(pawn.screenX, pawn.screenY, { delay: 40 });
   return pawn;
 }
 
