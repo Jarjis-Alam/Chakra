@@ -801,7 +801,7 @@
   }
 
   .lobby-page-root .lobby-head-card {
-    padding: 8px 10px;
+    padding: 9px 10px;
     gap: 4px;
   }
 
@@ -1029,13 +1029,16 @@
   .lobby-page-root .lobby-footer-actions {
     flex-direction: row;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: center;
     gap: 5px;
-    flex: 1 1 auto;
+    flex: 1 0 100%;
+    width: 100%;
+    min-width: 0;
   }
 
   .lobby-start-ornament-group {
     flex: 1 1 auto;
+    min-width: 0;
     justify-content: center;
   }
 
@@ -1045,9 +1048,12 @@
 
   .lobby-page-root .lobby-start-btn {
     flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     min-height: 34px;
-    padding: 0 9px;
-    font-size: 0.72rem;
+    padding: 0 8px;
+    font-size: 0.71rem;
   }
 
   .lobby-page-root .lobby-leave-btn {
@@ -1071,7 +1077,7 @@
   }
 
   .lobby-jharokha-content {
-    padding: 32px 8px 5px;
+    padding: 28px 8px 4px;
     gap: 2px;
   }
 
@@ -1101,7 +1107,7 @@
   }
 
   .lobby-page-root .lobby-footer-bar {
-    padding: 5px 8px;
+    padding: 6px 8px;
   }
 
   .lobby-page-root .lobby-start-btn,
@@ -1132,9 +1138,14 @@
     font-size: 1.32rem;
   }
 
+  .lobby-page-root .room-actions {
+    gap: 3px;
+  }
+
   .lobby-pill-action-btn {
-    padding: 4px 8px;
-    font-size: 0.67rem;
+    padding: 3px 6px;
+    font-size: 0.59rem;
+    gap: 3px;
   }
 
   .lobby-cta-flourish {
