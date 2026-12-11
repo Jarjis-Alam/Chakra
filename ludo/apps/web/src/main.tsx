@@ -26,7 +26,7 @@ import {
   type PlayerIndex,
 } from '@ludo/game-engine';
 import { AudioEngine } from './AudioEngine';
-import { Board2D } from './Board2D';
+const Board2D = React.lazy(() => import('./Board2D').then((m) => ({ default: m.Board2D })));
 import {
   BOARD_THEME_OPTIONS,
   PAWN_SKIN_OPTIONS,
@@ -35,11 +35,12 @@ import {
   type BoardThemeId,
   type PawnSkinId,
 } from './board/palette';
-import { DiceCube3D, DiceRoller, useDiceSettleWaveKey } from './DiceRoller';
+import { DiceRoller } from './DiceRoller';
 import { ShareModal } from './ShareModal';
+import { InfoSheetModal } from './InfoSheetModal';
 import { SettingsModal } from './SettingsModal';
 import { ActivityFeed, ActivityItem } from './ActivityFeed';
-import { VictoryPodium } from './VictoryPodium';
+const VictoryPodium = React.lazy(() => import('./VictoryPodium'));
 import { EliminationOverlay } from './EliminationOverlay';
 import type { EliminationEvent } from './EliminationOverlay';
 import { GameBackground } from './GameBackground';
@@ -62,13 +63,11 @@ import {
   HomeUsersSolidSvg,
 } from './HomeArtwork';
 import {
-  DiceLotusMandalaAura,
   MatchBrandHeaderSvg,
   MatchBulbSvg,
   MatchChatSvg,
   MatchExitDoorSvg,
   MatchInviteUsersSvg,
-  MatchMiniDieSvg,
   MatchPalaceBackdrop,
 } from './BoardOrnamentFrame';
 import {
@@ -99,9 +98,7 @@ import { AppFooter } from './AppFooter';
 import { AppHeader } from './AppHeader';
 import {
   CloseIcon,
-  FeedIcon,
   GearIcon,
-  LinkIcon,
   SpeakerIcon,
 } from './AppIcons';
 import { Modal } from './Modal';
@@ -127,9 +124,6 @@ import {
 } from './supabaseClient';
 import {
   SeasonalEditionSwitchPill,
-  WinterDieSnowCrown,
-  WinterDieSnowPuff,
-  WinterFrostWatermark,
   WinterSnowCap,
   WinterSnowfallOverlay,
 } from './WinterPrimitives';
@@ -144,6 +138,7 @@ import type { TurnPhase } from './TurnIndicatorBar';
 import { Button } from '@astryxdesign/core/Button';
 import { Theme } from '@astryxdesign/core/theme';
 import { rollverseTableTheme } from './rollverse-table';
+import './fonts.css';
 import './design-tokens.css';
 import './astryx.css';
 import './rollverse-table.css';
@@ -167,793 +162,27 @@ const socket: Socket = io(import.meta.env.VITE_SERVER_URL || 'http://localhost:3
 const LATENCY_PROBE_MS = 5000;
 const LATENCY_TIMEOUT_MS = 4000;
 
-type Token = { kind: 'base' | 'path' | 'home'; progress: number };
-type ClientPlayer = {
-  id: string;
-  name: string;
-  color: string;
-  seat: number;
-  connected?: boolean;
-  isBot?: boolean;
-  botDifficulty?: BotDifficulty;
-  avatarId?: string;
-};
-
-type DailyQuestItem = {
-  questDate: string;
-  key: 'daily_skirmish' | 'daily_hunter' | 'daily_victor';
-  title: string;
-  description: string;
-  progress: number;
-  target: number;
-  xpBonus: number;
-  completed: boolean;
-  claimed: boolean;
-};
-
-type MatchAwardItem = {
-  key: 'hunter' | 'fortress' | 'lucky_sixes' | 'blitz_mvp';
-  title: string;
-  description: string;
-  seat: number;
-  playerName: string;
-  xpBonus: number;
-};
-
-type PlayerStatsRecord = {
-  id: string;
-  name: string;
-  avatarId: string;
-  matchesPlayed: number;
-  wins: number;
-  podiums: number;
-  captures: number;
-  xp: number;
-  updatedAt: number;
-};
-
-type TableReaction = {
-  id: string;
-  seat: number;
-  isSpectator?: boolean;
-  playerId: string;
-  playerName: string;
-  reactionId: string;
-  emoji: string;
-  label: string;
-  timestamp: number;
-};
-
-const TABLE_REACTION_PRESETS = [
-  { id: 'nice_roll', emoji: '🎲', label: 'Nice!' },
-  { id: 'watch_out', emoji: '⚔️', label: 'Watch out!' },
-  { id: 'lucky', emoji: '🍀', label: 'Lucky!' },
-  { id: 'gg', emoji: '👑', label: 'GG!' },
-  { id: 'hurry', emoji: '⏳', label: 'Your move!' },
-  { id: 'clap', emoji: '👏', label: 'Well played!' },
-] as const;
-
-type LastNotice = {
-  type: 'timeout' | 'three_sixes' | 'auto_pass' | 'extra_turn' | 'podium_finish' | 'auto_move' | 'blitz_end' | 'pity_six';
-  seat: number;
-  message: string;
-  timestamp: number;
-  dice?: number;
-  autoReason?: 'single' | 'timeout';
-  captureTag?: CaptureTag;
-  capturedSeat?: number;
-};
-
-type Snapshot = {
-  roomCode: string;
-  status: 'lobby' | 'playing' | 'finished';
-  players: ClientPlayer[];
-  currentPlayer: number;
-  dice: number | null;
-  consecutiveSixes?: number;
-  turnExpiresAt: number | null;
-  /** Server clock at snapshot time; absent on legacy/mock snapshots. */
-  serverNow?: number;
-  /** Turn clock the host picked in the lobby, in ms; absent on legacy/mock snapshots. */
-  turnDurationMs?: number;
-  rules?: GameRules;
-  capturedSeats?: boolean[];
-  lastCapturedBy?: (number | null)[];
-  scores?: number[];
-  blitzEndsAt?: number | null;
-  deadRolls?: number[];
-  winningTeam?: 0 | 1 | null;
-  autopilotSeats?: boolean[];
-  spectatorCount?: number;
-  awards?: MatchAwardItem[];
-  rematchReadyIds?: string[];
-  /** Per-match counters for the victory screen; absent on legacy/mock snapshots. */
-  matchStats?: {
-    startedAt: number;
-    finishedAt?: number;
-    rolls: number;
-    captures: number;
-    safeMoves: number;
-  };
-  tokens: Token[][];
-  winner: number | null;
-  rankings?: number[];
-  host: string;
-  version: number;
-  lastNotice?: LastNotice;
-};
-
-const colorHex: Record<string, string> = {
-  red: '#ED3945',
-  green: '#08A66A',
-  yellow: '#FFAA13',
-  blue: '#3978F6',
-};
-
-const LOCAL_PASSPLAY_STORAGE_KEY = 'ludo_local_passplay_match_v1';
-
-const readStoredLocalMatch = (): { state: GameState; undoStack: GameState[] } | null => {
-  try {
-    const raw = localStorage.getItem(LOCAL_PASSPLAY_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (
-      !parsed ||
-      !parsed.state ||
-      parsed.state.status !== 'playing' ||
-      !Array.isArray(parsed.state.players) ||
-      parsed.state.players.length < 2
-    ) {
-      return null;
-    }
-    const turnDuration = parsed.state.turnDurationMs || DEFAULT_TURN_DURATION_MS;
-    return {
-      state: {
-        ...parsed.state,
-        turnExpiresAt: Date.now() + turnDuration,
-      },
-      undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack : [],
-    };
-  } catch {
-    return null;
-  }
-};
-
-const ACHIEVEMENT_MILESTONES: ReadonlyArray<{ key: string; title: string; description: string }> = [
-  { key: 'first_match', title: 'Palace Debut', description: 'Complete your first Chakra match' },
-  { key: 'first_win', title: 'Royal Victor', description: 'Win your first Chakra match' },
-  { key: 'capture_ace', title: 'Tactical Striker', description: 'Capture 5 opponent pawns' },
-  { key: 'veteran_5', title: 'Court Regular', description: 'Play 5 Chakra matches' },
-  { key: 'crown_collector', title: "Maharaja's Favor", description: 'Reach 5 victories' },
-  { key: 'level_5', title: 'High Noble', description: 'Reach Player Level 5' },
-];
-
-const formatShortDate = (ms?: number): string => {
-  if (!ms) return '—';
-  try {
-    return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-  } catch {
-    return '—';
-  }
-};
-
-const triggerHaptic = (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' = 'light') => {
-  if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-    try {
-      if (style === 'light') navigator.vibrate(10);
-      else if (style === 'medium') navigator.vibrate(25);
-      else if (style === 'heavy') navigator.vibrate(45);
-      else if (style === 'success') navigator.vibrate([20, 40, 20]);
-      else if (style === 'warning') navigator.vibrate([30, 50, 30]);
-    } catch {
-      // Ignore vibration errors
-    }
-  }
-};
-
-type WakeLockSentinelLike = {
-  release: () => Promise<void>;
-  addEventListener?: (type: 'release', listener: () => void) => void;
-};
-
-/**
- * Holds a screen wake lock for the duration of a live match so a phone does not
- * sleep mid-turn. The lock is released when the match ends or the page is hidden,
- * and re-acquired when the page becomes visible again (browsers drop the lock on
- * their own when a page is backgrounded). Unsupported or denied requests are
- * ignored — the match plays normally without it.
- */
-function useScreenWakeLock(active: boolean) {
-  useEffect(() => {
-    if (!active || typeof navigator === 'undefined' || typeof document === 'undefined') return;
-    const wakeLock = (
-      navigator as unknown as {
-        wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
-      }
-    ).wakeLock;
-    if (!wakeLock) return;
-
-    let sentinel: WakeLockSentinelLike | null = null;
-    let disposed = false;
-
-    const acquire = async () => {
-      if (disposed || document.visibilityState !== 'visible') return;
-      try {
-        const lock = await wakeLock.request('screen');
-        if (disposed) {
-          void lock.release();
-          return;
-        }
-        sentinel = lock;
-        lock.addEventListener?.('release', () => {
-          if (sentinel === lock) sentinel = null;
-        });
-      } catch {
-        // Denied, unsupported or battery-saver mode: keep playing without it.
-      }
-    };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        void acquire();
-        return;
-      }
-      // Release explicitly on hide; browsers also drop the lock on their own.
-      const lock = sentinel;
-      sentinel = null;
-      if (lock) {
-        try {
-          void lock.release();
-        } catch {
-          // Already released by the browser.
-        }
-      }
-    };
-
-    void acquire();
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      disposed = true;
-      document.removeEventListener('visibilitychange', handleVisibility);
-      const lock = sentinel;
-      sentinel = null;
-      if (lock) {
-        try {
-          void lock.release();
-        } catch {
-          // Already released by the browser.
-        }
-      }
-    };
-  }, [active]);
-}
-
-/** Tracks the 1024px desktop split so only the active match chrome mounts controls. */
-function useIsDesktop(): boolean {
-  const [isDesktop, setIsDesktop] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
-  );
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
-    setIsDesktop(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  return isDesktop;
-}
-
-/**
- * Desktop Side Panel Player Telemetry Card
- */
-const PlayerTelemetryCard = React.memo<{
-  player: ClientPlayer;
-  isLocal: boolean;
-  isHost: boolean;
-  isActiveTurn: boolean;
-  dice: number | null;
-  tokens: Token[];
-  turnTimeLeft: number;
-  turnMaxSeconds: number;
-  reaction?: TableReaction | null;
-  captor?: ClientPlayer | null;
-  isRevengeTarget?: boolean;
-}>(({
-  player,
-  isLocal,
-  isHost,
-  isActiveTurn,
-  tokens,
-  turnTimeLeft,
-  turnMaxSeconds,
-  reaction,
-  captor,
-  isRevengeTarget = false,
-}) => {
-  const finishedCount = tokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
-  const isUrgent = isActiveTurn && turnTimeLeft <= 5 && turnTimeLeft > 0;
-  const turnProgress = turnTimeLeft / Math.max(1, turnMaxSeconds);
-
-  return (
-    <div
-      data-seat-color={player.color}
-      className={`player-hud-card winter-cap-host ${isActiveTurn ? 'active-turn' : ''} ${isUrgent ? 'urgent-border' : ''
-        } ${isRevengeTarget ? 'is-revenge-target' : ''} ${!player.connected ? 'player-disconnected' : ''}`}
-    >
-      <WinterSnowCap variant="bar" />
-      <WinterFrostWatermark className="hud-frost-watermark" />
-      {reaction && (
-        <span className="player-reaction-bubble" key={reaction.id}>
-          <span>{reaction.emoji}</span>
-          <span>{reaction.label}</span>
-        </span>
-      )}
-      <div className="hud-card-top-row">
-        <PlayerAvatar
-          seat={player.seat}
-          name={player.name}
-          avatarId={player.avatarId}
-          size={38}
-          isHost={isHost}
-          isActiveTurn={isActiveTurn && player.connected}
-          turnProgress={turnProgress}
-          isUrgent={isUrgent}
-        />
-
-        <div className="hud-identity">
-          <div className="hud-name-row">
-            <span className="hud-player-name">
-              {player.name}
-              {isLocal ? ' (You)' : ''}
-            </span>
-            {player.isBot && <span className="hud-ai-tag">AI</span>}
-            {isHost && <span className="hud-host-crown" aria-hidden="true">👑</span>}
-          </div>
-          <div className="hud-sub-row">
-            <span className="hud-home-pill">
-              <span aria-hidden="true">♟</span>
-              <span>{finishedCount}/4</span>
-            </span>
-            <span className="hud-mini-pips" aria-hidden="true">
-              {[0, 1, 2, 3].map((idx) => {
-                const tok = tokens[idx];
-                const isHome = !!tok && tok.kind === 'home' && tok.progress >= 6;
-                const isInPlay = !!tok && !isHome && (tok.kind === 'path' || tok.kind === 'home');
-                return (
-                  <span
-                    key={idx}
-                    className={`hud-mini-pip ${isHome ? 'is-home' : isInPlay ? 'is-inplay' : ''}`}
-                  />
-                );
-              })}
-            </span>
-            {captor && (
-              <span
-                className="hud-revenge-badge"
-                data-captor-seat={captor.seat}
-                data-captor-color={captor.color}
-                title={`${player.name} was last captured by ${captor.name} — capture ${captor.name} back for REVENGE!`}
-              >
-                <span className="revenge-dot" aria-hidden="true" />
-                <span>⚔ {captor.name}</span>
-              </span>
-            )}
-            {!player.connected && (
-              <span className="conn-status-reconnecting">OFFLINE</span>
-            )}
-          </div>
-        </div>
-
-        {isActiveTurn && player.connected && (
-          <div className="turn-timer-chip-yellow">
-            <span>{turnTimeLeft}s</span>
-          </div>
-        )}
-      </div>
-
-      {/* Kept minimal for token progress consistency */}
-      <div className="token-pips-row">
-        <div className="hud-tokens-summary">
-          <span>{finishedCount}/4 HOME</span>
-        </div>
-      </div>
-    </div>
-  );
-});
-
-const SEAT_COLOR_ORDER = ['red', 'green', 'yellow', 'blue'] as const;
-
-const VacantSeatCard = React.memo<{ seat: number; onInvite: () => void }>(({ seat, onInvite }) => (
-  <button
-    type="button"
-    className="vacant-seat-card"
-    data-seat-color={SEAT_COLOR_ORDER[seat] || 'blue'}
-    onClick={onInvite}
-    title="Invite friend to join this seat"
-  >
-    <span className="vacant-avatar-circle" aria-hidden="true">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-        <circle cx="12" cy="8.5" r="4" />
-        <path d="M5 19.5c0-3.4 3.1-5.5 7-5.5s7 2.1 7 5.5H5z" />
-      </svg>
-    </span>
-    <span className="vacant-seat-label">Vacant</span>
-  </button>
-));
-
-const QueueCountdownSeconds = React.memo<{ waitEndsAt?: number; serverNow?: number }>(({ waitEndsAt, serverNow }) => {
-  const [secs, setSecs] = useState(0);
-
-  useEffect(() => {
-    if (!waitEndsAt) {
-      setSecs(0);
-      return;
-    }
-    const skew = typeof serverNow === 'number' ? serverNow - Date.now() : 0;
-    const tick = () => {
-      const rem = waitEndsAt - (Date.now() + skew);
-      setSecs(Math.max(0, Math.ceil(rem / 1000)));
-    };
-    tick();
-    const iv = window.setInterval(tick, 250);
-    return () => window.clearInterval(iv);
-  }, [waitEndsAt, serverNow]);
-
-  return <strong>{secs}s</strong>;
-});
-
-const BlitzTimerStrip = React.memo<{
-  blitzEndsAt?: number | null;
-  serverNow?: number;
-  players: ClientPlayer[];
-  scores?: number[];
-}>(({ blitzEndsAt, serverNow, players, scores }) => {
-  const [blitzSecs, setBlitzSecs] = useState(0);
-
-  useEffect(() => {
-    if (!blitzEndsAt) {
-      setBlitzSecs(0);
-      return;
-    }
-    const skew = typeof serverNow === 'number' ? serverNow - Date.now() : 0;
-    const tick = () => {
-      const rem = blitzEndsAt - (Date.now() + skew);
-      setBlitzSecs(Math.max(0, Math.ceil(rem / 1000)));
-    };
-    tick();
-    const iv = window.setInterval(tick, 250);
-    return () => window.clearInterval(iv);
-  }, [blitzEndsAt, serverNow]);
-
-  return (
-    <div
-      className={`match-mode-hud-strip ${blitzSecs > 0 && blitzSecs <= 30 ? 'is-blitz-overdrive' : ''}`}
-      role="status"
-      aria-label="Royal Blitz scoreboard"
-    >
-      <span className="match-blitz-timer">
-        ⚡ BLITZ ⏱ {Math.floor(blitzSecs / 60)}:{String(blitzSecs % 60).padStart(2, '0')}
-      </span>
-      <div className="match-blitz-scores">
-        {players.map((p) => (
-          <span key={p.id} className="match-blitz-score-chip">
-            <span
-              className="passplay-seat-dot"
-              style={{ background: colorHex[p.color] || '#f4bf37' }}
-            />
-            <span>{p.name}:</span>
-            <strong>{scores?.[p.seat] ?? 0}</strong>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-});
-
-/**
- * Mobile Horizontal Player Ribbon
- * Recreating the compact horizontal player cards row from the master screenshot.
- */
-interface MobilePlayerRibbonProps {
-  players: ClientPlayer[];
-  currentPlayer: number;
-  localSeat: number;
-  tokens: Array<Array<{ kind: 'base' | 'path' | 'home'; progress: number }>>;
-  turnTimeLeft: number;
-  turnMaxSeconds: number;
-  expanded: boolean;
-  onToggleExpanded: () => void;
-  seatReactions?: Record<number, TableReaction | undefined>;
-  lastCapturedBy?: (number | null)[];
-}
-
-const MobilePlayerRibbon = React.memo<MobilePlayerRibbonProps>(({
-  players,
-  currentPlayer,
-  localSeat,
-  tokens,
-  turnTimeLeft,
-  turnMaxSeconds,
-  expanded,
-  onToggleExpanded,
-  seatReactions = {},
-  lastCapturedBy,
-}) => {
-  return (
-    <div
-      className={`mobile-player-ribbon ${expanded ? '' : 'ribbon-compact'}`}
-      role="region"
-      aria-label="Active players turn status"
-    >
-      {players.map((p) => {
-        const isActive = p.seat === currentPlayer;
-        const playerTokens = tokens[p.seat] || [];
-        const finished = playerTokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
-        const isLocal = p.seat === localSeat;
-        const isUrgent = isActive && turnTimeLeft <= 5 && turnTimeLeft > 0;
-        const reaction = seatReactions[p.seat];
-        const captorSeat = lastCapturedBy?.[p.seat] ?? null;
-        const captor = captorSeat !== null ? players.find((pl) => pl.seat === captorSeat) : undefined;
-        const isRevengeTarget = currentPlayer === localSeat && localSeat >= 0 && lastCapturedBy?.[localSeat] === p.seat;
-        const turnProgress = turnTimeLeft / Math.max(1, turnMaxSeconds);
-
-        return (
-          <div
-            key={p.id}
-            data-seat-color={p.color}
-            className={`master-player-card winter-cap-host ${isActive ? 'card-active-glow' : ''} ${isRevengeTarget ? 'is-revenge-target' : ''
-              } ${!p.connected ? 'chip-offline' : ''}`}
-          >
-            <WinterSnowCap variant="bar" />
-            <WinterFrostWatermark className="mobile-card-frost-watermark" />
-            {reaction && (
-              <span className="player-reaction-bubble" key={reaction.id}>
-                <span>{reaction.emoji}</span>
-                <span>{reaction.label}</span>
-              </span>
-            )}
-            <PlayerAvatar
-              seat={p.seat}
-              name={p.name}
-              avatarId={p.avatarId}
-              size={28}
-              isHost={p.seat === 0}
-              isActiveTurn={isActive && p.connected}
-              turnProgress={turnProgress}
-              isUrgent={isUrgent}
-            />
-
-            <div className="master-card-info">
-              <span className="master-card-name" title={p.name}>
-                {p.name}{isLocal ? ' (You)' : p.isBot ? ' · AI' : ''}
-              </span>
-              <div className="master-card-progress">
-                <span className="master-home-text">{finished}/4</span>
-                <div className="master-token-dots">
-                  {[0, 1, 2, 3].map((idx) => {
-                    const t = playerTokens[idx];
-                    const isHome = t && t.kind === 'home' && t.progress >= 6;
-                    return (
-                      <span
-                        key={idx}
-                        className="master-token-dot"
-                        style={{
-                          backgroundColor: isHome
-                            ? colorHex[p.color] || '#ED3945'
-                            : 'rgba(255, 255, 255, 0.25)',
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-                {captor && (
-                  <span
-                    className="mobile-revenge-pip"
-                    data-captor-seat={captor.seat}
-                    data-captor-color={captor.color}
-                    title={`${p.name} was last captured by ${captor.name}`}
-                  >
-                    ⚔ {captor.name}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {!p.connected && <span className="chip-offline-badge">OFFLINE</span>}
-
-            {/* Bright Yellow Timer Badge when it is this player's active turn */}
-            {isActive && p.connected && (
-              <div className={`master-turn-badge-yellow ${isUrgent ? 'badge-urgent-pulse' : ''}`}>
-                <span className="badge-clock-icon">⏱</span>
-                <span>{turnTimeLeft}s</span>
-              </div>
-            )}
-          </div>
-        );
-      })}
-      <button
-        type="button"
-        className="ribbon-expand-btn"
-        onClick={onToggleExpanded}
-        aria-expanded={expanded}
-        aria-label={expanded ? 'Collapse player details' : 'Expand player details'}
-        title={expanded ? 'Compact players' : 'Show player details'}
-      >
-        {expanded ? '▴' : '▾'}
-      </button>
-    </div>
-  );
-});
-
-/**
- * Mobile Bottom Controls Area
- * Recreating the elevated violet dome stage, tactile ivory dice,
- * massive golden-yellow TAP TO ROLL button, and flanking chat/activity controls.
- */
-interface MobileBottomDockProps {
-  isMyTurn: boolean;
-  dice: number | null;
-  displayDice: number | null;
-  rolling: boolean;
-  isMoving: boolean;
-  turnTimeLeft: number;
-  legal: number[];
-  tokens: Array<Array<{ kind: 'base' | 'path' | 'home'; progress: number }>>;
-  localSeat: number;
-  activePlayer?: ClientPlayer;
-  activityNotice?: string | null;
-  lastNotice?: LastNotice | null;
-  reducedMotion?: boolean;
-  streakCue?: { mode: 'sixes' | 'pity'; count: number; max: number } | null;
-  onRoll: () => void;
-  onMoveToken: (tokenIdx: number) => void;
-}
-
-const MobileBottomDock = React.memo<MobileBottomDockProps>(({
-  isMyTurn,
-  dice,
-  displayDice,
-  rolling,
-  isMoving,
-  turnTimeLeft,
-  legal = [],
-  activePlayer,
-  lastNotice,
-  reducedMotion = false,
-  streakCue = null,
-  onRoll,
-}) => {
-  const isUrgent = turnTimeLeft <= 5 && turnTimeLeft > 0;
-  const canRoll = isMyTurn && dice === null && !rolling && !isMoving;
-  const currentDiceValue = dice ?? displayDice ?? 6;
-  const settleWaveKey = useDiceSettleWaveKey(rolling, reducedMotion);
-  const isSixSettled = !rolling && dice === 6;
-
-  let contextMessage = '';
-  let contextType = 'normal';
-  if (lastNotice && Date.now() - lastNotice.timestamp < 6000) {
-    contextMessage = lastNotice.message;
-    contextType = lastNotice.type === 'extra_turn' ? 'bonus' : 'notice';
-  } else if (isMyTurn) {
-    if (dice === null) {
-      contextMessage = 'Your turn — Tap to roll!';
-      contextType = 'action';
-    } else if (dice === 6) {
-      contextMessage = 'Bonus turn! Rolled a 6 — Choose a pawn';
-      contextType = 'bonus';
-    } else if (legal.length > 0) {
-      contextMessage = `You rolled ${dice} — Choose a pawn to advance`;
-      contextType = 'action';
-    } else {
-      contextMessage = `No legal moves for roll of ${dice} — turn passed`;
-      contextType = 'notice';
-    }
-  } else {
-    contextMessage = `Waiting for ${activePlayer?.name || 'Player'}…`;
-    contextType = 'waiting';
-  }
-
-  return (
-    <div className="master-bottom-dock mobile-bottom-dock" role="region" aria-label="Game controls">
-      {/* Contextual Status Directive */}
-      <div className={`mobile-control-directive ${contextType} sr-only`} aria-live="polite">
-        <span className="directive-icon">
-          {contextType === 'bonus' ? '✨' : contextType === 'action' ? '👉' : contextType === 'notice' ? 'ℹ️' : '⏳'}
-        </span>
-        <span className="directive-text">{contextMessage}</span>
-        {turnTimeLeft > 0 && (
-          <span className={`directive-timer ${isUrgent ? 'timer-urgent' : ''}`}>
-            {turnTimeLeft}s
-          </span>
-        )}
-      </div>
-      {/* Center Elevated Radiant Die Well */}
-      <div className="dock-center-stage mobile-unified-control-card" data-seat-color={activePlayer?.color || 'yellow'}>
-        <div
-          className={`master-dice-elevated-mound mobile-central-dice-area ${canRoll ? 'mound-glow-active' : ''} ${!rolling && dice === 6 ? 'stage-six-burst' : ''
-            }`}
-        >
-          <DiceLotusMandalaAura />
-          {/* 6 Crisp Golden Sparkle Rays left & right matching mockup */}
-          {canRoll && (
-            <div className="dice-action-sparkles" aria-hidden="true">
-              <span className="sparkle-ray ray-l1" />
-              <span className="sparkle-ray ray-l2" />
-              <span className="sparkle-ray ray-l3" />
-              <span className="sparkle-ray ray-r1" />
-              <span className="sparkle-ray ray-r2" />
-              <span className="sparkle-ray ray-r3" />
-            </div>
-          )}
-
-          <span className={`dice-pedestal-shadow ${rolling ? 'is-airborne' : ''}`} aria-hidden="true" />
-          {settleWaveKey > 0 && !reducedMotion && (
-            <span
-              key={settleWaveKey}
-              className={`dice-settle-ring ${isSixSettled ? 'is-six-wave' : ''}`}
-              aria-hidden="true"
-            />
-          )}
-
-          <button
-            type="button"
-            className={`master-tactile-dice-btn winter-cap-host ${rolling && !reducedMotion ? 'rolling-tumbling' : ''} ${canRoll ? 'can-roll-pulse' : 'disabled'
-              }`}
-            onClick={() => {
-              if (canRoll) onRoll();
-            }}
-            disabled={!canRoll}
-            aria-label={canRoll ? 'Tap to roll dice' : `Dice value ${currentDiceValue}`}
-            title={canRoll ? 'Tap to roll dice' : `Dice: ${currentDiceValue}`}
-          >
-            <DiceCube3D value={currentDiceValue} size={58} rolling={rolling} reducedMotion={reducedMotion} />
-            <WinterDieSnowCrown rolling={rolling} />
-            <WinterDieSnowPuff trigger={rolling} reducedMotion={reducedMotion} />
-          </button>
-        </div>
-
-        {streakCue && streakCue.count > 0 && (
-          <div
-            className={`dice-streak-pips mobile-streak-pips ${streakCue.mode === 'sixes' ? 'is-hot-six' : 'is-pity-charge'}`}
-            role="status"
-          >
-            <span>{streakCue.mode === 'sixes' ? '🔥 Streak' : '🌟 Pity 6'}</span>
-            <span className="streak-pip-dots">
-              {Array.from({ length: streakCue.max }).map((_, i) => (
-                <i key={i} className={`streak-pip-dot ${i < streakCue.count ? 'is-lit' : ''}`} />
-              ))}
-            </span>
-          </div>
-        )}
-
-        {/* Golden-Yellow TAP TO ROLL Pill Button */}
-        <button
-          type="button"
-          className={`master-tap-roll-btn mobile-prominent-roll-btn palace-roll-pill winter-cap-host ${canRoll ? 'btn-can-roll' : 'btn-disabled'} ${isUrgent && canRoll ? 'btn-urgent-pulse' : ''
-            }`}
-          onClick={onRoll}
-          disabled={!canRoll}
-        >
-          <WinterSnowCap variant="pill" />
-          <MatchMiniDieSvg />
-          {rolling ? (
-            <span className="animate-pulse">ROLLING…</span>
-          ) : canRoll ? (
-            <span>TAP TO ROLL</span>
-          ) : isMyTurn && dice !== null ? (
-            <span>CHOOSE A PAWN ({dice})</span>
-          ) : (
-            <span>WAITING FOR {activePlayer?.name?.toUpperCase() || 'PLAYER'}</span>
-          )}
-        </button>
-      </div>
-    </div>
-  );
-});
+import {
+  type DailyQuestItem,
+  type PlayerStatsRecord,
+  type TableReaction,
+  TABLE_REACTION_PRESETS,
+  type Snapshot,
+  SEAT_COLOR_ORDER,
+  LOCAL_PASSPLAY_STORAGE_KEY,
+  readStoredLocalMatch,
+  triggerHaptic,
+  useScreenWakeLock,
+  useIsDesktop,
+} from './matchTypes';
+import {
+  PlayerTelemetryCard,
+  VacantSeatCard,
+  QueueCountdownSeconds,
+  BlitzTimerStrip,
+  MobilePlayerRibbon,
+  MobileBottomDock,
+} from './MatchHudWidgets';
 
 function App() {
   const isDesktop = useIsDesktop();
@@ -3125,6 +2354,13 @@ function App() {
     });
   }, [connected, authLoading, snapshot, localMatchState, isJoining, accountProfile, avatarId]);
 
+  // Preload Pixi board chunk cleanly as soon as a table or reconnect starts
+  useEffect(() => {
+    if (snapshot || restoringSession) {
+      void import('./Board2D');
+    }
+  }, [snapshot, restoringSession]);
+
   // Keep Pass & Play snapshot synced while playing and clear when finished or exited
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -4083,336 +3319,33 @@ function App() {
               </div>
             </Modal>
 
-            <Modal
-              isOpen={infoSheet !== null}
+            <InfoSheetModal
+              infoSheet={infoSheet}
+              infoTitle={infoTitle}
               onClose={() => setInfoSheet(null)}
-              title={infoTitle}
-              eyebrow="CHAKRA CLUB"
-              ariaLabel={infoTitle}
-              cardClassName="info-modal-card"
-            >
-              {infoSheet === 'leaderboard' ? (
-                <div className="rv-entry">
-                  {leaderboard.length > 0 ? (
-                    <ul className="home-leaderboard-list">
-                      {leaderboard.map((entry, idx) => {
-                        const isSelf = entry.id === sessionId;
-                        return (
-                          <li
-                            key={entry.id}
-                            className={`home-leaderboard-row ${isSelf ? 'is-you' : ''}`}
-                          >
-                            <span className="home-leaderboard-left">
-                              <span className="home-leaderboard-rank">#{idx + 1}</span>
-                              <PlayerAvatar
-                                seat={idx % 4}
-                                avatarId={entry.avatarId}
-                                name={entry.name}
-                                size={32}
-                                showCrown={false}
-                                showSeatBadge={false}
-                              />
-                              <span className="home-leaderboard-meta">
-                                <span className="home-leaderboard-player">
-                                  {entry.name}
-                                  {isSelf ? ' (You)' : ''}
-                                </span>
-                                <span className="home-leaderboard-sub">
-                                  {entry.wins}W · {entry.captures} captures · {entry.matchesPlayed} played
-                                </span>
-                              </span>
-                            </span>
-                            <span className="home-leaderboard-score">{entry.xp} XP</span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                    <ul className="home-leaderboard-list">
-                      <li className="home-leaderboard-row is-you">
-                        <span className="home-leaderboard-left">
-                          <span className="home-leaderboard-rank">#1</span>
-                          <PlayerAvatar
-                            seat={0}
-                            avatarId={avatarId}
-                            name={profileDisplayName}
-                            size={32}
-                            showCrown={false}
-                            showSeatBadge={false}
-                          />
-                          <span className="home-leaderboard-meta">
-                            <span className="home-leaderboard-player">{profileDisplayName} (You)</span>
-                            <span className="home-leaderboard-sub">0W · 0 matches completed yet</span>
-                          </span>
-                        </span>
-                        <span className="home-leaderboard-score">{profileXp} XP</span>
-                      </li>
-                    </ul>
-                  )}
-                  <p className="home-modal-hint">
-                    Rankings persist across matches — earn +150 XP per victory, +90 XP for podium finishes, and +20 XP per capture.
-                  </p>
-                </div>
-              ) : infoSheet === 'stats' ? (
-                <div className="rv-entry">
-                  <div className="home-stats-grid">
-                    <div className="home-stat-box">
-                      <strong>{myStats?.matchesPlayed ?? 0}</strong>
-                      <span>Matches</span>
-                    </div>
-                    <div className="home-stat-box">
-                      <strong>{myStats?.wins ?? 0}</strong>
-                      <span>Wins</span>
-                    </div>
-                    <div className="home-stat-box">
-                      <strong>{myStats?.captures ?? 0}</strong>
-                      <span>Captures</span>
-                    </div>
-                    <div className="home-stat-box">
-                      <strong>{myStats?.podiums ?? 0}</strong>
-                      <span>Podiums</span>
-                    </div>
-                    <div className="home-stat-box">
-                      <strong>Lvl {profileLevel}</strong>
-                      <span>Rank ({profileXpPct}%)</span>
-                    </div>
-                    <div className="home-stat-box">
-                      <strong>{profileXp}</strong>
-                      <span>Total XP</span>
-                    </div>
-                  </div>
-                  <p className="home-modal-hint">
-                    Your career Chakra statistics update automatically after every completed solo or multiplayer match.
-                  </p>
-                </div>
-              ) : infoSheet === 'profile' ? (
-                <div className="rv-entry">
-                  <div className={`profile-account-banner ${accountType === 'google' ? 'is-google' : ''}`}>
-                    <div className="profile-account-id">
-                      <PlayerAvatar
-                        seat={0}
-                        avatarId={avatarId}
-                        name={profileDisplayName}
-                        size={44}
-                        showCrown={false}
-                        showSeatBadge={false}
-                      />
-                      <div className="profile-account-meta">
-                        <strong>{profileDisplayName}</strong>
-                        <span className="profile-account-status-chip">
-                          {accountType === 'google'
-                            ? `Google Linked${accountProfile?.email ? ` · ${accountProfile.email}` : ''}`
-                            : 'Guest Profile (saved locally)'}
-                        </span>
-                      </div>
-                    </div>
-                    {accountType === 'google' ? (
-                      <button
-                        type="button"
-                        className="profile-auth-action-btn"
-                        onClick={() => void handleLogout()}
-                      >
-                        Sign Out
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="profile-auth-action-btn is-primary-google"
-                        disabled={authLoading}
-                        onClick={() => void handleGoogleSignIn()}
-                      >
-                        {authLoading ? 'Connecting…' : 'Link Google'}
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="profile-xp-panel">
-                    <div className="profile-xp-top">
-                      <span>Level {accountProfile?.level ?? profileLevel}</span>
-                      <span>{accountProfile?.xp ?? profileXp} XP · {profileXpPct}% to next</span>
-                    </div>
-                    <div className="profile-xp-track" aria-hidden="true">
-                      <div className="profile-xp-fill" style={{ width: `${profileXpPct}%` }} />
-                    </div>
-                    <div className="profile-meta-dates">
-                      <span>
-                        {accountProfile?.totalGames ?? myStats?.matchesPlayed ?? 0} Games ·{' '}
-                        {accountProfile?.wins ?? myStats?.wins ?? 0}W /{' '}
-                        {accountProfile?.losses ?? Math.max(0, (myStats?.matchesPlayed ?? 0) - (myStats?.wins ?? 0))}L (
-                        {accountProfile?.winRate ??
-                          ((myStats?.matchesPlayed ?? 0) > 0
-                            ? Math.round(((myStats?.wins ?? 0) / (myStats?.matchesPlayed ?? 1)) * 100)
-                            : 0)}
-                        % WR)
-                      </span>
-                      <span>
-                        Joined {formatShortDate(accountProfile?.createdAt)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <label className="rv-field">
-                    <span className="entry-field-label">
-                      <EntryUserIconSvg />
-                      <span>DISPLAY NAME</span>
-                    </span>
-                    <div className="entry-palace-input-wrap">
-                      <input
-                        className="royal-input"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        maxLength={16}
-                        placeholder="Jarvis"
-                        autoFocus
-                        autoComplete="off"
-                      />
-                      <EntryInputMandalaSvg />
-                    </div>
-                  </label>
-                  <div className="rv-field">
-                    <span className="entry-field-label">
-                      <span>CHOOSE ROYAL PORTRAIT</span>
-                    </span>
-                    <div className="profile-avatar-grid" role="radiogroup" aria-label="Choose royal portrait">
-                      {AVATAR_OPTIONS.map((opt, idx) => {
-                        const selected = avatarId === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            className={`profile-avatar-option ${selected ? 'is-selected' : ''}`}
-                            onClick={() => {
-                              triggerHaptic('light');
-                              setAvatarId(opt.id);
-                              saveProfile(name.trim(), opt.id);
-                            }}
-                          >
-                            <PlayerAvatar
-                              seat={idx % 4}
-                              avatarId={opt.id}
-                              name={opt.label}
-                              size={44}
-                              showCrown={false}
-                              showSeatBadge={false}
-                            />
-                            <span className="profile-avatar-name">{opt.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <p className="profile-section-heading">Achievements ({achievements.length}/{ACHIEVEMENT_MILESTONES.length})</p>
-                  <div className="profile-achievements-grid">
-                    {ACHIEVEMENT_MILESTONES.map((m) => {
-                      const unlocked = achievements.find((a) => a.key === m.key);
-                      return (
-                        <div key={m.key} className={`profile-achievement-card ${unlocked ? 'is-unlocked' : ''}`}>
-                          <span className="profile-achievement-title">
-                            {unlocked ? '★ ' : ''}{m.title}
-                          </span>
-                          <span className="profile-achievement-desc">{m.description}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {dailyQuests.length > 0 && (
-                    <>
-                      <p className="profile-section-heading">Daily Quests</p>
-                      <div className="profile-quests-list">
-                        {dailyQuests.map((q) => {
-                          const pct = Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100));
-                          return (
-                            <div
-                              key={q.key}
-                              className={`profile-quest-card ${q.completed && !q.claimed ? 'is-ready' : ''}`}
-                            >
-                              <div className="profile-quest-meta">
-                                <strong>
-                                  {q.title} ({q.progress}/{q.target})
-                                </strong>
-                                <span>{q.description}</span>
-                                <div className="profile-quest-progress-bar" aria-hidden="true">
-                                  <div className="profile-quest-progress-fill" style={{ width: `${pct}%` }} />
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                className="profile-quest-claim-btn"
-                                disabled={!q.completed || q.claimed || claimingQuestKey === q.key}
-                                onClick={() => claimDailyQuest(q.key)}
-                              >
-                                {q.claimed
-                                  ? 'Claimed ✓'
-                                  : q.completed
-                                    ? claimingQuestKey === q.key
-                                      ? 'Claiming…'
-                                      : `Claim +${q.xpBonus} XP`
-                                    : `+${q.xpBonus} XP`}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
-
-                  {matchHistory.length > 0 && (
-                    <>
-                      <p className="profile-section-heading">Recent Matches</p>
-                      <ul className="profile-history-list">
-                        {matchHistory.slice(0, 5).map((item) => (
-                          <li key={item.matchId} className="profile-history-row">
-                            <div className="profile-history-left">
-                              <strong>
-                                Room #{item.roomCode} · {item.isWinner ? 'Victory' : item.rank ? `Rank #${item.rank}` : 'Finished'}
-                              </strong>
-                              <span>
-                                {item.captures} captures · {formatShortDate(item.finishedAt)}
-                              </span>
-                            </div>
-                            <span className="profile-history-xp">+{item.xpAwarded} XP</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-
-                  <Button
-                    className="rv-entry-submit"
-                    variant="primary"
-                    size="lg"
-                    width="100%"
-                    label="Done"
-                    onClick={() => {
-                      saveProfile();
-                      setInfoSheet(null);
-                    }}
-                  />
-                </div>
-              ) : (
-                <>
-                  <ol className="rv-info-list">
-                    <li>Roll a 6 to bring a pawn out of your yard onto its start cell.</li>
-                    <li>Land on an opponent and their pawn goes back to the yard — that earns you a bonus roll.</li>
-                    <li>A 6, a capture or getting a pawn home all grant another roll.</li>
-                    <li>The first player to bring all four pawns to the centre crown wins.</li>
-                    <li>Each turn runs on the table clock (30s by default) and passes or picks a legal move on timeout.</li>
-                  </ol>
-                  <div className="howto-shortcuts-card" aria-label="Desktop keyboard shortcuts">
-                    <div className="howto-shortcuts-title">Desktop Keyboard Shortcuts</div>
-                    <div className="howto-shortcuts-grid">
-                      <span><kbd>Space</kbd> / <kbd>R</kbd> Roll dice</span>
-                      <span><kbd>1</kbd>–<kbd>4</kbd> Move legal pawn</span>
-                      <span><kbd>M</kbd> Mute audio</span>
-                    </div>
-                  </div>
-                </>
-              )}
-            </Modal>
+              sessionId={sessionId}
+              name={name}
+              setName={setName}
+              avatarId={avatarId}
+              setAvatarId={setAvatarId}
+              profileDisplayName={profileDisplayName}
+              profileLevel={profileLevel}
+              profileXp={profileXp}
+              profileXpPct={profileXpPct}
+              leaderboard={leaderboard}
+              myStats={myStats}
+              accountType={accountType}
+              accountProfile={accountProfile}
+              authLoading={authLoading}
+              onGoogleSignIn={() => void handleGoogleSignIn()}
+              onLogout={() => void handleLogout()}
+              saveProfile={saveProfile}
+              achievements={achievements}
+              dailyQuests={dailyQuests}
+              claimingQuestKey={claimingQuestKey}
+              claimDailyQuest={claimDailyQuest}
+              matchHistory={matchHistory}
+            />
 
             <AccountLinkModal
               conflict={linkConflict}
@@ -4926,27 +3859,29 @@ function App() {
           data-board-theme={boardTheme}
         >
           {renderHeader()}
-          <VictoryPodium
-            roomCode={snapshot.roomCode}
-            winnerSeat={snapshot.winner ?? 0}
-            rankings={snapshot.rankings || []}
-            players={victoryPlayers}
-            sessionId={sessionId}
-            hostId={snapshot.host}
-            rematching={rematching}
-            rematchReadyIds={snapshot.rematchReadyIds || []}
-            message={message}
-            stats={snapshot.matchStats ?? null}
-            mode={resolveGameRules(snapshot.rules).mode}
-            winningTeam={snapshot.winningTeam ?? null}
-            scores={snapshot.scores}
-            awards={snapshot.awards}
-            boardTheme={boardTheme}
-            onRematch={rematch}
-            onToggleReady={toggleRematchReady}
-            onLeave={leave}
-            onShare={() => setShareModalOpen(true)}
-          />
+          <React.Suspense fallback={<div className="skeleton-stage skeleton-shimmer" style={{ minHeight: 360 }} />}>
+            <VictoryPodium
+              roomCode={snapshot.roomCode}
+              winnerSeat={snapshot.winner ?? 0}
+              rankings={snapshot.rankings || []}
+              players={victoryPlayers}
+              sessionId={sessionId}
+              hostId={snapshot.host}
+              rematching={rematching}
+              rematchReadyIds={snapshot.rematchReadyIds || []}
+              message={message}
+              stats={snapshot.matchStats ?? null}
+              mode={resolveGameRules(snapshot.rules).mode}
+              winningTeam={snapshot.winningTeam ?? null}
+              scores={snapshot.scores}
+              awards={snapshot.awards}
+              boardTheme={boardTheme}
+              onRematch={rematch}
+              onToggleReady={toggleRematchReady}
+              onLeave={leave}
+              onShare={() => setShareModalOpen(true)}
+            />
+          </React.Suspense>
           <AppFooter />
           {renderModals()}
         </main>
@@ -5185,28 +4120,30 @@ function App() {
                       <span>{matchRibbon.subtitle}</span>
                     </div>
                   )}
-                  <Board2D
-                    players={snapshot.players}
-                    tokens={snapshot.tokens}
-                    currentPlayer={snapshot.currentPlayer}
-                    localSeat={localSeat}
-                    actionSeat={isMyTurn ? actionSeat : localSeat}
-                    dice={snapshot.dice}
-                    diceDisplay={displayDiceValue}
-                    legal={legal}
-                    isMoving={isMoving}
-                    onTokenClick={handleTokenClick}
-                    reducedMotion={reducedMotion}
-                    showCaptureHints={captureHints}
-                    rules={snapshot.rules}
-                    capturedSeats={snapshot.capturedSeats}
-                    lastCapturedBy={snapshot.lastCapturedBy}
-                    lastCaptureTag={snapshot.lastNotice?.captureTag ?? null}
-                    boardTheme={boardTheme}
-                    pawnSkin={pawnSkin}
-                    impactShake={impactShake}
-                    boardTilt3D={boardTilt3D}
-                  />
+                  <React.Suspense fallback={<div className="skeleton-board skeleton-shimmer" />}>
+                    <Board2D
+                      players={snapshot.players}
+                      tokens={snapshot.tokens}
+                      currentPlayer={snapshot.currentPlayer}
+                      localSeat={localSeat}
+                      actionSeat={isMyTurn ? actionSeat : localSeat}
+                      dice={snapshot.dice}
+                      diceDisplay={displayDiceValue}
+                      legal={legal}
+                      isMoving={isMoving}
+                      onTokenClick={handleTokenClick}
+                      reducedMotion={reducedMotion}
+                      showCaptureHints={captureHints}
+                      rules={snapshot.rules}
+                      capturedSeats={snapshot.capturedSeats}
+                      lastCapturedBy={snapshot.lastCapturedBy}
+                      lastCaptureTag={snapshot.lastNotice?.captureTag ?? null}
+                      boardTheme={boardTheme}
+                      pawnSkin={pawnSkin}
+                      impactShake={impactShake}
+                      boardTilt3D={boardTilt3D}
+                    />
+                  </React.Suspense>
                 </div>
 
                 {!isDesktop && (

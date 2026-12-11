@@ -102,32 +102,35 @@
   --ds-seat-4-tint: rgba(51, 134, 106, 0.14);
 
   /* ---------------------------------------------------------------------
-     Typography — premium playful editorial pairing.
+     Typography — Cabinet Grotesk + Erode pairing.
 
-     DM Serif Display carries major palace headings and seasonal titles;
-     Manrope with tabular numerals carries UI, body copy, timers, and scores.
+     Cabinet Grotesk carries navigation, headings, buttons, player names,
+     UI labels, and tabular numerals; Erode provides editorial contrast for
+     selected display headings, descriptive copy, and tasteful serif accents.
      --------------------------------------------------------------------- */
-  --ds-font-display: 'DM Serif Display', Georgia, serif;
-  --ds-font-body: 'Manrope', system-ui, -apple-system, sans-serif;
-  --ds-font-numeric: 'Manrope', system-ui, -apple-system, sans-serif;
+  --ds-font-heading: 'Cabinet Grotesk', system-ui, -apple-system, sans-serif;
+  --ds-font-body: 'Cabinet Grotesk', system-ui, -apple-system, sans-serif;
+  --ds-font-numeric: 'Cabinet Grotesk', system-ui, -apple-system, sans-serif;
+  --ds-font-display: 'Erode', Georgia, serif;
+  --ds-font-editorial: 'Erode', Georgia, serif;
 
   /* 1 — hero / display */
   --ds-text-hero-size: 56px;
-  --ds-text-hero-weight: 400;
+  --ds-text-hero-weight: 500;
   --ds-text-hero-leading: 1.05;
-  --ds-text-hero-tracking: -0.01em;
+  --ds-text-hero-tracking: -0.015em;
 
   /* 2 — page heading */
   --ds-text-page-size: 36px;
-  --ds-text-page-weight: 400;
+  --ds-text-page-weight: 500;
   --ds-text-page-leading: 1.1;
-  --ds-text-page-tracking: -0.01em;
+  --ds-text-page-tracking: -0.015em;
 
   /* 3 — section heading */
   --ds-text-section-size: 24px;
-  --ds-text-section-weight: 600;
+  --ds-text-section-weight: 700;
   --ds-text-section-leading: 1.2;
-  --ds-text-section-tracking: -0.01em;
+  --ds-text-section-tracking: -0.015em;
 
   /* 4 — component heading */
   --ds-text-component-size: 20px;
@@ -145,7 +148,7 @@
   --ds-text-label-size: 13px;
   --ds-text-label-weight: 500;
   --ds-text-label-leading: 1.4;
-  --ds-text-label-tracking: 0.06em;
+  --ds-text-label-tracking: 0.03em;
 
   /* ---------------------------------------------------------------------
      Keyline + hard-offset grammar.

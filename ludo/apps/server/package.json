@@ -11,7 +11,7 @@
         "build": "tsc -b",
         "test": "vitest run",
         "test:visual": "tsx test/verify-visual-layout.mts",
-        "test:audits": "tsx test/verify-homepage-redesign.mts && tsx test/verify-modals-viewport.mts && tsx test/verify-layout-alignment.mts && tsx test/verify-visual-layout.mts && tsx test/e2e-mobile-polish.mts && tsx test/e2e-quality-of-life.mts && tsx test/e2e-real-multiplayer-home-lane.mts",
+        "test:audits": "tsx test/verify-homepage-redesign.mts && tsx test/verify-modals-viewport.mts && tsx test/verify-layout-alignment.mts && tsx test/verify-visual-layout.mts && tsx test/e2e-mobile-polish.mts && tsx test/e2e-quality-of-life.mts && tsx test/e2e-real-multiplayer-home-lane.mts && tsx test/verify-share-and-qol.mts",
         "start": "node dist/index.js"
     },
     "dependencies": {

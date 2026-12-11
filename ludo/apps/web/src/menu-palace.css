@@ -191,10 +191,10 @@ dialog.palace-menu-modal-card::backdrop {
 .palace-setting-control p,
 .palace-setting-control [data-part='description'],
 .palace-menu-modal-card .setting-desc {
-  font-family: var(--font-heading);
-  font-size: 0.76rem;
-  color: rgba(218, 228, 244, 0.84);
-  line-height: 1.35;
+  font-family: var(--font-editorial);
+  font-size: 0.8rem;
+  color: rgba(218, 228, 244, 0.86);
+  line-height: 1.4;
 }
 
 /* Sound Volume Row (Full-Width Golden Slider + Scalloped % Capsule) */
@@ -292,7 +292,7 @@ dialog.palace-menu-modal-card::backdrop {
   background: linear-gradient(180deg, #9d1622 0%, #6d0b14 100%) !important;
   color: #fff4d8 !important;
   font-family: var(--font-heading) !important;
-  font-weight: 800 !important;
+  font-weight: 700 !important;
   box-shadow: 0 6px 16px rgba(92, 8, 16, 0.45), inset 0 1px 0 rgba(255, 224, 146, 0.28) !important;
 }
 
@@ -407,7 +407,7 @@ dialog.palace-menu-modal-card::backdrop {
 .palace-menu-modal-card .rv-entry-submit {
   border-radius: 9999px !important;
   font-family: var(--font-heading) !important;
-  font-weight: 800 !important;
+  font-weight: 700 !important;
 }
 
 .palace-menu-modal-card .share-link-group button:first-child,
@@ -880,6 +880,8 @@ dialog.palace-menu-modal-card::backdrop {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.82rem;
   font-weight: 700;
   color: #f4c459;
@@ -905,6 +907,8 @@ dialog.palace-menu-modal-card::backdrop {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: 0.73rem;
   color: #9bb1cf;
 }
@@ -1032,10 +1036,10 @@ dialog.palace-menu-modal-card::backdrop {
   border-radius: 999px;
   background: rgba(242, 196, 90, 0.16);
   color: #f4c459;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-family: var(--font-heading);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .account-link-card.is-google .account-link-badge {
@@ -1495,9 +1499,9 @@ dialog.palace-menu-modal-card::backdrop {
 
 .leave-confirm-modal-copy {
   margin: 0;
-  font-family: var(--font-body);
-  font-size: 0.94rem;
-  line-height: 1.5;
+  font-family: var(--font-editorial);
+  font-size: 0.96rem;
+  line-height: 1.55;
   color: #e9eff7;
   text-align: center;
 }

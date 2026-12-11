@@ -57,8 +57,10 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = React.memo(({
     headline = `Your Turn — Rolled ${diceValue}`;
     subline = hasLegalMoves ? 'Tap a glowing pawn to move' : `No moves for ${diceValue} — turn passed`;
   } else if (isMyTurn) {
+    const isTouchPrimary =
+      typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
     headline = 'Your Turn — Roll the dice';
-    subline = 'Tap the dice or press Space';
+    subline = isTouchPrimary ? 'Tap the glowing dice to roll' : 'Tap the dice or press Space';
   } else if (diceValue !== null) {
     headline = `${playerName} rolled ${diceValue}`;
     subline = 'Selecting a pawn…';

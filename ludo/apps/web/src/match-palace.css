@@ -26,7 +26,8 @@
 .match-palace-screen {
   position: relative;
   isolation: isolate;
-  min-height: 100dvh;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
   overflow-x: clip;
   display: flex;
@@ -153,9 +154,10 @@
   background: transparent;
   width: 100%;
   max-width: 1380px;
-  min-height: 100dvh;
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0 auto;
-  padding: clamp(10px, 1.8vh, 20px) clamp(16px, 2.2vw, 34px);
+  padding: clamp(6px, 1.1vh, 14px) clamp(16px, 2.2vw, 34px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -221,9 +223,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-heading);
-  font-size: 12.5px;
-  font-weight: 700;
+  font-family: var(--font-editorial);
+  font-size: 13px;
+  font-weight: 500;
   color: #e6ecf5;
 }
 
@@ -277,7 +279,7 @@
   color: #fff8ea;
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 14px;
   letter-spacing: 0.04em;
 }
@@ -447,6 +449,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
 }
 
 .match-palace-screen .hud-mini-pips {
@@ -536,7 +540,7 @@
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   flex: 0 0 auto;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
@@ -628,8 +632,8 @@
   }
 
   .match-center-board .ludo-arena-container {
-    width: min(calc(100dvh - 64px), 100%, 660px);
-    max-width: 660px;
+    width: min(calc(100dvh - 82px), 100%, 640px);
+    max-width: 640px;
   }
 }
 
@@ -885,7 +889,7 @@
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   font-size: 13.5px;
-  font-weight: 800;
+  font-weight: 700;
   color: #ffc83d;
   white-space: nowrap;
 }
@@ -1738,6 +1742,7 @@
 
 .match-blitz-timer {
   color: #fde68a;
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1753,6 +1758,8 @@
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   font-size: 0.7rem;

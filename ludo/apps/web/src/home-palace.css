@@ -7,15 +7,16 @@
 main.rv-home {
   position: relative;
   isolation: isolate;
-  min-height: 100dvh;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: clamp(8px, 1.5vh, 18px);
+  gap: clamp(4px, 0.9vh, 14px);
   padding:
-    clamp(16px, 2.2vh, 26px)
+    clamp(10px, 1.5vh, 22px)
     clamp(20px, 3vw, 44px)
-    max(clamp(20px, 3vh, 34px), env(safe-area-inset-bottom, 0px));
+    clamp(8px, 1.2vh, 14px);
   background: #fbf0d9;
   color: #0e2744;
   overflow-x: clip;
@@ -167,7 +168,7 @@ main.rv-home::after {
   gap: 6px;
   font-family: var(--font-heading);
   font-size: clamp(16px, 1.45vw, 21px);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.1;
   color: #0e2744;
 }
@@ -180,7 +181,8 @@ main.rv-home::after {
 }
 
 .home-profile-level {
-  font-family: var(--font-body);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: clamp(12px, 1vw, 14px);
   font-weight: 600;
   color: #203956;
@@ -257,8 +259,8 @@ main.rv-home::after {
   justify-content: center;
   width: 100%;
   max-width: 720px;
-  margin: -10px auto 0;
-  gap: clamp(4px, 0.9vh, 10px);
+  margin: 0 auto;
+  gap: clamp(2px, 0.6vh, 8px);
 }
 
 .home-hero-brand {
@@ -274,7 +276,7 @@ main.rv-home::after {
 }
 
 .home-wordmark-svg {
-  width: clamp(168px, 15.5vw, 224px);
+  width: clamp(120px, min(14.5vw, 18vh), 210px);
   height: auto;
   aspect-ratio: 661 / 568;
   object-fit: contain;
@@ -287,11 +289,11 @@ main.rv-home::after {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-heading);
-  font-size: clamp(13.5px, 1.3vw, 18.5px);
-  font-weight: 700;
+  font-family: var(--font-editorial);
+  font-size: clamp(14px, 1.35vw, 19px);
+  font-weight: 500;
   color: #0e2744;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
 
 .home-sparkle-star {
@@ -321,9 +323,9 @@ main.rv-home::after {
 
 /* ---------- Centerpiece Pawns + Die ---------- */
 .home-centerpiece {
-  width: clamp(260px, 34vw, 455px);
+  width: clamp(195px, min(33vw, 31vh), 425px);
   max-width: 96%;
-  margin: clamp(0px, 0.4vh, 6px) 0;
+  margin: 0;
 }
 
 .home-centerpiece-svg {
@@ -336,13 +338,13 @@ main.rv-home::after {
 .home-cta-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: clamp(12px, 1.6vw, 18px);
   width: min(556px, 90vw);
-  margin-top: clamp(2px, 0.7vh, 8px);
+  margin-top: clamp(2px, 0.5vh, 6px);
 }
 
 .home-cta-btn {
-  min-height: clamp(52px, 6.2vh, 60px);
+  min-height: clamp(46px, 6.2vh, 56px);
   padding: 0 24px;
   border-radius: 9999px;
   border: 2.5px solid #0e2744;
@@ -390,14 +392,14 @@ main.rv-home::after {
 .home-tiles-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: clamp(10px, 1.4vw, 16px);
   width: min(616px, 92vw);
-  margin-top: clamp(8px, 1.3vh, 14px);
+  margin-top: clamp(4px, 0.9vh, 10px);
 }
 
 .home-tile-card {
-  min-height: clamp(78px, 8.6vh, 92px);
-  padding: 10px 8px;
+  min-height: clamp(58px, 7.6vh, 86px);
+  padding: clamp(6px, 0.9vh, 10px) 8px;
   border-radius: 16px;
   border: 2px solid #0e2744;
   background: #fcf4df;
@@ -435,8 +437,9 @@ main.rv-home::after {
 
 /* ---------- Modal Polish for Profile / Stats / Leaderboard / Entry ---------- */
 .home-modal-hint {
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-family: var(--font-editorial);
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--ds-text-secondary);
 }
 
@@ -476,7 +479,7 @@ main.rv-home::after {
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   color: #ffd34e;
 }
 
@@ -513,7 +516,7 @@ main.rv-home::after {
 .home-leaderboard-rank {
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  font-weight: 700;
   color: #ffd34e;
   min-width: 24px;
 }
@@ -535,10 +538,10 @@ main.rv-home::after {
 @media (max-width: 900px) {
   main.rv-home {
     padding:
-      max(20px, calc(env(safe-area-inset-top, 0px) + 16px))
-      16px
-      max(22px, calc(env(safe-area-inset-bottom, 0px) + 18px));
-    gap: 10px;
+      max(10px, calc(env(safe-area-inset-top, 0px) + 8px))
+      14px
+      8px;
+    gap: clamp(4px, 0.8vh, 8px);
   }
 
   .home-palace-desktop {
@@ -591,60 +594,67 @@ main.rv-home::after {
   }
 
   .home-stage {
-    margin-top: -6px;
-    gap: 7px;
+    margin-top: 0;
+    gap: clamp(3px, 0.6vh, 6px);
   }
 
   .home-wordmark-svg {
-    width: clamp(148px, 40vw, 196px);
+    width: clamp(104px, min(33vw, 15vh), 172px);
   }
 
   .home-centerpiece {
-    width: clamp(268px, 82vw, 376px);
+    width: clamp(208px, min(68vw, 28vh), 330px);
   }
 
   .home-cta-row {
     grid-template-columns: minmax(0, 1fr);
-    gap: 13px;
+    gap: clamp(6px, 0.9vh, 10px);
     width: min(352px, 100%);
   }
 
   .home-cta-btn {
     width: 100%;
-    min-height: 54px;
-    font-size: 18px;
+    min-height: clamp(46px, 6vh, 52px);
+    font-size: clamp(15.5px, 4.2vw, 17.5px);
   }
 
   .home-tiles-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: clamp(7px, 1.1vh, 11px);
     width: min(352px, 100%);
-    margin-top: 6px;
+    margin-top: 2px;
   }
 
   .home-tile-card {
-    min-height: 80px;
+    min-height: clamp(54px, 7.4vh, 76px);
+    padding: 6px;
+    gap: 4px;
+    font-size: 12px;
   }
 }
 
 /* ---------- Compact Mobile (320px - 375px) ---------- */
 @media (max-width: 375px) {
   main.rv-home {
-    padding: 14px 12px 18px;
-    gap: 8px;
+    padding: 6px 12px 3px;
+    gap: 2px;
   }
 
   .home-header {
     gap: 6px;
   }
 
+  .home-stage {
+    gap: 2px;
+  }
+
   .home-avatar-ring {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
 
   .home-profile-name-row {
-    font-size: 15px;
+    font-size: 14px;
     gap: 4px;
   }
 
@@ -653,8 +663,8 @@ main.rv-home::after {
   }
 
   .home-xp-bar {
-    width: 82px;
-    height: 8.5px;
+    width: 78px;
+    height: 8px;
   }
 
   .home-header-actions {
@@ -662,27 +672,31 @@ main.rv-home::after {
   }
 
   .home-square-btn {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
 
   .home-top-arch {
-    width: 94px;
+    width: 84px;
+  }
+
+  .home-wordmark-svg {
+    width: clamp(96px, min(30vw, 14vh), 144px);
   }
 
   .home-centerpiece {
-    width: 244px;
+    width: clamp(206px, min(66vw, 26vh), 236px);
   }
 
   .home-cta-btn {
-    min-height: 50px;
-    font-size: 16.5px;
+    min-height: 46px;
+    font-size: 15.5px;
   }
 
   .home-tile-card {
-    min-height: 74px;
-    font-size: 12px;
-    padding: 8px 6px;
+    min-height: clamp(46px, 6.4vh, 62px);
+    font-size: 11.5px;
+    padding: 4px 5px;
   }
 }
 

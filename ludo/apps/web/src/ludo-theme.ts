@@ -34,12 +34,12 @@ export const ludoTheme = defineTheme({
 
   typography: {
     // The neutral theme's 14px base is tuned for dense app chrome; a table
-    // game reads better one step larger. Manrope handles UI, controls, and
-    // tabular numerals; DM Serif Display handles major palace headings.
+    // game reads better one step larger. Cabinet Grotesk handles UI, controls,
+    // headings, and tabular numerals; Erode provides editorial display accents.
     scale: { base: 15, ratio: 1.2 },
-    body: { family: 'Manrope', fallbacks: 'system-ui, -apple-system, sans-serif' },
-    heading: { family: 'Manrope', fallbacks: 'system-ui, -apple-system, sans-serif' },
-    code: { family: 'Manrope', fallbacks: 'system-ui, -apple-system, sans-serif' },
+    body: { family: 'Cabinet Grotesk', fallbacks: 'system-ui, -apple-system, sans-serif' },
+    heading: { family: 'Cabinet Grotesk', fallbacks: 'system-ui, -apple-system, sans-serif' },
+    code: { family: 'Cabinet Grotesk', fallbacks: 'system-ui, -apple-system, sans-serif' },
   },
 
   // Produces 8 / 16 / 24 px inner/element/container radii: rounded, not pilled.

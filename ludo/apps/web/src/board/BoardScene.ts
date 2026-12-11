@@ -337,6 +337,24 @@ export class BoardScene {
     this.ready = true;
     this.app.render();
 
+    if (typeof document !== 'undefined' && document.fonts) {
+      void Promise.allSettled([
+        document.fonts.load('700 24px "Cabinet Grotesk"'),
+        document.fonts.load('500 23px "Erode"'),
+        document.fonts.ready,
+      ]).then(() => {
+        if (this.disposed) return;
+        this.badges.forEach((b) => {
+          b.label.style.fontFamily = 'Cabinet Grotesk, system-ui, sans-serif';
+        });
+        this.stackBadges.forEach((b) => {
+          b.label.style.fontFamily = 'Cabinet Grotesk, system-ui, sans-serif';
+        });
+        if (this.state) this.setState(this.state);
+        else this.app.render();
+      });
+    }
+
     if (this.pendingState) {
       this.setState(this.pendingState);
       this.pendingState = null;
@@ -1089,11 +1107,11 @@ export class BoardScene {
       const label = new Text({
         text: '',
         style: {
-          fontFamily: 'Manrope, system-ui, sans-serif',
+          fontFamily: 'Cabinet Grotesk, system-ui, sans-serif',
           fontSize: 24,
-          fontWeight: '800',
+          fontWeight: '700',
           fill: '#ffffff',
-          letterSpacing: 1.2,
+          letterSpacing: 1.0,
         },
       });
       label.resolution = 3;
@@ -1203,9 +1221,9 @@ export class BoardScene {
       const label = new Text({
         text: '',
         style: {
-          fontFamily: 'Manrope, system-ui, sans-serif',
+          fontFamily: 'Cabinet Grotesk, system-ui, sans-serif',
           fontSize: 18,
-          fontWeight: '800',
+          fontWeight: '700',
           fill: '#ffe596',
         },
       });
@@ -2908,11 +2926,11 @@ export class BoardScene {
     const label = new Text({
       text: message,
       style: {
-        fontFamily: 'DM Serif Display, Georgia, serif',
+        fontFamily: 'Erode, Georgia, serif',
         fontSize: 23,
-        fontWeight: '400',
+        fontWeight: '500',
         fill: textColor,
-        letterSpacing: 0.6,
+        letterSpacing: 0.4,
       },
     });
     label.resolution = 2.5;

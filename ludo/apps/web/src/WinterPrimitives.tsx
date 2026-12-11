@@ -294,10 +294,10 @@ export const WinterRibbonBanner: React.FC = React.memo(() => {
           y="21"
           textAnchor="middle"
           fill="#FFFFFF"
-          fontFamily="'DM Serif Display', Georgia, serif"
+          fontFamily="'Erode', Georgia, serif"
           fontSize="13.2"
-          fontWeight="400"
-          letterSpacing="0.9"
+          fontWeight="500"
+          letterSpacing="0.7"
         >
           Winter Edition
         </text>

@@ -269,7 +269,7 @@
   font-family: var(--font-display);
   font-style: normal;
   font-size: clamp(1.42rem, 5.8vw, 2.1rem);
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: 0.02em;
   color: #fff3d2;
   text-shadow: 0 3px 0 #5b060d, 0 6px 14px rgba(0, 0, 0, 0.58);
@@ -284,17 +284,17 @@
   background: rgba(7, 19, 38, 0.94);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
   text-align: center;
-  font-family: var(--font-heading);
+  font-family: var(--font-editorial);
   font-style: normal;
-  font-size: clamp(0.74rem, 3vw, 0.9rem);
-  font-weight: 700;
+  font-size: clamp(0.78rem, 3vw, 0.94rem);
+  font-weight: 500;
   color: #f4ead4;
   white-space: nowrap;
   animation: elimSubRise 0.36s 0.44s ease-out both;
 }
 
 .elim-victim-color {
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .elim-victim-color.victim-red {

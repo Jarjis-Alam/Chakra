@@ -31,11 +31,41 @@ function reportSupabaseEnv(mode: string) {
   }
 }
 
+function resolveSiteOrigin(mode: string): string {
+  const fileEnv = loadEnv(mode, process.cwd(), 'VITE_');
+  const explicit =
+    process.env.VITE_SITE_URL ??
+    process.env.VITE_PUBLIC_ORIGIN ??
+    fileEnv.VITE_SITE_URL ??
+    fileEnv.VITE_PUBLIC_ORIGIN;
+  if (explicit?.trim()) {
+    return explicit.trim().replace(/\/+$/, '');
+  }
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd) {
+    return `https://${vercelProd.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+  }
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+  if (vercelUrl) {
+    return `https://${vercelUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+  }
+  return 'http://localhost:5173';
+}
+
 export default defineConfig(({ mode }) => {
   reportSupabaseEnv(mode);
+  const siteOrigin = resolveSiteOrigin(mode);
 
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        name: 'inject-og-origin',
+        transformIndexHtml(html) {
+          return html.replace(/__CHAKRA_SITE_ORIGIN__/g, siteOrigin);
+        },
+      },
+    ],
     server: {
       port: 5173,
     },
