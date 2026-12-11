@@ -198,6 +198,7 @@ function App() {
   const [dailyQuests, setDailyQuests] = useState<DailyQuestItem[]>([]);
   const [claimingQuestKey, setClaimingQuestKey] = useState<string | null>(null);
   const [swapSourceSeat, setSwapSourceSeat] = useState<number | null>(null);
+  const [mobileLobbyTab, setMobileLobbyTab] = useState<'table' | 'rules'>('table');
   const [kickedNotice, setKickedNotice] = useState<string | null>(null);
   const [matchHistory, setMatchHistory] = useState<MatchHistoryItem[]>([]);
   const [activeMatch, setActiveMatch] = useState<ActiveMatchInfo | null>(null);
@@ -3420,25 +3421,55 @@ function App() {
                     </div>
                   </div>
 
+                  {/* Mobile Segmented Tabs (Table & Seats vs Rules & Style) */}
+                  <div className="lobby-mobile-tabs" role="tablist" aria-label="Lobby sections">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mobileLobbyTab === 'table'}
+                      className={`lobby-mobile-tab ${mobileLobbyTab === 'table' ? 'is-active' : ''}`}
+                      onClick={() => setMobileLobbyTab('table')}
+                    >
+                      Seats ({snapshot.players.length}/4)
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mobileLobbyTab === 'rules'}
+                      className={`lobby-mobile-tab ${mobileLobbyTab === 'rules' ? 'is-active' : ''}`}
+                      onClick={() => setMobileLobbyTab('rules')}
+                    >
+                      Rules &amp; Style · {turnSeconds}s
+                    </button>
+                  </div>
+
+                  <div className={`lobby-panel-table ${mobileLobbyTab === 'table' ? 'is-mobile-active' : 'is-mobile-hidden'}`}>
                   {/* Game Format Switcher (Classic / Team 2v2 / 5m Blitz) */}
                   <div className="lobby-mode-strip" role="group" aria-label="Game format">
-                    {(
-                      [
-                        { id: 'classic', label: 'Classic Ludo' },
-                        { id: 'team', label: '🛡️ Team 2v2 (R+Y vs G+B)' },
-                        { id: 'blitz', label: '⚡ 5-Min Royal Blitz' },
-                      ] as const
-                    ).map((fmt) => (
-                      <button
-                        key={fmt.id}
-                        type="button"
-                        className={`lobby-mode-pill ${resolvedLobbyRules.mode === fmt.id ? 'is-active' : ''}`}
-                        disabled={!isLobbyHost}
-                        onClick={() => updateRules({ ...rules, mode: fmt.id })}
-                      >
-                        {fmt.label}
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      className={`lobby-mode-pill ${resolvedLobbyRules.mode === 'classic' ? 'is-active' : ''}`}
+                      disabled={!isLobbyHost}
+                      onClick={() => updateRules({ ...rules, mode: 'classic' })}
+                    >
+                      Classic<span className="lobby-mode-extra"> Ludo</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`lobby-mode-pill ${resolvedLobbyRules.mode === 'team' ? 'is-active' : ''}`}
+                      disabled={!isLobbyHost}
+                      onClick={() => updateRules({ ...rules, mode: 'team' })}
+                    >
+                      🛡️ Team 2v2<span className="lobby-mode-extra"> (R+Y vs G+B)</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`lobby-mode-pill ${resolvedLobbyRules.mode === 'blitz' ? 'is-active' : ''}`}
+                      disabled={!isLobbyHost}
+                      onClick={() => updateRules({ ...rules, mode: 'blitz' })}
+                    >
+                      ⚡ 5-Min<span className="lobby-mode-extra"> Royal</span> Blitz
+                    </button>
                   </div>
 
                   {isLobbyHost && swapSourceSeat !== null && (() => {
@@ -3512,8 +3543,17 @@ function App() {
                           <div className="slot-info">
                             <span className="slot-name">
                               <span className="slot-name-text">
-                                {player ? player.name : `Seat ${seat + 1} (Available)`}
-                                {player?.id === sessionId ? ' (You)' : ''}
+                                {player ? (
+                                  <>
+                                    {player.name}
+                                    {player.id === sessionId ? ' (You)' : ''}
+                                  </>
+                                ) : (
+                                  <>
+                                    Seat {seat + 1}
+                                    <span className="lobby-slot-desktop-extra"> (Available)</span>
+                                  </>
+                                )}
                               </span>
                               {resolvedLobbyRules.mode === 'team' && (
                                 <span className={`lobby-team-badge team-${teamOf(seat as PlayerIndex)}`}>
@@ -3532,20 +3572,33 @@ function App() {
                                     aria-hidden="true"
                                   />
                                   <span>
-                                    {isSwapSource
-                                      ? 'Selected for swap — tap another seat'
-                                      : isSwapTarget
-                                        ? 'Tap card or ⇄ to swap here'
-                                        : player.isBot
-                                          ? `AI (${(player.botDifficulty || lobbyBotDifficulty).replace(/^[a-z]/, (c) => c.toUpperCase())}) · Ready`
-                                          : `${isHostSeat ? 'Host · ' : ''}${player.connected ? 'Online & Ready' : 'Reconnecting'
-                                          }`}
+                                    {isSwapSource ? (
+                                      'Selected for swap — tap another seat'
+                                    ) : isSwapTarget ? (
+                                      'Tap card or ⇄ to swap here'
+                                    ) : player.isBot ? (
+                                      `AI (${(player.botDifficulty || lobbyBotDifficulty).replace(/^[a-z]/, (c) => c.toUpperCase())}) · Ready`
+                                    ) : (
+                                      <>
+                                        {isHostSeat ? 'Host · ' : ''}
+                                        {player.connected ? (
+                                          <>
+                                            Online<span className="lobby-slot-desktop-extra"> &amp; Ready</span>
+                                          </>
+                                        ) : (
+                                          'Reconnecting'
+                                        )}
+                                      </>
+                                    )}
                                   </span>
                                 </>
                               ) : isSwapTarget ? (
                                 'Tap to move here'
                               ) : (
-                                'Tap Invite Link to invite friends'
+                                <>
+                                  Tap <span className="lobby-slot-desktop-extra">Invite Link </span>to invite
+                                  <span className="lobby-slot-desktop-extra"> friends</span>
+                                </>
                               )}
                             </span>
                           </div>
@@ -3614,20 +3667,32 @@ function App() {
                         ))}
                       </div>
                       {snapshot.players.length < 4 && (
-                        <button type="button" className="lobby-ai-pill-btn" onClick={addBot}>
-                          + Add AI Bot
-                        </button>
-                      )}
-                      {snapshot.players.length < 3 && (
-                        <button type="button" className="lobby-ai-pill-btn" onClick={fillBots}>
-                          Fill Seats with AI
-                        </button>
+                        <div className="lobby-ai-btn-group">
+                          <button type="button" className="lobby-ai-pill-btn" onClick={addBot}>
+                            + Add AI Bot
+                          </button>
+                          {snapshot.players.length < 3 && (
+                            <button type="button" className="lobby-ai-pill-btn" onClick={fillBots}>
+                              Fill Seats with AI
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
 
-                  {message && <p className="lobby-message text-amber-400 text-xs text-center">{message}</p>}
+                  {message && (
+                    <p
+                      className={`lobby-message text-amber-400 text-xs text-center ${
+                        message === 'Room created. Invite friends to join.' ? 'is-routine-info' : ''
+                      }`}
+                    >
+                      {message}
+                    </p>
+                  )}
+                  </div>
 
+                  <div className={`lobby-panel-rules ${mobileLobbyTab === 'rules' ? 'is-mobile-active' : 'is-mobile-hidden'}`}>
                   {/* House Rules toggles for the table */}
                   <div className="lobby-rules-bar" role="group" aria-label="House rules">
                     <span className="lobby-rules-label">House Rules</span>
@@ -3787,6 +3852,7 @@ function App() {
                         ))}
                       </div>
                     </div>
+                  </div>
                   </div>
 
                   <div className="lobby-footer-bar">

@@ -259,18 +259,18 @@
   gap: 7px;
 }
 
-  .lobby-page-root .master-slot-card {
-    position: relative;
-    overflow: hidden;
-    padding: 4px 10px;
-    min-height: 40px;
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    box-shadow: 0 6px 18px rgba(4, 10, 22, 0.42);
-    color: #ffffff;
-  }
+.lobby-page-root .master-slot-card {
+  position: relative;
+  overflow: hidden;
+  padding: 4px 10px;
+  min-height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-shadow: 0 6px 18px rgba(4, 10, 22, 0.42);
+  color: #ffffff;
+}
 
 .lobby-page-root .master-slot-card.occupied {
   border: 1.5px solid rgba(244, 194, 80, 0.86);
@@ -737,6 +737,21 @@
   color: #f4c864;
 }
 
+.lobby-mobile-tabs {
+  display: none;
+}
+
+.lobby-panel-table,
+.lobby-panel-rules,
+.lobby-ai-btn-group {
+  display: contents;
+}
+
+.lobby-mode-extra,
+.lobby-slot-desktop-extra {
+  display: inline;
+}
+
 /* --- Responsive Mobile & Tablet Lobby Overrides -------------------------- */
 @media (max-width: 900px) {
   .lobby-page-root .lobby-container {
@@ -810,8 +825,8 @@
   }
 
   .lobby-jharokha-content {
-    padding: 42px 9px 8px;
-    gap: 4px;
+    padding: 40px 11px 10px;
+    gap: 8px;
   }
 
   .lobby-page-root .hero-eyebrow {
@@ -819,22 +834,22 @@
     letter-spacing: 0.08em;
   }
 
-  .lobby-page-root .room-code-tag {
-    font-size: clamp(1.18rem, 5vw, 1.48rem);
+  .lobby-page-root .hero-lede,
+  .lobby-page-root .lobby-message.is-routine-info {
+    display: none;
   }
 
-  .lobby-page-root .hero-lede {
-    font-size: 0.68rem;
-    line-height: 1.2;
-    max-width: 280px;
+  .lobby-page-root .room-code-tag {
+    font-size: clamp(1.24rem, 5.4vw, 1.54rem);
   }
 
   .lobby-page-root .room-actions {
     display: flex;
     flex-wrap: nowrap;
     justify-content: center;
-    gap: 4px;
+    gap: 6px;
     width: auto;
+    margin-top: 2px;
   }
 
   .lobby-page-root .room-actions>button {
@@ -843,54 +858,115 @@
   }
 
   .lobby-pill-action-btn {
-    padding: 3px 7px;
-    min-height: 25px;
-    font-size: 0.63rem;
-    gap: 4px;
+    padding: 5px 10px;
+    min-height: 30px;
+    font-size: 0.68rem;
+    gap: 5px;
     white-space: nowrap;
   }
 
+  .lobby-mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(7, 19, 39, 0.72);
+    border: 1px solid rgba(242, 196, 88, 0.28);
+  }
+
+  .lobby-mobile-tab {
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: rgba(226, 232, 240, 0.78);
+    font-family: var(--font-heading);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .lobby-mobile-tab.is-active {
+    background: linear-gradient(135deg, #f5c342, #d99818);
+    color: #0e2038;
+    box-shadow: 0 2px 8px rgba(245, 195, 66, 0.28);
+  }
+
+  .lobby-panel-table.is-mobile-active,
+  .lobby-panel-rules.is-mobile-active {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .lobby-panel-table.is-mobile-hidden,
+  .lobby-panel-rules.is-mobile-hidden {
+    display: none;
+  }
+
+  .lobby-mode-extra,
+  .lobby-slot-desktop-extra {
+    display: none;
+  }
+
   .lobby-mode-strip {
-    padding: 3px 5px;
-    gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 4px;
+    gap: 5px;
+    border-radius: 999px;
   }
 
   .lobby-mode-pill {
-    min-height: 24px;
-    padding: 2px 6px;
-    font-size: 0.61rem;
+    min-height: 30px;
+    padding: 3px 6px;
+    font-size: 0.67rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .lobby-page-root .slots-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px;
+    gap: 8px;
   }
 
   .lobby-page-root .master-slot-card {
-    min-height: 42px;
-    padding: 5px 7px;
-    gap: 6px;
-    border-radius: 11px;
+    min-height: 58px;
+    padding: 9px 10px;
+    gap: 8px;
+    border-radius: 13px;
   }
 
   .lobby-page-root .slot-empty-avatar,
   .lobby-page-root .master-slot-card .player-avatar-wrapper {
-    width: 28px !important;
-    height: 28px !important;
+    width: 34px !important;
+    height: 34px !important;
     flex-shrink: 0;
   }
 
   .lobby-page-root .slot-empty-avatar {
-    font-size: 0.9rem;
+    font-size: 1rem;
+  }
+
+  .lobby-seat-pawn-badge {
+    width: 17px;
+    height: 22px;
+    right: -4px;
+    bottom: -3px;
   }
 
   .lobby-page-root .slot-name {
-    font-size: 0.71rem;
-    gap: 3px;
+    font-size: 0.76rem;
+    gap: 4px;
   }
 
   .lobby-page-root .slot-status {
-    font-size: 0.59rem;
+    font-size: 0.64rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -902,67 +978,92 @@
 
   .lobby-slot-swap-btn,
   .lobby-page-root .lobby-slot-actions .lobby-bot-remove-btn {
-    width: 22px;
-    height: 22px;
-    font-size: 0.72rem;
+    width: 24px;
+    height: 24px;
+    font-size: 0.75rem;
   }
 
   .lobby-ai-actions {
-    gap: 4px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
   }
 
   .lobby-ai-difficulty-bar {
-    gap: 2px;
-    padding: 2px 4px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px;
   }
 
   .lobby-ai-diff-label {
-    font-size: 0.6rem;
+    font-size: 0.64rem;
+    padding: 0 6px;
   }
 
   .lobby-ai-diff-btn {
-    padding: 2px 6px;
-    font-size: 0.62rem;
+    padding: 5px 8px;
+    font-size: 0.68rem;
+  }
+
+  .lobby-ai-btn-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    width: 100%;
+  }
+
+  .lobby-ai-btn-group>button:only-child {
+    grid-column: 1 / -1;
   }
 
   .lobby-ai-pill-btn {
-    height: 24px;
-    padding: 0 7px;
-    font-size: 0.61rem;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 0.69rem;
+    justify-content: center;
   }
 
   .lobby-rules-bar {
-    padding: 4px 6px;
-    gap: 3px;
+    padding: 10px;
+    gap: 7px;
+    border-radius: 14px;
+    justify-content: center;
   }
 
   .lobby-rules-label {
-    font-size: 0.62rem;
+    width: 100%;
+    text-align: center;
+    font-size: 0.66rem;
+    margin-bottom: 2px;
   }
 
   .lobby-rule-chip {
-    height: 22px;
-    padding: 0 6px;
-    font-size: 0.59rem;
+    height: 30px;
+    padding: 0 10px;
+    font-size: 0.68rem;
   }
 
   .lobby-page-root .lobby-turn-clock {
     flex-direction: row;
     justify-content: space-between;
-    gap: 6px;
-    padding: 3px 9px;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 14px;
   }
 
   .lobby-page-root .lobby-turn-clock-label {
-    font-size: 0.62rem;
+    font-size: 0.66rem;
     letter-spacing: 0.04em;
   }
 
   .lobby-page-root .lobby-turn-option {
-    min-width: 34px;
-    height: 22px;
-    padding: 0 7px;
-    font-size: 0.65rem;
+    min-width: 42px;
+    height: 28px;
+    padding: 0 9px;
+    font-size: 0.7rem;
   }
 
   .lobby-page-root .lobby-turn-clock-hint {
@@ -972,45 +1073,37 @@
   .lobby-style-strip {
     flex-direction: column;
     align-items: stretch;
-    padding: 4px 7px;
-    gap: 4px;
+    padding: 10px;
+    gap: 9px;
+    border-radius: 14px;
   }
 
   .lobby-style-group {
-    justify-content: flex-start;
-    flex-wrap: nowrap;
+    flex-direction: column;
+    align-items: stretch;
     gap: 5px;
-    min-width: 0;
     width: 100%;
-    overflow: hidden;
   }
 
   .lobby-style-label {
-    font-size: 0.56rem;
-    min-width: 38px;
-    flex-shrink: 0;
+    font-size: 0.62rem;
+    min-width: 0;
   }
 
   .lobby-style-options {
-    flex: 1 1 auto;
-    min-width: 0;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-    gap: 3px;
-  }
-
-  .lobby-style-options::-webkit-scrollbar {
-    display: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    overflow: visible;
   }
 
   .lobby-style-chip {
-    min-height: 21px;
-    padding: 1px 5px 1px 4px;
-    font-size: 0.58rem;
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 0.66rem;
     white-space: nowrap;
-    flex-shrink: 0;
+    justify-content: flex-start;
   }
 
   .lobby-page-root .lobby-footer-bar {
@@ -1071,39 +1164,69 @@
     padding: 3px 10px;
   }
 
-  .lobby-page-root .hero-lede,
-  .lobby-page-root .lobby-message {
-    display: none;
-  }
-
   .lobby-jharokha-content {
-    padding: 28px 8px 4px;
-    gap: 2px;
+    padding: 30px 9px 6px;
+    gap: 5px;
   }
 
-  .lobby-page-root .lobby-turn-clock {
-    padding: 2px 8px;
+  .lobby-panel-table.is-mobile-active,
+  .lobby-panel-rules.is-mobile-active {
+    gap: 6px;
+  }
+
+  .lobby-mobile-tab {
+    min-height: 28px;
+    font-size: 0.68rem;
+  }
+
+  .lobby-mode-pill {
+    min-height: 26px;
+    font-size: 0.64rem;
   }
 
   .lobby-page-root .master-slot-card {
-    min-height: 38px;
-    padding: 4px 6px;
+    min-height: 48px;
+    padding: 6px 8px;
+  }
+
+  .lobby-page-root .slot-empty-avatar,
+  .lobby-page-root .master-slot-card .player-avatar-wrapper {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .lobby-ai-actions {
+    gap: 5px;
+  }
+
+  .lobby-ai-pill-btn {
+    height: 28px;
+    font-size: 0.65rem;
   }
 
   .lobby-rules-bar {
-    padding: 3px 5px;
-    gap: 2px;
+    padding: 7px 8px;
+    gap: 5px;
   }
 
   .lobby-rule-chip {
-    height: 20px;
-    padding: 0 5px;
-    font-size: 0.57rem;
+    height: 25px;
+    padding: 0 7px;
+    font-size: 0.62rem;
+  }
+
+  .lobby-page-root .lobby-turn-clock {
+    padding: 6px 10px;
   }
 
   .lobby-style-strip {
-    padding: 3px 6px;
-    gap: 3px;
+    padding: 7px 8px;
+    gap: 6px;
+  }
+
+  .lobby-style-chip {
+    min-height: 26px;
+    font-size: 0.62rem;
   }
 
   .lobby-page-root .lobby-footer-bar {
@@ -1559,10 +1682,12 @@
 
 /* Hanging Mughal Arch Lanterns, Seat Arrival Glow & Live Pawn-Finish Badge */
 @keyframes lobbyLanternSway {
+
   0%,
   100% {
     transform: rotate(-2.4deg);
   }
+
   50% {
     transform: rotate(2.4deg);
   }
@@ -1614,6 +1739,7 @@
     opacity: 0.85;
     transform: scale(0.99);
   }
+
   100% {
     opacity: 0;
     transform: scale(1.015);
@@ -1631,11 +1757,13 @@
 }
 
 @keyframes lobbySwapTargetPulse {
+
   0%,
   100% {
     outline-color: rgba(255, 211, 78, 0.45);
     box-shadow: 0 0 0 0 rgba(255, 211, 78, 0), 0 6px 18px rgba(4, 10, 22, 0.42);
   }
+
   50% {
     outline-color: rgba(255, 232, 138, 1);
     box-shadow: 0 0 14px rgba(255, 211, 78, 0.38), 0 6px 18px rgba(4, 10, 22, 0.42);
@@ -1653,6 +1781,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .lobby-arch-lantern,
   .lobby-page-root .master-slot-card.occupied.lobby-seat-arrive::after,
   .lobby-page-root .master-slot-card.is-swap-target {

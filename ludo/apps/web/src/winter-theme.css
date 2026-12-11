@@ -1196,6 +1196,11 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
     height: 15px;
     top: -8px;
   }
+
+  :root[data-seasonal-theme='winter'] .master-slot-card .winter-snow-cap--bar,
+  :root[data-seasonal-theme='winter'] .lobby-footer-bar .winter-snow-cap--pill {
+    display: none;
+  }
 }
 
 /* ---------- 12. WINTER VISUAL PACK: DIE SNOW PUFF & BOREAL AURORA ---------- */
