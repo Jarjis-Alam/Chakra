@@ -931,14 +931,14 @@
   }
 
   .lobby-page-root .slots-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
   }
 
   .lobby-page-root .master-slot-card {
-    min-height: 58px;
-    padding: 9px 10px;
-    gap: 8px;
+    min-height: 50px;
+    padding: 7px 12px;
+    gap: 10px;
     border-radius: 13px;
   }
 
@@ -961,26 +961,26 @@
   }
 
   .lobby-page-root .slot-name {
-    font-size: 0.76rem;
-    gap: 4px;
+    font-size: 0.82rem;
+    gap: 5px;
   }
 
   .lobby-page-root .slot-status {
-    font-size: 0.64rem;
+    font-size: 0.69rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .lobby-slot-actions {
-    gap: 3px;
+    gap: 5px;
   }
 
   .lobby-slot-swap-btn,
   .lobby-page-root .lobby-slot-actions .lobby-bot-remove-btn {
-    width: 24px;
-    height: 24px;
-    font-size: 0.75rem;
+    width: 28px;
+    height: 28px;
+    font-size: 0.82rem;
   }
 
   .lobby-ai-actions {
@@ -1165,13 +1165,17 @@
   }
 
   .lobby-jharokha-content {
-    padding: 30px 9px 6px;
-    gap: 5px;
+    padding: 30px 10px 7px;
+    gap: 6px;
   }
 
   .lobby-panel-table.is-mobile-active,
   .lobby-panel-rules.is-mobile-active {
     gap: 6px;
+  }
+
+  .lobby-page-root .slots-grid {
+    gap: 5px;
   }
 
   .lobby-mobile-tab {
@@ -1185,14 +1189,30 @@
   }
 
   .lobby-page-root .master-slot-card {
-    min-height: 48px;
-    padding: 6px 8px;
+    min-height: 42px;
+    padding: 5px 10px;
+    gap: 8px;
   }
 
   .lobby-page-root .slot-empty-avatar,
   .lobby-page-root .master-slot-card .player-avatar-wrapper {
     width: 28px !important;
     height: 28px !important;
+  }
+
+  .lobby-page-root .slot-name {
+    font-size: 0.76rem;
+  }
+
+  .lobby-page-root .slot-status {
+    font-size: 0.64rem;
+  }
+
+  .lobby-slot-swap-btn,
+  .lobby-page-root .lobby-slot-actions .lobby-bot-remove-btn {
+    width: 25px;
+    height: 25px;
+    font-size: 0.76rem;
   }
 
   .lobby-ai-actions {
@@ -1786,5 +1806,100 @@
   .lobby-page-root .master-slot-card.occupied.lobby-seat-arrive::after,
   .lobby-page-root .master-slot-card.is-swap-target {
     animation: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .lobby-mode-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 4px;
+    gap: 5px;
+    border-radius: 999px;
+  }
+
+  .lobby-mode-pill {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: 3px 6px;
+    font-size: 0.67rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lobby-ai-difficulty-bar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px;
+  }
+
+  .lobby-ai-diff-label {
+    font-size: 0.64rem;
+    padding: 0 6px;
+  }
+
+  .lobby-ai-diff-btn {
+    padding: 5px 8px;
+    font-size: 0.68rem;
+  }
+
+  .lobby-style-strip {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px;
+    gap: 9px;
+    border-radius: 14px;
+  }
+
+  .lobby-style-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .lobby-style-label {
+    font-size: 0.62rem;
+    min-width: 0;
+  }
+
+  .lobby-style-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .lobby-style-chip {
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 0.66rem;
+    white-space: nowrap;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) and (max-height: 740px) {
+  .lobby-mode-pill {
+    min-height: 26px;
+    font-size: 0.64rem;
+  }
+
+  .lobby-style-strip {
+    padding: 7px 8px;
+    gap: 6px;
+  }
+
+  .lobby-style-chip {
+    min-height: 26px;
+    font-size: 0.62rem;
   }
 }

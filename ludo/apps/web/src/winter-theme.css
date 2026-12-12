@@ -1112,13 +1112,13 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
   }
 
   :root[data-seasonal-theme='winter'] .home-chamber-strip {
-    padding: 3px 8px;
-    gap: 4px;
+    padding: 3px;
+    gap: 0;
   }
 
   :root[data-seasonal-theme='winter'] .home-cta-row {
-    gap: clamp(6px, 0.9vh, 10px);
-    margin-top: 2px;
+    gap: clamp(10px, 1.4vh, 14px);
+    margin-top: 4px;
   }
 
   :root[data-seasonal-theme='winter'] .home-cta-btn {
@@ -1126,8 +1126,8 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
   }
 
   :root[data-seasonal-theme='winter'] .home-tiles-grid {
-    gap: clamp(6px, 0.9vh, 10px);
-    margin-top: 2px;
+    gap: clamp(10px, 1.4vh, 14px) 10px;
+    margin-top: 4px;
   }
 
   :root[data-seasonal-theme='winter'] .home-tile-card {
@@ -1138,18 +1138,18 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
   @media (max-height: 700px) {
     :root[data-seasonal-theme='winter'] main.rv-home {
       padding-top: max(6px, env(safe-area-inset-top, 0px));
-      padding-bottom: 2px;
-      gap: 2px;
+      padding-bottom: 4px;
+      gap: 4px;
     }
     :root[data-seasonal-theme='winter'] .home-stage {
-      gap: 2px;
+      gap: 5px;
     }
     :root[data-seasonal-theme='winter'] .home-wordmark-svg {
       width: clamp(88px, 13vh, 134px);
     }
     :root[data-seasonal-theme='winter'] .winter-ribbon-wrap {
-      margin-top: -10px;
-      margin-bottom: -2px;
+      margin-top: -8px;
+      margin-bottom: 0;
     }
     :root[data-seasonal-theme='winter'] .winter-ribbon-svg {
       width: clamp(114px, 31vw, 148px);
@@ -1158,38 +1158,38 @@ main.rv-home[data-board-theme='midnight'] .seasonal-edition-pill-group {
       width: clamp(206px, 24vh, 224px);
     }
     :root[data-seasonal-theme='winter'] .home-chamber-strip {
-      padding: 2px 8px;
-      gap: 3px;
+      padding: 2px 3px;
+      gap: 0;
     }
     :root[data-seasonal-theme='winter'] .home-cta-row {
-      gap: 5px;
-      margin-top: 0;
+      gap: 9px;
+      margin-top: 2px;
     }
     :root[data-seasonal-theme='winter'] .home-cta-btn {
       min-height: 46px;
     }
     :root[data-seasonal-theme='winter'] .home-tiles-grid {
-      gap: 5px;
-      margin-top: 0;
+      gap: 9px;
+      margin-top: 2px;
     }
     :root[data-seasonal-theme='winter'] .home-tile-card {
-      min-height: 44px;
-      padding: 3px 6px;
+      min-height: 46px;
+      padding: 4px 6px;
     }
   }
 
   :root[data-seasonal-theme='winter'] .winter-snow-cap--cta-create,
   :root[data-seasonal-theme='winter'] .winter-snow-cap--cta-join {
-    top: -12px;
-    height: 29px;
+    top: -5px;
+    height: 15px;
   }
 
   :root[data-seasonal-theme='winter'] .winter-snow-cap--tile-1,
   :root[data-seasonal-theme='winter'] .winter-snow-cap--tile-2,
   :root[data-seasonal-theme='winter'] .winter-snow-cap--tile-3,
   :root[data-seasonal-theme='winter'] .winter-snow-cap--tile-4 {
-    top: -10px;
-    height: 24px;
+    top: -5px;
+    height: 13px;
   }
 
   :root[data-seasonal-theme='winter'] .mobile-player-ribbon .winter-snow-cap--bar {
