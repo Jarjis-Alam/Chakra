@@ -972,7 +972,7 @@
 }
 
 .match-palace-screen .dice-elevated-stage.stage-active-turn .dice-lotus-mandala-aura {
-  animation: diceAuraRotate 24s linear infinite;
+  animation: none;
 }
 
 @keyframes diceAuraRotate {
@@ -1003,7 +1003,8 @@
 
 .match-palace-screen .dice-cube-btn.rolling-tumbling,
 .match-palace-screen .master-tactile-dice-btn.rolling-tumbling {
-  animation: diceTumble3D 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  /* Inner DiceCube3D drives D3Motion 3D spring tumble & settle cleanly without conflicting transforms */
+  filter: drop-shadow(0 12px 16px rgba(4, 12, 26, 0.42));
 }
 
 .match-palace-screen .dice-cube-btn.dice-six-glow .dice-face-settle svg {
@@ -2376,7 +2377,7 @@
   font-family: var(--font-heading);
   font-size: 0.78rem;
   white-space: nowrap;
-  animation: matchRibbonGlide 0.32s cubic-bezier(0.2, 1.15, 0.35, 1) forwards;
+  animation: matchRibbonGlide 0.24s var(--d3-ease-soft) forwards;
 }
 
 .match-event-ribbon strong {
@@ -2499,27 +2500,19 @@
 }
 
 .match-palace-screen[data-active-seat='red'] .board-corner-rosette.ro-tl {
-  will-change: transform;
   filter: drop-shadow(0 0 10px rgba(237, 57, 69, 0.92));
-  animation: cornerRosetteBeacon 1.9s ease-in-out infinite;
 }
 
 .match-palace-screen[data-active-seat='green'] .board-corner-rosette.ro-tr {
-  will-change: transform;
   filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.92));
-  animation: cornerRosetteBeacon 1.9s ease-in-out infinite;
 }
 
 .match-palace-screen[data-active-seat='yellow'] .board-corner-rosette.ro-br {
-  will-change: transform;
   filter: drop-shadow(0 0 10px rgba(245, 185, 36, 0.95));
-  animation: cornerRosetteBeacon 1.9s ease-in-out infinite;
 }
 
 .match-palace-screen[data-active-seat='blue'] .board-corner-rosette.ro-bl {
-  will-change: transform;
   filter: drop-shadow(0 0 10px rgba(59, 130, 246, 0.94));
-  animation: cornerRosetteBeacon 1.9s ease-in-out infinite;
 }
 
 .match-palace-screen.reduced-motion .board-corner-rosette {

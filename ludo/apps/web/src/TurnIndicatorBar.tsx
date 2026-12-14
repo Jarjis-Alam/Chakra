@@ -113,7 +113,7 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = React.memo(({
             <path d="M12 9v4l2.5 2.5" />
             <path d="M9 2h6" />
           </svg>
-          <span className="timer-seconds-number">{Math.max(0, timeLeft)}s</span>
+          <span className="timer-seconds-number d3-tnum">{Math.max(0, timeLeft)}s</span>
         </div>
       </div>
     </div>

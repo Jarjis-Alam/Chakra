@@ -44,6 +44,8 @@ const VictoryPodium = React.lazy(() => import('./VictoryPodium'));
 import { EliminationOverlay } from './EliminationOverlay';
 import type { EliminationEvent } from './EliminationOverlay';
 import { GameBackground } from './GameBackground';
+import { D3RubberGroup } from './motion/D3RubberGroup';
+import { useD3Impulse } from './motion/useD3Motion';
 import { AVATAR_OPTIONS, PlayerAvatar, resolveAvatarId } from './PlayerAvatar';
 import { RoomInfoBar } from './RoomInfoBar';
 import { TurnIndicatorBar } from './TurnIndicatorBar';
@@ -2090,41 +2092,10 @@ function App() {
   const handleCopyCode = useCallback(() => copyCodeRef.current(), []);
   const handleOpenShare = useCallback(() => setShareModalOpen(true), []);
   const handleToggleRibbon = useCallback(() => setRibbonExpanded((prev) => !prev), []);
-  const parallaxRef = useRef<{
-    el: HTMLElement | null;
-    tx: number;
-    ty: number;
-    cx: number;
-    cy: number;
-    raf: number;
-  }>({ el: null, tx: 0, ty: 0, cx: 0, cy: 0, raf: 0 });
-  const scheduleParallax = useCallback((el: HTMLElement, tx: number, ty: number) => {
-    const p = parallaxRef.current;
-    p.el = el;
-    p.tx = tx;
-    p.ty = ty;
-    if (p.raf) return;
-    const step = () => {
-      p.raf = 0;
-      if (!p.el || !p.el.isConnected) {
-        p.el = null;
-        return;
-      }
-      p.cx += (p.tx - p.cx) * 0.22;
-      p.cy += (p.ty - p.cy) * 0.22;
-      if (Math.abs(p.tx - p.cx) < 0.002 && Math.abs(p.ty - p.cy) < 0.002) {
-        p.cx = p.tx;
-        p.cy = p.ty;
-        p.el.style.setProperty('--hx', p.cx.toFixed(3));
-        p.el.style.setProperty('--hy', p.cy.toFixed(3));
-        return;
-      }
-      p.el.style.setProperty('--hx', p.cx.toFixed(3));
-      p.el.style.setProperty('--hy', p.cy.toFixed(3));
-      p.raf = requestAnimationFrame(step);
-    };
-    p.raf = requestAnimationFrame(step);
-  }, []);
+  const copyInviteBtnRef = useRef<HTMLButtonElement | null>(null);
+  const copyCodeBtnRef = useRef<HTMLButtonElement | null>(null);
+  useD3Impulse(copyInviteBtnRef, copiedInvite, { peakScale: 1.06, preset: 'pop', reducedMotion });
+  useD3Impulse(copyCodeBtnRef, copiedCode, { peakScale: 1.06, preset: 'pop', reducedMotion });
 
   const copyCode = () => {
     if (!snapshot) return;
@@ -2746,23 +2717,12 @@ function App() {
         if (next) changePawnSkin(next.id);
       };
 
-      const handleHomePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-        if (reducedMotion || e.pointerType === 'touch') return;
-        const nx = ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 2;
-        const ny = ((e.clientY / Math.max(1, window.innerHeight)) - 0.5) * 2;
-        scheduleParallax(e.currentTarget, nx, ny);
-      };
-
       return (
         <GameBackground>
           <main
             className={`rv-home ${reducedMotion ? 'reduced-motion' : ''}`}
             data-board-theme={boardTheme}
             data-pawn-skin={pawnSkin}
-            onPointerMove={handleHomePointerMove}
-            onPointerLeave={(e) => {
-              scheduleParallax(e.currentTarget, 0, 0);
-            }}
           >
             <HomeScenicBackdrop boardTheme={boardTheme} />
 
@@ -3080,7 +3040,14 @@ function App() {
 
                 <div className="rv-entry">
                   {entryMode === 'create' && (
-                    <div className="entry-mode-tabs" role="tablist" aria-label="Room mode">
+                    <D3RubberGroup
+                      activeKey={createFlowMode}
+                      className="entry-mode-tabs"
+                      pillClassName="is-entry-tab"
+                      reducedMotion={reducedMotion}
+                      role="tablist"
+                      aria-label="Room mode"
+                    >
                       <button
                         type="button"
                         role="tab"
@@ -3117,7 +3084,7 @@ function App() {
                       >
                         Pass &amp; Play
                       </button>
-                    </div>
+                    </D3RubberGroup>
                   )}
 
                   {createFlowMode !== 'passplay' || entryMode === 'join' ? (
@@ -3402,11 +3369,11 @@ function App() {
                       </p>
                     </div>
                     <div className="room-actions">
-                      <button type="button" className="lobby-pill-action-btn" onClick={copyInvite}>
+                      <button ref={copyInviteBtnRef} type="button" className="lobby-pill-action-btn" onClick={copyInvite}>
                         <LobbyClipboardSvg />
                         <span>{copiedInvite ? 'Invite Copied ✓' : 'Copy Invite'}</span>
                       </button>
-                      <button type="button" className="lobby-pill-action-btn" onClick={copyCode}>
+                      <button ref={copyCodeBtnRef} type="button" className="lobby-pill-action-btn" onClick={copyCode}>
                         <LobbyCodeTagSvg />
                         <span>{copiedCode ? 'Code Copied ✓' : 'Copy Code'}</span>
                       </button>
@@ -3422,7 +3389,13 @@ function App() {
                   </div>
 
                   {/* Mobile Segmented Tabs (Table & Seats vs Rules & Style) */}
-                  <div className="lobby-mobile-tabs" role="tablist" aria-label="Lobby sections">
+                  <D3RubberGroup
+                    activeKey={mobileLobbyTab}
+                    className="lobby-mobile-tabs"
+                    reducedMotion={reducedMotion}
+                    role="tablist"
+                    aria-label="Lobby sections"
+                  >
                     <button
                       type="button"
                       role="tab"
@@ -3441,11 +3414,17 @@ function App() {
                     >
                       Rules &amp; Style · {turnSeconds}s
                     </button>
-                  </div>
+                  </D3RubberGroup>
 
                   <div className={`lobby-panel-table ${mobileLobbyTab === 'table' ? 'is-mobile-active' : 'is-mobile-hidden'}`}>
                   {/* Game Format Switcher (Classic / Team 2v2 / 5m Blitz) */}
-                  <div className="lobby-mode-strip" role="group" aria-label="Game format">
+                  <D3RubberGroup
+                    activeKey={resolvedLobbyRules.mode}
+                    className="lobby-mode-strip"
+                    reducedMotion={reducedMotion}
+                    role="group"
+                    aria-label="Game format"
+                  >
                     <button
                       type="button"
                       className={`lobby-mode-pill ${resolvedLobbyRules.mode === 'classic' ? 'is-active' : ''}`}
@@ -3470,7 +3449,7 @@ function App() {
                     >
                       ⚡ 5-Min<span className="lobby-mode-extra"> Royal</span> Blitz
                     </button>
-                  </div>
+                  </D3RubberGroup>
 
                   {isLobbyHost && swapSourceSeat !== null && (() => {
                     const sourcePlayer = snapshot.players.find((p) => p.seat === swapSourceSeat);
@@ -3653,7 +3632,14 @@ function App() {
 
                   {isLobbyHost && (snapshot.players.length < 4 || snapshot.players.some((p) => p.isBot)) && (
                     <div className="lobby-ai-actions">
-                      <div className="lobby-ai-difficulty-bar" role="group" aria-label="AI difficulty">
+                      <D3RubberGroup
+                        activeKey={lobbyBotDifficulty}
+                        className="lobby-ai-difficulty-bar"
+                        pillClassName="is-cool"
+                        reducedMotion={reducedMotion}
+                        role="group"
+                        aria-label="AI difficulty"
+                      >
                         <span className="lobby-ai-diff-label">AI:</span>
                         {(['casual', 'balanced', 'hunter'] as const).map((diff) => (
                           <button
@@ -3665,7 +3651,7 @@ function App() {
                             {diff === 'casual' ? 'Casual' : diff === 'balanced' ? 'Balanced' : 'Hunter'}
                           </button>
                         ))}
-                      </div>
+                      </D3RubberGroup>
                       {snapshot.players.length < 4 && (
                         <div className="lobby-ai-btn-group">
                           <button type="button" className="lobby-ai-pill-btn" onClick={addBot}>
@@ -3779,7 +3765,13 @@ function App() {
                       <LobbyHourglassSvg />
                       <span className="lobby-turn-clock-label">TURN CLOCK</span>
                     </span>
-                    <div className="lobby-turn-clock-options" role="group" aria-label="Turn time limit">
+                    <D3RubberGroup
+                      activeKey={turnSeconds}
+                      className="lobby-turn-clock-options"
+                      reducedMotion={reducedMotion}
+                      role="group"
+                      aria-label="Turn time limit"
+                    >
                       {TURN_DURATION_OPTIONS.map((seconds) => {
                         const isActive = turnSeconds === seconds;
                         return (
@@ -3806,7 +3798,7 @@ function App() {
                           </button>
                         );
                       })}
-                    </div>
+                    </D3RubberGroup>
                     <span className="lobby-turn-clock-hint">
                       {snapshot.host === sessionId
                         ? 'Seconds per turn before it auto-passes'

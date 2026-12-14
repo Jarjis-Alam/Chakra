@@ -3,6 +3,7 @@ import { AudioEngine } from './AudioEngine';
 import { DiceLotusMandalaAura, MatchMiniDieSvg } from './BoardOrnamentFrame';
 import { useSeasonalTheme } from './seasonalTheme';
 import { WinterDieSnowCrown, WinterDieSnowPuff, WinterSnowCap } from './WinterPrimitives';
+import { createSpring, prefersReducedMotion, SPRING_PRESETS } from './motion/d3motionCore';
 
 interface DiceRollerProps {
   value: number | null;
@@ -221,20 +222,129 @@ export const DiceCube3D: React.FC<{
   reducedMotion?: boolean;
 }> = ({ value, size = 68, rolling = false, reducedMotion = false }) => {
   const val = Math.max(1, Math.min(6, value || 6));
-  const [spinTurns, setSpinTurns] = useState(0);
-
-  useEffect(() => {
-    if (rolling && !reducedMotion) {
-      setSpinTurns((prev) => prev + 1);
-    }
-  }, [rolling, reducedMotion]);
+  const cubeRef = useRef<HTMLSpanElement | null>(null);
+  const spinTurnsRef = useRef(0);
+  const wasRollingRef = useRef(false);
+  const springsRef = useRef<{
+    rx: ReturnType<typeof createSpring>;
+    ry: ReturnType<typeof createSpring>;
+    rz: ReturnType<typeof createSpring>;
+    lift: ReturnType<typeof createSpring>;
+    scale: ReturnType<typeof createSpring>;
+    rafId: number;
+  } | null>(null);
 
   const depth = Math.round(size / 2) - 1;
   const target = CUBE_REST_ANGLES[val] ?? CUBE_REST_ANGLES[6];
-  const fullSpin = reducedMotion ? 0 : spinTurns * 360;
-  const rx = rolling && !reducedMotion ? fullSpin + target.rx + 215 : fullSpin + target.rx;
-  const ry = rolling && !reducedMotion ? fullSpin + target.ry + 305 : fullSpin + target.ry;
-  const rz = rolling && !reducedMotion ? 18 : 0;
+
+  if (!springsRef.current) {
+    springsRef.current = {
+      rx: createSpring(target.rx, 'settle'),
+      ry: createSpring(target.ry, 'settle'),
+      rz: createSpring(0, 'settle'),
+      lift: createSpring(0, 'settle'),
+      scale: createSpring(1, 'pop'),
+      rafId: 0,
+    };
+  }
+
+  useEffect(() => {
+    const s = springsRef.current!;
+    const cube = cubeRef.current;
+    if (!cube) return;
+
+    const noMotion = reducedMotion || prefersReducedMotion();
+    if (rolling && !wasRollingRef.current) {
+      spinTurnsRef.current += 1;
+    }
+    const hadRolling = wasRollingRef.current;
+    wasRollingRef.current = rolling;
+
+    const fullSpin = noMotion ? 0 : spinTurnsRef.current * 360;
+    const goalRx = rolling && !noMotion ? fullSpin + target.rx + 185 : fullSpin + target.rx;
+    const goalRy = rolling && !noMotion ? fullSpin + target.ry + 255 : fullSpin + target.ry;
+    const goalRz = rolling && !noMotion ? 14 : 0;
+
+    const applyTransform = () => {
+      const lx = s.lift.value;
+      const sc = s.scale.value;
+      cube.style.transform = `translate3d(0, ${lx.toFixed(2)}px, 0) scale(${sc.toFixed(4)}) rotateX(${s.rx.value.toFixed(2)}deg) rotateY(${s.ry.value.toFixed(2)}deg) rotateZ(${s.rz.value.toFixed(2)}deg)`;
+    };
+
+    if (noMotion) {
+      s.rx.snap(target.rx);
+      s.ry.snap(target.ry);
+      s.rz.snap(0);
+      s.lift.snap(0);
+      s.scale.snap(1);
+      applyTransform();
+      return;
+    }
+
+    if (rolling) {
+      const tossPreset = { stiffness: 210, damping: 16 };
+      s.rx.setTarget(goalRx, tossPreset);
+      s.ry.setTarget(goalRy, tossPreset);
+      s.rz.setTarget(goalRz, tossPreset);
+      s.lift.setTarget(-11, { stiffness: 320, damping: 20 });
+      s.scale.setTarget(1.09, SPRING_PRESETS.soft);
+    } else {
+      s.rx.setTarget(goalRx, SPRING_PRESETS.settle);
+      s.ry.setTarget(goalRy, SPRING_PRESETS.settle);
+      s.rz.setTarget(0, SPRING_PRESETS.settle);
+      s.lift.setTarget(0, SPRING_PRESETS.settle);
+      if (hadRolling) {
+        s.scale.snap(1.06);
+      }
+      s.scale.setTarget(1, SPRING_PRESETS.settle);
+    }
+
+    if (s.rafId) return;
+    let lastTime = performance.now();
+
+    const tick = (now: number) => {
+      s.rafId = 0;
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      s.rx.step(dt);
+      s.ry.step(dt);
+      s.rz.step(dt);
+      s.lift.step(dt);
+      s.scale.step(dt);
+      applyTransform();
+
+      const done =
+        s.rx.isSettled(0.05) &&
+        s.ry.isSettled(0.05) &&
+        s.rz.isSettled(0.05) &&
+        s.lift.isSettled(0.05) &&
+        s.scale.isSettled(0.001);
+
+      if (!done) {
+        s.rafId = requestAnimationFrame(tick);
+      } else {
+        s.rx.snap(s.rx.target);
+        s.ry.snap(s.ry.target);
+        s.rz.snap(s.rz.target);
+        s.lift.snap(s.lift.target);
+        s.scale.snap(s.scale.target);
+        applyTransform();
+      }
+    };
+
+    s.rafId = requestAnimationFrame(tick);
+  }, [rolling, val, target.rx, target.ry, reducedMotion]);
+
+  useEffect(() => {
+    return () => {
+      const s = springsRef.current;
+      if (s?.rafId) {
+        cancelAnimationFrame(s.rafId);
+        s.rafId = 0;
+      }
+    };
+  }, []);
 
   const faces: Array<{ num: number; transform: string }> = [
     { num: 1, transform: `rotateY(0deg) translateZ(${depth}px)` },
@@ -254,16 +364,12 @@ export const DiceCube3D: React.FC<{
       data-dice-value={val}
     >
       <span
+        ref={cubeRef}
         className="dice-cube-3d"
         style={{
           width: size,
           height: size,
-          transform: `rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`,
-          transition: reducedMotion
-            ? 'none'
-            : rolling
-              ? 'transform 0.36s cubic-bezier(0.32, 0.94, 0.6, 1)'
-              : 'transform 0.42s cubic-bezier(0.22, 1.12, 0.36, 1)',
+          transform: `rotateX(${target.rx}deg) rotateY(${target.ry}deg) rotateZ(0deg)`,
         }}
       >
         {faces.map((face) => (
@@ -427,7 +533,7 @@ export const DiceRoller: React.FC<DiceRollerProps> = React.memo(({
           <WinterSnowCap variant="pill" />
           <MatchMiniDieSvg />
           {rolling ? (
-            <span className="animate-pulse">ROLLING…</span>
+            <span>ROLLING…</span>
           ) : canRoll ? (
             <>
               <span>TAP TO ROLL</span>

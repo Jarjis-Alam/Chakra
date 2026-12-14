@@ -1716,11 +1716,11 @@
 .lobby-arch-lantern {
   transform-box: fill-box;
   transform-origin: top center;
-  animation: lobbyLanternSway 4.8s ease-in-out infinite;
+  animation: none;
 }
 
 .lobby-lantern-right {
-  animation-delay: -2.4s;
+  animation-delay: 0s;
 }
 
 .lobby-seat-avatar-wrap {
@@ -1773,25 +1773,12 @@
   border-radius: inherit;
   border: 2px solid rgba(255, 224, 128, 0.88);
   pointer-events: none;
-  animation: lobbySeatArrive 0.6s ease-out forwards;
-}
-
-@keyframes lobbySwapTargetPulse {
-
-  0%,
-  100% {
-    outline-color: rgba(255, 211, 78, 0.45);
-    box-shadow: 0 0 0 0 rgba(255, 211, 78, 0), 0 6px 18px rgba(4, 10, 22, 0.42);
-  }
-
-  50% {
-    outline-color: rgba(255, 232, 138, 1);
-    box-shadow: 0 0 14px rgba(255, 211, 78, 0.38), 0 6px 18px rgba(4, 10, 22, 0.42);
-  }
+  animation: lobbySeatArrive 0.36s var(--d3-ease-soft) forwards;
 }
 
 .lobby-page-root .master-slot-card.is-swap-target {
-  animation: lobbySwapTargetPulse 1.3s ease-in-out infinite;
+  outline: 1.5px dashed rgba(255, 211, 78, 0.88);
+  box-shadow: 0 0 0 2px rgba(255, 211, 78, 0.2), 0 6px 18px rgba(4, 10, 22, 0.42);
 }
 
 .lobby-page-root.reduced-motion .lobby-arch-lantern,

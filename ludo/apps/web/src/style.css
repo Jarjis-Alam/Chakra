@@ -1634,7 +1634,7 @@ body {
   width: 9px;
   height: 9px;
   border-radius: 2px;
-  animation: confettiFall linear infinite;
+  animation: confettiFall cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
 }
 
 .particle-0 {
@@ -2331,12 +2331,12 @@ body {
 @keyframes modalEnter {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: translateY(6px) scale(0.985);
   }
 
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -2657,14 +2657,14 @@ body {
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
-  animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slideUp 0.22s var(--d3-ease-soft);
 }
 
 @media (min-width: 768px) {
   .activity-feed-drawer {
     border-radius: 24px;
     border-bottom: 1.5px solid #7650F5;
-    animation: modalEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: modalEnter 0.2s var(--d3-ease-soft);
   }
 }
 
@@ -3417,25 +3417,25 @@ body {
    ========================================================================== */
 .dice-face-settle {
   display: inline-flex;
-  animation: diceSettle 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: diceSettle 0.26s var(--d3-ease-settle) both;
 }
 
 @keyframes diceSettle {
   0% {
-    transform: scale(0.9) rotate(-4deg);
+    transform: scale(0.96);
   }
 
   55% {
-    transform: scale(1.06) rotate(2deg);
+    transform: scale(1.03);
   }
 
   100% {
-    transform: scale(1) rotate(0deg);
+    transform: scale(1);
   }
 }
 
 .dice-corner-badge {
-  animation: diceBadgePop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: diceBadgePop 0.26s var(--d3-ease-settle) both;
 }
 
 @keyframes diceBadgePop {

@@ -12,6 +12,7 @@ import {
 } from './VictoryArtwork';
 import { useSeasonalTheme } from './seasonalTheme';
 import { WinterSnowCap } from './WinterPrimitives';
+import { useD3AnimatedNumber } from './motion/useD3Motion';
 
 export interface VictoryPlayer {
   id: string;
@@ -230,13 +231,16 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
 
   const orderedRanks = useMemo(() => [...podium].sort((a, b) => a.place - b.place), [podium]);
   const duration = stats ? formatDuration(stats) : null;
+  const animatedRolls = useD3AnimatedNumber(stats?.rolls ?? 0, { durationMs: 480, delayMs: 120 });
+  const animatedCaptures = useD3AnimatedNumber(stats?.captures ?? 0, { durationMs: 520, delayMs: 170 });
+  const animatedSafeMoves = useD3AnimatedNumber(stats?.safeMoves ?? 0, { durationMs: 540, delayMs: 220 });
 
   return (
     <div className="victory-screen">
       <LobbyPalaceBackdrop boardTheme={boardTheme} />
 
       <div className="victory-confetti-layer" aria-hidden="true">
-        {[...Array(24)].map((_, i) => {
+        {[...Array(14)].map((_, i) => {
           const isWinterFlake = isWinter && i % 2 === 0;
           return (
             <span
@@ -245,9 +249,9 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                 isWinter ? (isWinterFlake ? 'is-winter-flake' : 'is-winter-diamond') : ''
               }`}
               style={{
-                left: `${(i * 4.3 + 2) % 100}%`,
-                animationDelay: `${(i * 0.24) % 4}s`,
-                animationDuration: `${2.8 + ((i * 0.31) % 2.2)}s`,
+                left: `${(i * 7.1 + 3) % 96}%`,
+                animationDelay: `${(i * 0.08).toFixed(2)}s`,
+                animationDuration: `${2.1 + ((i * 0.19) % 1.1)}s`,
               }}
             >
               {isWinterFlake && (
@@ -339,22 +343,22 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                 <div className="victory-stat">
                   <DiceIcon />
                   <span>Turns</span>
-                  <strong>{stats.rolls}</strong>
+                  <strong className="d3-tnum">{animatedRolls}</strong>
                 </div>
                 <div className="victory-stat">
                   <SwordsIcon />
                   <span>Captures</span>
-                  <strong>{stats.captures}</strong>
+                  <strong className="d3-tnum">{animatedCaptures}</strong>
                 </div>
                 <div className="victory-stat">
                   <ShieldIcon />
                   <span>Safe Moves</span>
-                  <strong>{stats.safeMoves}</strong>
+                  <strong className="d3-tnum">{animatedSafeMoves}</strong>
                 </div>
                 <div className="victory-stat">
                   <StopwatchIcon />
                   <span>Duration</span>
-                  <strong>{duration}</strong>
+                  <strong className="d3-tnum">{duration}</strong>
                 </div>
               </div>
             )}

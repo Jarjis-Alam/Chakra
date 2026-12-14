@@ -53,6 +53,7 @@ import {
 } from './palette';
 import { PAWN_TEXTURE_ASPECT, createGlowTexture, createPawnTextures, createShadowTexture } from './pawnTexture';
 import { resolveSeasonalEdition, type SeasonalEditionId } from '../seasonalTheme';
+import { createSpring, mix, soft, spring } from '../motion/d3motionCore';
 import type { BoardPlayer, BoardToken, PawnSizes } from './types';
 
 export type BoardSceneState = {
@@ -256,7 +257,8 @@ export class BoardScene {
   private afterimages: AfterimageEffect[] = [];
   private afterimagePool: Sprite[] = [];
   private pulse = 0;
-  private captureImpulseMs = 0;
+  private recoilX = createSpring(0, 'pop');
+  private recoilY = createSpring(0, 'pop');
   private rootCenterX = 0;
   private rootCenterY = 0;
   private lastBoardPx = 0;
@@ -519,7 +521,8 @@ export class BoardScene {
     this.afterimagePool = [];
     this.stackBadges = [];
     this.previewGhostSprite = null;
-    this.captureImpulseMs = 0;
+    this.recoilX.snap(0);
+    this.recoilY.snap(0);
     this.lastCenterProgressKey = '';
     this.lastTacticalOverlayKey = '';
     this.lastMoveTrail = null;
@@ -2038,7 +2041,7 @@ export class BoardScene {
 
     if (t < flight.moveDuration) {
       const progress = Math.min(1, t / flight.moveDuration);
-      const eased = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+      const eased = mix(progress, soft(progress), 0.72);
       const sample = samplePath(flight.points, flight.lengths, flight.total, eased);
       const glide = smoothCornerPosition(flight.points, sample);
       const arc = Math.sin(Math.PI * sample.u);
@@ -2128,7 +2131,12 @@ export class BoardScene {
               : 0xffffff;
         this.spawnCallout(end.x, end.y - 30, calloutText, calloutBg, calloutFg);
         if (!this.state?.reducedMotion && !prefersReducedMotion()) {
-          this.captureImpulseMs = 115;
+          this.recoilX.snap(2.4);
+          this.recoilX.setVelocity(-92);
+          this.recoilY.snap(3.6);
+          this.recoilY.setVelocity(118);
+          this.recoilX.setTarget(0);
+          this.recoilY.setTarget(0);
         }
       } else if (flight.goalFx) {
         this.spawnRing(end.x, end.y, isWinter ? 0xa6e3ff : 0xffd76a, 800, 2.45);
@@ -2156,15 +2164,15 @@ export class BoardScene {
         }
       }
     } else {
-      // Elastic settle overshoot + capture recoil right after landing frame
+      // D3Motion spring settle + capture recoil right after landing frame
       const settleAge = t - flight.moveDuration;
-      if (settleAge >= 0 && settleAge < 90) {
-        const u = settleAge / 90;
-        const bounce = Math.sin(Math.PI * u);
-        const impactBoost = flight.capture ? 0.14 : 0.09;
+      if (settleAge >= 0 && settleAge < 120) {
+        const u = settleAge / 120;
+        const damped = 1 - spring(u);
+        const impactBoost = flight.capture ? 0.13 : 0.08;
         view.sprite.scale.set(
-          view.baseScaleX * (1 + impactBoost * bounce),
-          view.baseScaleY * (1 - impactBoost * bounce)
+          view.baseScaleX * (1 + impactBoost * damped),
+          view.baseScaleY * (1 - impactBoost * damped)
         );
       } else {
         view.sprite.scale.set(view.baseScaleX, view.baseScaleY);
@@ -2179,7 +2187,7 @@ export class BoardScene {
       const ct = t - capture.startAt;
       if (capturedView && ct >= 0) {
         const progress = Math.min(1, ct / capture.duration);
-        const eased = 1 - Math.pow(1 - progress, 2);
+        const eased = soft(progress);
         const sample = samplePath(capture.points, capture.lengths, capture.total, eased);
         const knockArc = Math.sin(Math.PI * progress) * 182;
         capturedView.sprite.position.set(sample.x, sample.y - knockArc);
@@ -2322,9 +2330,9 @@ export class BoardScene {
       this.callouts = this.callouts.filter((callout) => {
         callout.elapsed += delta;
         const progress = Math.min(1, callout.elapsed / callout.duration);
-        const rise = 1 - Math.pow(1 - progress, 2);
+        const rise = soft(progress);
         callout.container.y = callout.startY - rise * 42;
-        const popScale = progress < 0.16 ? 0.78 + (progress / 0.16) * 0.28 : 1.06 - progress * 0.06;
+        const popScale = mix(0.76, 1.0, spring(Math.min(1, progress / 0.34)));
         callout.container.scale.set(popScale, popScale);
         callout.container.alpha = progress > 0.65 ? Math.max(0, 1 - (progress - 0.65) / 0.35) : 1;
         if (progress >= 1) {
@@ -2372,16 +2380,17 @@ export class BoardScene {
       this.previewTargetRing.scale.set(ringScale, ringScale);
       this.previewTargetRing.alpha = reduced ? 0.78 : 0.55 + 0.35 * (0.5 + 0.5 * pulseSin);
     }
-    if (this.captureImpulseMs > 0 && !reduced) {
-      this.captureImpulseMs = Math.max(0, this.captureImpulseMs - delta);
-      const decay = this.captureImpulseMs / 115;
-      const shakeX = Math.sin(this.pulse * 88) * 5.2 * decay;
-      const shakeY = Math.cos(this.pulse * 72) * 3.8 * decay;
-      this.root.position.set(this.rootCenterX + shakeX, this.rootCenterY + shakeY);
+    if ((!this.recoilX.isSettled(0.05) || !this.recoilY.isSettled(0.05)) && !reduced) {
+      const dtSec = delta / 1000;
+      const sx = this.recoilX.step(dtSec);
+      const sy = this.recoilY.step(dtSec);
+      this.root.position.set(this.rootCenterX + sx, this.rootCenterY + sy);
     } else if (
       this.rootCenterX > 0 &&
       (this.root.position.x !== this.rootCenterX || this.root.position.y !== this.rootCenterY)
     ) {
+      this.recoilX.snap(0);
+      this.recoilY.snap(0);
       this.root.position.set(this.rootCenterX, this.rootCenterY);
     }
     this.activeYardRings.forEach((ring) => {
@@ -2447,6 +2456,8 @@ export class BoardScene {
       this.callouts.length === 0 &&
       this.afterimages.length === 0 &&
       !this.lastMoveTrail &&
+      this.recoilX.isSettled(0.05) &&
+      this.recoilY.isSettled(0.05) &&
       !this.needsPulse()
     ) {
       this.app.ticker.stop();

@@ -503,6 +503,13 @@ dialog.entry-palace-modal-card::backdrop {
   transition: all 0.16s ease;
 }
 
+.entry-mode-tabs .d3-rubber-pill.is-entry-tab {
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(244, 191, 55, 0.26), rgba(217, 152, 24, 0.22));
+  border: 1px solid rgba(244, 191, 55, 0.85);
+  box-shadow: 0 0 12px rgba(244, 191, 55, 0.18);
+}
+
 .entry-mode-tab.is-active {
   background: linear-gradient(135deg, rgba(244, 191, 55, 0.26), rgba(217, 152, 24, 0.22));
   border-color: rgba(244, 191, 55, 0.85);
@@ -660,7 +667,7 @@ dialog.entry-palace-modal-card::backdrop {
 }
 
 .entry-palace-mandala-bg {
-  animation: entryMandalaDrift 68s linear infinite;
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

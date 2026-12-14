@@ -127,7 +127,7 @@
   border: 2px solid currentColor;
   opacity: 0;
   pointer-events: none;
-  animation: elimPortalBeacon 0.9s 0.32s ease-out infinite;
+  animation: elimPortalBeacon 0.9s 0.32s var(--d3-ease-soft) 1 forwards;
 }
 
 .elim-home-portal.portal-red {
@@ -231,7 +231,7 @@
   position: relative;
   z-index: 9;
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.55));
-  animation: elimBannerPop 0.42s 0.3s cubic-bezier(0.18, 1.3, 0.4, 1) both;
+  animation: elimBannerPop 0.32s 0.24s var(--d3-ease-settle) both;
 }
 
 .elim-banner {
@@ -246,7 +246,7 @@
   box-shadow: none;
   transform: none;
   clip-path: none;
-  animation: elimBannerPop 0.44s 0.32s cubic-bezier(0.18, 1.28, 0.4, 1) both;
+  animation: elimBannerPop 0.34s 0.26s var(--d3-ease-settle) both;
 }
 
 .elim-banner::after {

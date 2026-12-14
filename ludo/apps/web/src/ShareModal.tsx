@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Button } from '@astryxdesign/core/Button';
 import { Modal } from './Modal';
 import { copyTextSafe } from './clipboard';
 import { buildCanonicalRoomUrl, buildRoomShareMessage, normalizeRoomCode } from './roomShare';
 import { EntryKeyIconSvg, PalaceMedallionBadge } from './EntryModalArtwork';
+import { useD3Impulse } from './motion/useD3Motion';
 
 interface ShareModalProps {
   roomCode: string;
@@ -24,6 +25,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const [shareNote, setShareNote] = useState('');
   const [qrSvg, setQrSvg] = useState<string>('');
   const [shareError, setShareError] = useState<string>('');
+  const copyCodeWrapRef = useRef<HTMLSpanElement | null>(null);
+  const copyInviteWrapRef = useRef<HTMLSpanElement | null>(null);
+
+  useD3Impulse(copyCodeWrapRef, copiedCode, { peakScale: 1.08, preset: 'pop' });
+  useD3Impulse(copyInviteWrapRef, copiedInvite, { peakScale: 1.04, preset: 'pop' });
 
   const normalizedCode = normalizeRoomCode(roomCode);
   const inviteUrl = buildCanonicalRoomUrl(normalizedCode);
@@ -115,12 +121,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 <span className="share-code-text">#{normalizedCode}</span>
               </div>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              label={copiedCode ? 'Copied ✓' : 'Copy Code'}
-              onClick={() => void handleCopyCode()}
-            />
+            <span ref={copyCodeWrapRef} style={{ display: 'inline-flex' }}>
+              <Button
+                variant="secondary"
+                size="sm"
+                label={copiedCode ? 'Copied ✓' : 'Copy Code'}
+                onClick={() => void handleCopyCode()}
+              />
+            </span>
           </div>
           <div className="share-url-readout" title={inviteUrl}>
             {inviteUrl}
@@ -152,12 +160,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             label="Share"
             onClick={() => void handleNativeShare()}
           />
-          <Button
-            variant="secondary"
-            width="100%"
-            label={copiedInvite ? 'Invite Copied ✓' : 'Copy Invite'}
-            onClick={() => void handleCopyInvite()}
-          />
+          <span ref={copyInviteWrapRef} style={{ display: 'flex', width: '100%' }}>
+            <Button
+              variant="secondary"
+              width="100%"
+              label={copiedInvite ? 'Invite Copied ✓' : 'Copy Invite'}
+              onClick={() => void handleCopyInvite()}
+            />
+          </span>
         </div>
 
         {shareNote && <div className="share-status-note" role="status">{shareNote}</div>}
