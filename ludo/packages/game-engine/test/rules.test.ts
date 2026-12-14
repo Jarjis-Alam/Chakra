@@ -16,6 +16,23 @@ describe('ludo engine',()=>{
  it('moves through each home-lane cell one step at a time',()=>{let s=playing(); s={...s,tokens:s.tokens.map((ts,i)=>i===0?[{kind:'home',progress:1},...ts.slice(1)]:ts)}; s=moveToken({...s,currentPlayer:0,dice:1},0,0,1).state; expect(s.tokens[0][0]).toEqual({kind:'home',progress:2}); s=moveToken({...s,currentPlayer:0,dice:1},0,0,1).state; expect(s.tokens[0][0]).toEqual({kind:'home',progress:3}); s=moveToken({...s,currentPlayer:0,dice:1},0,0,1).state; expect(s.tokens[0][0]).toEqual({kind:'home',progress:4}); s=moveToken({...s,currentPlayer:0,dice:1},0,0,1).state; expect(s.tokens[0][0]).toEqual({kind:'home',progress:5}); const finished=moveToken({...s,currentPlayer:0,dice:1},0,0,1); expect(finished.state.tokens[0][0]).toEqual({kind:'home',progress:6});});
  it('does not move beyond the final home position',()=>{let s=playing(); s={...s,tokens:s.tokens.map((ts,i)=>i===0?[{kind:'home',progress:5},...ts.slice(1)]:ts)}; expect(legalTokens(s,0,2)).toEqual([]); expect(legalTokens(s,0,1)).toEqual([0]);});
  it('auto-passes when no token can move',()=>{const s=roll(playing(),0,4); expect(s.dice).toBeNull(); expect(s.currentPlayer).toBe(1);});
+ it('passes turn without bonus roll when rolling 6 with no legal move (e.g. only needing 3 in home lane)',()=>{
+   let s=playing();
+   s={...s,tokens:s.tokens.map((ts,i)=>i===0?[{kind:'home',progress:6},{kind:'home',progress:6},{kind:'home',progress:6},{kind:'home',progress:3}]:ts)};
+   const next=roll(s,0,6);
+   expect(next.currentPlayer).toBe(1);
+   expect(next.dice).toBeNull();
+   expect(next.consecutiveSixes).toBe(0);
+   expect(next.lastNotice?.type).toBe('auto_pass');
+ });
+ it('resets prior consecutive sixes when rolling an unusable 6 in home lane',()=>{
+   let s=playing();
+   s={...s,consecutiveSixes:1,tokens:s.tokens.map((ts,i)=>i===0?[{kind:'home',progress:6},{kind:'home',progress:6},{kind:'home',progress:6},{kind:'home',progress:2}]:ts)};
+   const next=roll(s,0,6);
+   expect(next.currentPlayer).toBe(1);
+   expect(next.dice).toBeNull();
+   expect(next.consecutiveSixes).toBe(0);
+ });
  it('forfeits after three consecutive sixes',()=>{let s=playing(); s=moveToken(roll(s,0,6),0,0,6).state; s=moveToken(roll(s,0,6),0,1,6).state; s=roll(s,0,6); expect(s.currentPlayer).toBe(1); expect(s.dice).toBeNull(); expect(s.consecutiveSixes).toBe(0);});
  it('awards bonus turn on capture',()=>{let s=playing(); s={...s,currentPlayer:0,tokens:[[{kind:'path',progress:26},{kind:'base'},{kind:'base'},{kind:'base'}],[],[{kind:'path',progress:1},{kind:'base'},{kind:'base'},{kind:'base'}],[]]}; s=roll(s,0,1); const cap=moveToken(s,0,0,1); expect(cap.captured).toBe(true); expect(cap.state.tokens[2][0]).toEqual({kind:'base'}); expect(cap.state.currentPlayer).toBe(0); expect(cap.state.lastNotice?.type).toBe('extra_turn');});
  it('handles 2-player match ending when 1st player finishes',()=>{const twoPlayers:Player[]=[{id:'p0',name:'Alice',color:'red',seat:0},{id:'p1',name:'Bob',color:'green',seat:1}]; let s=startGame(initialState(twoPlayers)); s={...s,tokens:[[...Array(3).fill({kind:'home',progress:6}),{kind:'home',progress:5}],Array(4).fill({kind:'base'}),[],[]]}; const out=moveToken({...s,dice:1},0,3,1); expect(out.winner).toBe(true); expect(out.state.status).toBe('finished'); expect(out.state.winner).toBe(0); expect(out.state.rankings).toEqual([0]); expect(out.state.turnExpiresAt).toBeNull();});

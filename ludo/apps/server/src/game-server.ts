@@ -1111,7 +1111,7 @@ export class LudoService {
           hasLegalMoves: postRollLegal.length > 0,
           legalCount: postRollLegal.length,
           autoMoved: false,
-          isExtraTurn: value === 6,
+          isExtraTurn: value === 6 && postRollLegal.length > 0,
         });
         return { ok: true, value, version: room.state.version, state: this.snapshot(room) };
       }
@@ -2990,7 +2990,7 @@ export class LudoService {
               legalCount: postRollLegal.length,
               autoMoved: willAutoMove,
               ...(willAutoMove ? { autoToken: postRollLegal[0], autoReason: 'single' } : {}),
-              isExtraTurn: value === 6,
+              isExtraTurn: value === 6 && postRollLegal.length > 0,
             });
 
             if (willAutoMove) {

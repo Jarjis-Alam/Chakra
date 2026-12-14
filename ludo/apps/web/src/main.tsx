@@ -723,10 +723,11 @@ function App() {
         name: data.playerName,
         dice: data.value,
       };
+      const hasBonusRoll = data.value === 6 && data.hasLegalMoves;
       addActivityItem({
-        type: data.value === 6 ? 'bonus' : 'dice',
-        icon: data.value === 6 ? '🎉' : '🎲',
-        message: data.value === 6
+        type: hasBonusRoll ? 'bonus' : 'dice',
+        icon: hasBonusRoll ? '🎉' : '🎲',
+        message: hasBonusRoll
           ? `${data.playerName} rolled a 6! (Bonus roll awarded)`
           : !data.hasLegalMoves
             ? `${data.playerName} rolled a ${data.value} (No legal moves)`
@@ -740,7 +741,7 @@ function App() {
 
       window.setTimeout(() => {
         setRolling(false);
-        if (data.value === 6) {
+        if (hasBonusRoll) {
           AudioEngine.playSix();
           triggerHaptic('success');
         }
@@ -750,7 +751,7 @@ function App() {
         const isMe = data.seat === localSeat;
         let noticeText = '';
         if (isMe) {
-          if (data.value === 6) {
+          if (hasBonusRoll) {
             noticeText = '🎉 YOU ROLLED A 6! Bonus roll awarded — Select a glowing pawn.';
           } else if (data.hasLegalMoves) {
             noticeText = `🎲 YOU ROLLED A ${data.value}! Tap a glowing pawn on the board.`;
@@ -758,7 +759,7 @@ function App() {
             noticeText = `⚠️ YOU ROLLED A ${data.value} with no legal moves. Passing turn…`;
           }
         } else {
-          if (data.value === 6) {
+          if (hasBonusRoll) {
             noticeText = `🎉 ${data.playerName} rolled a 6! (Bonus roll awarded)`;
           } else if (data.hasLegalMoves) {
             noticeText = `🎲 ${data.playerName} rolled a ${data.value}.`;
@@ -2014,7 +2015,7 @@ function App() {
           return;
         }
         setLastDice(result.value);
-        if (result.value === 6) {
+        if (result.value === 6 && result.state?.dice === 6) {
           AudioEngine.playSix();
           triggerHaptic('success');
         }

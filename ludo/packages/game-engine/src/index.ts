@@ -796,12 +796,12 @@ export function roll(state: GameState, player: PlayerIndex, value: number, now =
     if (nextDeadRolls) {
       nextDeadRolls[player] = allBase ? (nextDeadRolls[player] ?? 0) + 1 : 0;
     }
-    const nextPlayer = value === 6 ? player : getNextPlayer(player, remainingSeats);
+    const nextPlayer = getNextPlayer(player, remainingSeats);
     return {
       ...state,
       currentPlayer: nextPlayer,
       dice: null,
-      consecutiveSixes: sixes,
+      consecutiveSixes: 0,
       ...(nextDeadRolls ? { deadRolls: nextDeadRolls } : {}),
       version: state.version + 1,
       turnExpiresAt: now + turnDurationMs,
