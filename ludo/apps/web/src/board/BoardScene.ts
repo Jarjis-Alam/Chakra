@@ -10,36 +10,57 @@ import {
 } from 'pixi.js';
 import 'pixi.js/unsafe-eval';
 import {
-  SAFE_CELLS,
+  CELLS_PER_ARM,
   absoluteCell,
   isSameTeam,
+  maxPathProgressFor,
+  pathLengthFor,
   previewMoveOutcome,
   previewTokenDestination,
+  resolveBoardSize,
   resolveGameRules,
+  safeCellsFor,
   seatTotalProgress,
+  startOffsetFor,
   teamOf,
+  type BoardSize,
   type CaptureTag,
   type GameRules,
   type GameState,
   type PlayerIndex,
 } from '@ludo/game-engine';
 import { AudioEngine } from '../AudioEngine';
-import { BASE_SOCKETS, BOARD_DESIGN } from './geometry';
 import {
+  BASE_SOCKETS,
+  BOARD_CENTER,
+  BOARD_DESIGN,
   CENTRE_RECT,
-  GOAL_POINTS,
   HOME_LANE_COORDS,
   SOCKET_UNITS,
   START_DIRECTION,
   START_TRACK_CELL,
   TRACK_COORDS,
   YARD_RECTS,
+  armInwardAngleRad,
+  baseSocketsForSeat,
+  boardCellUnits,
+  boardPolygon,
   captureWaypoints,
+  centerPolygon,
+  goalPoint,
+  goalSectorPolygon,
+  homeLaneCellQuad,
+  homeLanePoint,
   occupancyKey,
+  socketUnitsFor,
   stackOffset,
   tokenPoint,
   tokenWaypoints,
-  trackCellForProgress,
+  trackCellAngle,
+  trackCellQuad,
+  trackPoint,
+  yardCenter,
+  yardPolygon,
   type UnitPoint,
 } from './geometry';
 import {
@@ -234,6 +255,7 @@ export class BoardScene {
   private currentBoardTheme: BoardThemeId = 'ivory';
   private currentPawnSkin: PawnSkinId = 'lacquer';
   private currentSeasonalEdition: SeasonalEditionId = 'classic';
+  private currentBoardSize: BoardSize = 4;
   private boardLayerCached = false;
   private pawnTextureCache = new Map<string, Texture[]>();
   private pawnTextures: Texture[] = [];
@@ -376,10 +398,16 @@ export class BoardScene {
     const nextTheme = resolveBoardTheme(next.boardTheme).id;
     const nextSkin = resolvePawnSkin(next.pawnSkin);
     const nextSeasonal = resolveSeasonalEdition(next.seasonalEdition);
+    const nextBoardSize = resolveBoardSize(next.rules?.boardSize, next.players);
     let visualsChanged = false;
-    if (nextTheme !== this.currentBoardTheme || nextSeasonal !== this.currentSeasonalEdition) {
+    if (
+      nextTheme !== this.currentBoardTheme ||
+      nextSeasonal !== this.currentSeasonalEdition ||
+      nextBoardSize !== this.currentBoardSize
+    ) {
       this.currentBoardTheme = nextTheme;
       this.currentSeasonalEdition = nextSeasonal;
+      this.currentBoardSize = nextBoardSize;
       this.rebuildBoardThemeVisuals();
       this.rebuildPawnSkinTextures();
       visualsChanged = true;
@@ -557,6 +585,8 @@ export class BoardScene {
     this.particlePool = [];
     this.buildBoard();
     this.paintInactiveVeils();
+    this.paintActiveYardRings();
+    this.syncDeployGlowPositions();
     this.paintCentreOrbit();
     const isWinter = this.currentSeasonalEdition === 'winter';
     this.deployGlows.forEach((glow) => {
@@ -579,6 +609,13 @@ export class BoardScene {
   private buildBoard(): void {
     const g = new Graphics();
     const theme = this.boardTheme();
+    if (this.currentBoardSize !== 4) {
+      this.buildRadialBoard(g, theme, this.currentBoardSize);
+      this.boardLayer.addChild(g);
+      this.boardLayer.cacheAsTexture?.({ resolution: 1, antialias: false });
+      this.boardLayerCached = true;
+      return;
+    }
 
     // Base jewel-parchment or obsidian/jade/sandstone carved slab
     g.roundRect(0, 0, BOARD_DESIGN, BOARD_DESIGN, 36).fill(theme.ivory);
@@ -626,7 +663,7 @@ export class BoardScene {
       if (startSeat !== undefined) {
         this.paintCell(g, cell, seatStyle(Number(startSeat)).start, true, false);
         this.paintChevron(g, cell, START_DIRECTION[Number(startSeat)]);
-      } else if (SAFE_CELLS.has(abs) && (abs === 8 || abs === 21 || abs === 34 || abs === 47)) {
+      } else if (safeCellsFor(4).has(abs) && (abs === 8 || abs === 21 || abs === 34 || abs === 47)) {
         this.paintSafeCell(g, cell);
       } else {
         this.paintCell(g, cell, null, false, abs % 2 === 0);
@@ -683,6 +720,281 @@ export class BoardScene {
     this.boardLayer.addChild(g);
     this.boardLayer.cacheAsTexture?.({ resolution: 1, antialias: false });
     this.boardLayerCached = true;
+  }
+
+  private buildRadialBoard(g: Graphics, theme: BoardThemePalette, boardSize: 6 | 8): void {
+    const polyPts = boardPolygon(boardSize).flatMap((p) => [p.x * 100, p.y * 100]);
+    const pathLen = pathLengthFor(boardSize);
+    const cellU = boardCellUnits(boardSize);
+    const safeCells = safeCellsFor(boardSize);
+
+    // Outer polygonal slab + subtle patina
+    g.poly(polyPts).fill(theme.ivory);
+    if (this.currentBoardTheme === 'midnight') {
+      g.circle(BOARD_DESIGN / 2, BOARD_DESIGN / 2, BOARD_DESIGN * 0.42).fill({ color: 0x1e4b84, alpha: 0.14 });
+      for (let i = 0; i < 24; i += 1) {
+        const a = (i * Math.PI * 2) / 24 + 0.14;
+        const r = 180 + ((i * 193) % 440);
+        g.circle(BOARD_DESIGN / 2 + Math.cos(a) * r, BOARD_DESIGN / 2 + Math.sin(a) * r, i % 3 === 0 ? 2.4 : 1.6).fill({
+          color: i % 2 === 0 ? 0xffdf85 : 0x93c5fd,
+          alpha: 0.24,
+        });
+      }
+    }
+
+    // Track cells (78 for hex, 104 for oct)
+    for (let abs = 0; abs < pathLen; abs += 1) {
+      const quad = trackCellQuad(abs, boardSize);
+      const center = trackPoint(abs, boardSize);
+      const offset = abs % CELLS_PER_ARM;
+      const seat = Math.floor(abs / CELLS_PER_ARM);
+      if (offset === 0) {
+        this.paintCellQuad(g, quad, seatStyle(seat).start, true, false);
+        this.paintRotatedChevron(g, center.x * 100, center.y * 100, armInwardAngleRad(seat, boardSize), cellU);
+      } else if (safeCells.has(abs) && offset === 8) {
+        this.paintRotatedSafeCell(g, quad, center.x * 100, center.y * 100, trackCellAngle(abs, boardSize), cellU);
+      } else {
+        this.paintCellQuad(g, quad, null, false, abs % 2 === 0);
+      }
+    }
+
+    // Home lanes (5 cells per arm)
+    for (let seat = 0; seat < boardSize; seat += 1) {
+      const style = seatStyle(seat);
+      const inward = armInwardAngleRad(seat, boardSize);
+      for (let step = 0; step < 5; step += 1) {
+        const quad = homeLaneCellQuad(seat, step, boardSize);
+        const center = homeLanePoint(seat, step + 1, boardSize);
+        this.paintCellQuad(g, quad, style.lane, false, false);
+        this.paintRotatedHomeArrow(g, center.x * 100, center.y * 100, inward, cellU);
+      }
+    }
+
+    // Radial wedge yards + central polygon hub
+    for (let seat = 0; seat < boardSize; seat += 1) {
+      this.paintRadialYard(g, seat, boardSize);
+    }
+    this.paintRadialCentre(g, boardSize);
+
+    // Outer slab rim + Winter ice frame
+    const isWinter = this.currentSeasonalEdition === 'winter';
+    g.poly(polyPts).stroke({
+      width: 5,
+      color: isWinter ? 0xa9d8fc : 0xf4c24d,
+      alpha: isWinter ? 0.65 : 0.42,
+      join: 'round',
+    });
+    if (isWinter) {
+      const innerFrost = boardPolygon(boardSize).flatMap((p) => [
+        750 + (p.x * 100 - 750) * 0.988,
+        750 + (p.y * 100 - 750) * 0.988,
+      ]);
+      g.poly(innerFrost).stroke({ width: 3.5, color: 0xe6f4ff, alpha: 0.72, join: 'round' });
+    }
+  }
+
+  private paintCellQuad(
+    g: Graphics,
+    quad: readonly UnitPoint[],
+    ribbon: readonly [string, string, string] | null,
+    isStart: boolean,
+    isAlternate: boolean
+  ): void {
+    const theme = this.boardTheme();
+    const pts = quad.flatMap((p) => [p.x * 100, p.y * 100]);
+    const base = ribbon ? ribbon[1] : theme.ivory;
+    g.poly(pts).fill(base);
+    if (ribbon) {
+      const cx = (pts[0] + pts[2] + pts[4] + pts[6]) / 4;
+      const cy = (pts[1] + pts[3] + pts[5] + pts[7]) / 4;
+      const inset = pts.map((v, idx) => {
+        const c = idx % 2 === 0 ? cx : cy;
+        return c + (v - c) * 0.88;
+      });
+      g.poly(inset).fill({ color: ribbon[0], alpha: isStart ? 0.56 : 0.42 });
+    } else if (isAlternate) {
+      const cx = (pts[0] + pts[2] + pts[4] + pts[6]) / 4;
+      const cy = (pts[1] + pts[3] + pts[5] + pts[7]) / 4;
+      const inset = pts.map((v, idx) => {
+        const c = idx % 2 === 0 ? cx : cy;
+        return c + (v - c) * 0.9;
+      });
+      g.poly(inset).fill({ color: theme.ivoryTop, alpha: 0.55 });
+    }
+    g.poly(pts).stroke({ width: 2, color: theme.seam, alpha: ribbon ? 0.68 : theme.seamAlpha, join: 'round' });
+  }
+
+  private paintRotatedSafeCell(
+    g: Graphics,
+    quad: readonly UnitPoint[],
+    cx: number,
+    cy: number,
+    angleRad: number,
+    cellU: number
+  ): void {
+    const theme = this.boardTheme();
+    const pts = quad.flatMap((p) => [p.x * 100, p.y * 100]);
+    g.poly(pts).fill(theme.safe).stroke({ width: 2, color: theme.seam, alpha: 0.6, join: 'round' });
+    const isWinter = this.currentSeasonalEdition === 'winter';
+    const compassStroke = isWinter ? 0x9ad0f8 : theme.safeStarStroke;
+    const scale = cellU;
+    g.circle(cx, cy, 38 * scale)
+      .fill({ color: compassStroke, alpha: isWinter ? 0.16 : 0.12 })
+      .stroke({ width: 2, color: compassStroke, alpha: isWinter ? 0.62 : 0.45 });
+    const points: number[] = [];
+    const outer = 28 * scale;
+    const inner = 12 * scale;
+    for (let i = 0; i < 10; i += 1) {
+      const radius = i % 2 === 0 ? outer : inner;
+      const angle = (Math.PI / 5) * i - Math.PI / 2 + angleRad;
+      points.push(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+    }
+    g.poly(points).fill(theme.safeStar).stroke({ width: 3.6 * scale, color: theme.safeStarStroke, join: 'round' });
+    g.circle(cx, cy, 4.8 * scale).fill('#e04634').stroke({ width: 1.3, color: '#fff8dc' });
+  }
+
+  private paintRotatedChevron(
+    g: Graphics,
+    cx: number,
+    cy: number,
+    angleRad: number,
+    cellU: number
+  ): void {
+    const theme = this.boardTheme();
+    g.circle(cx, cy, 30 * cellU)
+      .fill({ color: theme.chevronBg, alpha: 0.88 })
+      .stroke({ width: 3.8 * cellU, color: theme.chevronStroke, alpha: 0.96 });
+    const fx = Math.cos(angleRad);
+    const fy = Math.sin(angleRad);
+    const px = -fy;
+    const py = fx;
+    const a = 8 * cellU;
+    const b = 11.5 * cellU;
+    const tip = b + 2 * cellU;
+    g.poly([
+      cx - fx * a - px * b,
+      cy - fy * a - py * b,
+      cx + fx * tip,
+      cy + fy * tip,
+      cx - fx * a + px * b,
+      cy - fy * a + py * b,
+    ]).fill(theme.chevronFill);
+  }
+
+  private paintRotatedHomeArrow(
+    g: Graphics,
+    cx: number,
+    cy: number,
+    angleRad: number,
+    cellU: number
+  ): void {
+    const fx = Math.cos(angleRad);
+    const fy = Math.sin(angleRad);
+    const px = -fy;
+    const py = fx;
+    const arm = 11 * cellU;
+    const tip = 8.5 * cellU;
+    const back = 6.5 * cellU;
+    g.poly([
+      cx - fx * back - px * arm,
+      cy - fy * back - py * arm,
+      cx + fx * tip,
+      cy + fy * tip,
+      cx - fx * back + px * arm,
+      cy - fy * back + py * arm,
+    ]).stroke({
+      width: 3.2 * cellU,
+      color: 0xfff6d6,
+      alpha: 0.36,
+      cap: 'round',
+      join: 'round',
+    });
+  }
+
+  private paintRadialYard(g: Graphics, seat: number, boardSize: 6 | 8): void {
+    const style = seatStyle(seat);
+    const poly = yardPolygon(seat, boardSize).map((p) => ({ x: p.x * 100, y: p.y * 100 }));
+    const pts = poly.flatMap((p) => [p.x, p.y]);
+    const center = yardCenter(seat, boardSize);
+    const cx = center.x * 100;
+    const cy = center.y * 100;
+
+    g.poly(pts).fill(style.yard[1]);
+    const innerPts = poly.flatMap((p) => [cx + (p.x - cx) * 0.92, cy + (p.y - cy) * 0.92]);
+    g.poly(innerPts).fill({ color: style.yard[0], alpha: 0.24 });
+    g.poly(pts).stroke({ width: 4, color: 0x0e2744, join: 'round' });
+    g.poly(innerPts).stroke({ width: 1.8, color: 0xf7cf6c, alpha: 0.48, join: 'round' });
+
+    // Soft pastel courtyard medallion sitting behind the 4 base sockets
+    const platePts = poly.flatMap((p) => [cx + (p.x - cx) * 0.72, cy + (p.y - cy) * 0.72]);
+    g.poly(platePts).fill(style.plate).stroke({ width: 3.5, color: '#fff8ea', join: 'round' });
+
+    const radius = socketUnitsFor(boardSize) * 100 * 0.34;
+    baseSocketsForSeat(seat, boardSize).forEach((socket) => {
+      const sx = socket.x * 100;
+      const sy = socket.y * 100;
+      g.circle(sx, sy + 2, radius + 2.5).fill({ color: 0x0e2744, alpha: 0.16 });
+      g.circle(sx, sy, radius).fill({ color: style.yard[2], alpha: 0.28 });
+      g.circle(sx, sy, radius * 0.78).fill({ color: '#ffffff', alpha: 0.24 });
+      g.circle(sx, sy, radius).stroke({ width: 3.6, color: style.socketRim, alpha: 0.74 });
+    });
+
+    if (this.currentSeasonalEdition === 'winter') {
+      g.poly(innerPts).stroke({ width: 2.5, color: 0xdcf1ff, alpha: 0.5, join: 'round' });
+    }
+  }
+
+  private paintRadialCentre(g: Graphics, boardSize: 6 | 8): void {
+    const theme = this.boardTheme();
+    const cx = BOARD_CENTER * 100;
+    const cy = BOARD_CENTER * 100;
+    const hull = centerPolygon(boardSize).flatMap((p) => [p.x * 100, p.y * 100]);
+    g.poly(hull).fill(theme.ink);
+
+    for (let seat = 0; seat < boardSize; seat += 1) {
+      const style = seatStyle(seat);
+      const tri = goalSectorPolygon(seat, boardSize).map((p) => ({ x: p.x * 100, y: p.y * 100 }));
+      g.poly(tri.flatMap((p) => [p.x, p.y]))
+        .fill(style.lane[1])
+        .stroke({ width: 3, color: 0x0e2744, join: 'round' });
+      g.poly([
+        cx + (tri[0].x - cx) * 0.78,
+        cy + (tri[0].y - cy) * 0.78,
+        cx,
+        cy,
+        cx + (tri[1].x - cx) * 0.78,
+        cy + (tri[1].y - cy) * 0.78,
+      ]).fill({ color: style.lane[0], alpha: 0.34 });
+    }
+
+    const isWinter = this.currentSeasonalEdition === 'winter';
+    centerPolygon(boardSize).forEach((v) => {
+      g.beginPath()
+        .moveTo(cx, cy)
+        .lineTo(v.x * 100, v.y * 100)
+        .stroke({
+          width: isWinter ? 2.6 : 2.2,
+          color: isWinter ? 0xcbe8ff : 0xf7cf6c,
+          alpha: isWinter ? 0.82 : 0.65,
+        });
+    });
+    g.poly(hull).stroke({ width: 4, color: isWinter ? 0x16426e : 0x0e2744, join: 'round' });
+
+    // Central Mughal rosette medallion
+    g.circle(cx, cy, 48).fill(isWinter ? '#143a66' : '#0e2744');
+    g.circle(cx, cy, 44).fill(isWinter ? '#f2f9ff' : '#fff9ec').stroke({
+      width: 2.8,
+      color: isWinter ? 0x9cd2f8 : 0xf4c24d,
+    });
+    for (let i = 0; i < boardSize * 2; i += 1) {
+      const angle = (i * Math.PI * 2) / (boardSize * 2);
+      const px = cx + Math.cos(angle) * 23;
+      const py = cy + Math.sin(angle) * 23;
+      const petalColor = i % 2 === 0 ? '#e54834' : '#f7ba29';
+      g.ellipse(px, py, 11.5, 7).fill(petalColor).stroke({ width: 1.5, color: 0x0e2744 });
+    }
+    g.circle(cx, cy, 13).fill('#188660').stroke({ width: 2.2, color: 0x0e2744 });
+    g.circle(cx, cy, 6).fill('#ffd24c').stroke({ width: 1.2, color: 0xfff8de });
   }
 
   private paintCell(
@@ -1104,7 +1416,7 @@ export class BoardScene {
 
   private buildOverlays(): void {
     this.badges = [];
-    for (let seat = 0; seat < 4; seat += 1) {
+    for (let seat = 0; seat < 8; seat += 1) {
       const container = new Container();
       const bg = new Graphics();
       const label = new Text({
@@ -1119,12 +1431,13 @@ export class BoardScene {
       });
       label.resolution = 3;
       container.addChild(bg, label);
+      container.visible = seat < this.currentBoardSize;
       this.overlayLayer.addChild(container);
       this.badges.push({ container, bg, label, seat });
     }
 
     this.inactiveVeils = [];
-    for (let seat = 0; seat < 4; seat += 1) {
+    for (let seat = 0; seat < 8; seat += 1) {
       const veil = new Graphics();
       veil.visible = false;
       veil.eventMode = 'none';
@@ -1147,52 +1460,32 @@ export class BoardScene {
     this.overlayLayer.addChild(this.trailGraphic);
 
     this.activeYardRings = [];
-    for (let seat = 0; seat < 4; seat += 1) {
+    for (let seat = 0; seat < 8; seat += 1) {
       const ring = new Graphics();
-      const rect = YARD_RECTS[seat];
-      const rx = rect.x * 100 + 7;
-      const ry = rect.y * 100 + 7;
-      const rs = rect.w * 100 - 14;
-      const style = seatStyle(seat);
-      ring.roundRect(rx, ry, rs, rs, 50).stroke({ width: 7, color: style.glow, alpha: 0.42 });
-      ring.roundRect(rx + 4, ry + 4, rs - 8, rs - 8, 46).stroke({ width: 3.5, color: 0xffd54f, alpha: 0.85 });
-      const tick = 22;
-      const corners: Array<[number, number, number, number]> = [
-        [rx + 18, ry + 18, 1, 1],
-        [rx + rs - 18, ry + 18, -1, 1],
-        [rx + 18, ry + rs - 18, 1, -1],
-        [rx + rs - 18, ry + rs - 18, -1, -1],
-      ];
-      corners.forEach(([cx, cy, dx, dy]) => {
-        ring
-          .moveTo(cx, cy + dy * tick)
-          .lineTo(cx, cy)
-          .lineTo(cx + dx * tick, cy)
-          .stroke({ width: 3.5, color: 0xfff3c4, alpha: 0.9, cap: 'round', join: 'round' });
-      });
       ring.visible = false;
       ring.eventMode = 'none';
       this.overlayLayer.addChild(ring);
       this.activeYardRings.push(ring);
     }
+    this.paintActiveYardRings();
 
     this.deployGlows = [];
     this.deployGlowScale = [];
-    for (let seat = 0; seat < 4; seat += 1) {
-      BASE_SOCKETS[seat].forEach((socket) => {
+    for (let seat = 0; seat < 8; seat += 1) {
+      for (let tok = 0; tok < 4; tok += 1) {
         const glow = new Sprite(this.glowTexture!);
         glow.anchor.set(0.5);
         glow.width = SOCKET_UNITS * 100 * 1.45;
         glow.height = SOCKET_UNITS * 100 * 1.45;
         this.deployGlowScale.push(glow.scale.x);
-        glow.position.set(socket.x * 100, socket.y * 100);
         glow.tint = 0xffc83d;
         glow.visible = false;
         glow.eventMode = 'none';
         this.overlayLayer.addChild(glow);
         this.deployGlows.push(glow);
-      });
+      }
     }
+    this.syncDeployGlowPositions();
 
     this.previewGraphic = new Graphics();
     this.previewGraphic.visible = false;
@@ -1218,7 +1511,7 @@ export class BoardScene {
     this.overlayLayer.addChild(this.centreOrbitGraphic);
 
     this.stackBadges = [];
-    for (let i = 0; i < 16; i += 1) {
+    for (let i = 0; i < 24; i += 1) {
       const container = new Container();
       const bg = new Graphics();
       const label = new Text({
@@ -1242,33 +1535,110 @@ export class BoardScene {
 
   private paintInactiveVeils(): void {
     const theme = this.boardTheme();
+    const boardSize = this.currentBoardSize;
     this.inactiveVeils.forEach((veil, seat) => {
-      const rect = YARD_RECTS[seat];
-      const vx = rect.x * 100;
-      const vy = rect.y * 100;
-      const vs = rect.w * 100;
       veil.clear();
-      veil.roundRect(vx, vy, vs, vs, 28).fill(theme.vacantOuter).stroke({ width: 4.5, color: 0x0e2744 });
-      const pad = vs * 0.085;
-      veil.roundRect(vx + pad, vy + pad, vs - pad * 2, vs - pad * 2, 42).fill(theme.vacantInner);
-      veil.roundRect(vx + pad, vy + pad, vs - pad * 2, vs - pad * 2, 42).stroke({
-        width: 4,
-        color: theme.vacantRing,
-        alpha: 0.55,
-      });
-      const radius = SOCKET_UNITS * 100 * 0.27;
-      BASE_SOCKETS[seat].forEach((socket) => {
+      if (seat >= boardSize) return;
+      if (boardSize === 4) {
+        const rect = YARD_RECTS[seat];
+        const vx = rect.x * 100;
+        const vy = rect.y * 100;
+        const vs = rect.w * 100;
+        veil.roundRect(vx, vy, vs, vs, 28).fill(theme.vacantOuter).stroke({ width: 4.5, color: 0x0e2744 });
+        const pad = vs * 0.085;
+        veil.roundRect(vx + pad, vy + pad, vs - pad * 2, vs - pad * 2, 42).fill(theme.vacantInner);
+        veil.roundRect(vx + pad, vy + pad, vs - pad * 2, vs - pad * 2, 42).stroke({
+          width: 4,
+          color: theme.vacantRing,
+          alpha: 0.55,
+        });
+        const radius = SOCKET_UNITS * 100 * 0.27;
+        BASE_SOCKETS[seat].forEach((socket) => {
+          const sx = socket.x * 100;
+          const sy = socket.y * 100;
+          veil.circle(sx, sy, radius).fill(this.currentBoardTheme === 'midnight' ? '#25334a' : '#ddd0bb');
+          veil.circle(sx, sy, radius).stroke({ width: 4, color: theme.vacantRing, alpha: 0.72 });
+        });
+        return;
+      }
+
+      const poly = yardPolygon(seat, boardSize).map((p) => ({ x: p.x * 100, y: p.y * 100 }));
+      const center = yardCenter(seat, boardSize);
+      const cx = center.x * 100;
+      const cy = center.y * 100;
+      const pts = poly.flatMap((p) => [p.x, p.y]);
+      const innerPts = poly.flatMap((p) => [cx + (p.x - cx) * 0.76, cy + (p.y - cy) * 0.76]);
+      veil.poly(pts).fill(theme.vacantOuter).stroke({ width: 4, color: 0x0e2744, join: 'round' });
+      veil.poly(innerPts).fill(theme.vacantInner).stroke({ width: 3.5, color: theme.vacantRing, alpha: 0.55, join: 'round' });
+      const radius = socketUnitsFor(boardSize) * 100 * 0.34;
+      baseSocketsForSeat(seat, boardSize).forEach((socket) => {
         const sx = socket.x * 100;
         const sy = socket.y * 100;
         veil.circle(sx, sy, radius).fill(this.currentBoardTheme === 'midnight' ? '#25334a' : '#ddd0bb');
-        veil.circle(sx, sy, radius).stroke({ width: 4, color: theme.vacantRing, alpha: 0.72 });
+        veil.circle(sx, sy, radius).stroke({ width: 3.5, color: theme.vacantRing, alpha: 0.72 });
       });
     });
   }
 
+  private paintActiveYardRings(): void {
+    const boardSize = this.currentBoardSize;
+    this.activeYardRings.forEach((ring, seat) => {
+      ring.clear();
+      if (seat >= boardSize) return;
+      const style = seatStyle(seat);
+      if (boardSize === 4) {
+        const rect = YARD_RECTS[seat];
+        const rx = rect.x * 100 + 7;
+        const ry = rect.y * 100 + 7;
+        const rs = rect.w * 100 - 14;
+        ring.roundRect(rx, ry, rs, rs, 50).stroke({ width: 7, color: style.glow, alpha: 0.42 });
+        ring.roundRect(rx + 4, ry + 4, rs - 8, rs - 8, 46).stroke({ width: 3.5, color: 0xffd54f, alpha: 0.85 });
+        const tick = 22;
+        const corners: Array<[number, number, number, number]> = [
+          [rx + 18, ry + 18, 1, 1],
+          [rx + rs - 18, ry + 18, -1, 1],
+          [rx + 18, ry + rs - 18, 1, -1],
+          [rx + rs - 18, ry + rs - 18, -1, -1],
+        ];
+        corners.forEach(([cx, cy, dx, dy]) => {
+          ring
+            .moveTo(cx, cy + dy * tick)
+            .lineTo(cx, cy)
+            .lineTo(cx + dx * tick, cy)
+            .stroke({ width: 3.5, color: 0xfff3c4, alpha: 0.9, cap: 'round', join: 'round' });
+        });
+        return;
+      }
+
+      const poly = yardPolygon(seat, boardSize).map((p) => ({ x: p.x * 100, y: p.y * 100 }));
+      const pts = poly.flatMap((p) => [p.x, p.y]);
+      ring.poly(pts).stroke({ width: 6, color: style.glow, alpha: 0.45, join: 'round' });
+      ring.poly(pts).stroke({ width: 3, color: 0xffd54f, alpha: 0.88, join: 'round' });
+    });
+  }
+
+  private syncDeployGlowPositions(): void {
+    const boardSize = this.currentBoardSize;
+    const glowSize = socketUnitsFor(boardSize) * 100 * 1.45;
+    for (let seat = 0; seat < 8; seat += 1) {
+      const sockets = seat < boardSize ? baseSocketsForSeat(seat, boardSize) : baseSocketsForSeat(0, 4);
+      for (let tok = 0; tok < 4; tok += 1) {
+        const idx = seat * 4 + tok;
+        const glow = this.deployGlows[idx];
+        const socket = sockets[tok];
+        if (!glow || !socket) continue;
+        glow.width = glowSize;
+        glow.height = glowSize;
+        this.deployGlowScale[idx] = glow.scale.x;
+        glow.position.set(socket.x * 100, socket.y * 100);
+        if (seat >= boardSize) glow.visible = false;
+      }
+    }
+  }
+
   private buildPawns(): void {
     this.pawns = [];
-    for (let seat = 0; seat < 4; seat += 1) {
+    for (let seat = 0; seat < 8; seat += 1) {
       for (let token = 0; token < 4; token += 1) {
         const texture = this.pawnTextures[seat] ?? this.pawnTextures[0];
         const sprite = new Sprite(texture);
@@ -1394,18 +1764,22 @@ export class BoardScene {
     if (!state || !state.showCaptureHints || state.localSeat < 0) return threatened;
     const targetSeat = this.effectiveTargetSeat(state);
     if (targetSeat < 0) return threatened;
+    const boardSize = this.currentBoardSize;
+    const pathLen = pathLengthFor(boardSize);
+    const maxTrack = maxPathProgressFor(boardSize);
+    const safeCells = safeCellsFor(boardSize);
     const rules = resolveGameRules(state.rules);
     const myTokens = state.tokens[targetSeat] || [];
     myTokens.forEach((pos, tokenIdx) => {
       if (pos.kind !== 'path') return;
-      const myCell = absoluteCell(targetSeat as PlayerIndex, pos.progress);
-      if (SAFE_CELLS.has(myCell)) return;
+      const myCell = absoluteCell(targetSeat as PlayerIndex, pos.progress, boardSize);
+      if (safeCells.has(myCell)) return;
       if (rules.pairFortress) {
         let allies = 0;
         for (const p of state.players) {
           if (!isSameTeam(p.seat as PlayerIndex, targetSeat as PlayerIndex, rules)) continue;
           allies += (state.tokens[p.seat] || []).filter(
-            (t) => t.kind === 'path' && absoluteCell(p.seat as PlayerIndex, t.progress) === myCell
+            (t) => t.kind === 'path' && absoluteCell(p.seat as PlayerIndex, t.progress, boardSize) === myCell
           ).length;
         }
         if (allies >= 2) return;
@@ -1413,11 +1787,11 @@ export class BoardScene {
       state.players.forEach((player) => {
         if (isSameTeam(player.seat as PlayerIndex, targetSeat as PlayerIndex, rules)) return;
         (state.tokens[player.seat] || []).forEach((opponent) => {
-          if (opponent.kind !== 'path' || opponent.progress >= 50) return;
-          const opponentCell = absoluteCell(player.seat as PlayerIndex, opponent.progress);
-          let distance = (myCell - opponentCell + 52) % 52;
-          if (distance === 0) distance = 52;
-          if (distance >= 1 && distance <= 6 && opponent.progress + distance <= 50) {
+          if (opponent.kind !== 'path' || opponent.progress >= maxTrack) return;
+          const opponentCell = absoluteCell(player.seat as PlayerIndex, opponent.progress, boardSize);
+          let distance = (myCell - opponentCell + pathLen) % pathLen;
+          if (distance === 0) distance = pathLen;
+          if (distance >= 1 && distance <= 6 && opponent.progress + distance <= maxTrack) {
             threatened.add(`${targetSeat}-${tokenIdx}`);
           }
         });
@@ -1428,11 +1802,15 @@ export class BoardScene {
 
   private pawnSizes(): PawnSizes {
     const source = this.state?.compactPawns ? COMPACT_PAWN_SIZES : FALLBACK_PAWN_SIZES;
-    const scale = BOARD_DESIGN / REFERENCE_BOARD_PX;
+    const scale = (BOARD_DESIGN / REFERENCE_BOARD_PX) * boardCellUnits(this.currentBoardSize);
+    const baseScale =
+      this.currentBoardSize === 4
+        ? scale
+        : (BOARD_DESIGN / REFERENCE_BOARD_PX) * (this.currentBoardSize === 6 ? 0.68 : 0.56);
     return {
       track: source.track * scale,
       cluster: source.cluster * scale,
-      base: source.base * scale,
+      base: source.base * baseScale,
       goal: source.goal * scale,
     };
   }
@@ -1440,6 +1818,7 @@ export class BoardScene {
   private applyPawnState(): void {
     const state = this.state;
     if (!state) return;
+    const boardSize = this.currentBoardSize;
     const activeSeats = new Set(state.players.map((player) => player.seat));
     const canAct = this.canAct();
     const selectable = this.selectableTokens();
@@ -1448,7 +1827,7 @@ export class BoardScene {
 
     this.pawns.forEach((pawn) => {
       const token = state.tokens[pawn.seat]?.[pawn.token];
-      const isActive = activeSeats.has(pawn.seat) && !!token;
+      const isActive = pawn.seat < boardSize && activeSeats.has(pawn.seat) && !!token;
       pawn.visible = isActive;
       pawn.legal =
         canAct &&
@@ -1465,15 +1844,20 @@ export class BoardScene {
 
     // Yard hints and labels.
     this.badges.forEach((badge) => {
+      if (badge.seat >= boardSize) {
+        badge.container.visible = false;
+        return;
+      }
+      badge.container.visible = true;
       const player = state.players.find((p) => p.seat === badge.seat);
       const teamTag = player && isTeam ? (teamOf(player.seat as PlayerIndex) === 0 ? ' · A' : ' · B') : '';
       this.updateBadge(badge, player ? `${player.name}${teamTag}` : 'VACANT', !!player);
     });
     this.inactiveVeils.forEach((veil, seat) => {
-      veil.visible = !activeSeats.has(seat);
+      veil.visible = seat < boardSize && !activeSeats.has(seat);
     });
     this.activeYardRings.forEach((ring, seat) => {
-      ring.visible = state.currentPlayer === seat && state.isMoving !== true;
+      ring.visible = seat < boardSize && state.currentPlayer === seat && state.isMoving !== true;
       ring.alpha = 0.88;
     });
 
@@ -1484,7 +1868,7 @@ export class BoardScene {
       const seat = Math.floor(index / 4);
       const token = index % 4;
       const pawn = this.pawns.find((p) => p.seat === seat && p.token === token);
-      glow.visible = !!pawn?.legal && !state.isMoving;
+      glow.visible = seat < boardSize && !!pawn?.legal && !state.isMoving;
     });
 
     this.updateLandingPreview();
@@ -1555,7 +1939,8 @@ export class BoardScene {
       kind: dest.kind,
       progress: 'progress' in dest ? dest.progress : 0,
     };
-    const pt = tokenPoint(destBoardToken, previewPawn.seat, previewPawn.token);
+    const boardSize = this.currentBoardSize;
+    const pt = tokenPoint(destBoardToken, previewPawn.seat, previewPawn.token, boardSize);
     const tx = pt.x * 100;
     const ty = pt.y * 100;
     const sx = previewPawn.restX;
@@ -1571,7 +1956,7 @@ export class BoardScene {
     g.clear();
 
     // Actual curved track/lane path waypoints hugging board corners step-by-step
-    const wayPts = tokenWaypoints(cur, destBoardToken, previewPawn.seat, previewPawn.token).map((p) => ({
+    const wayPts = tokenWaypoints(cur, destBoardToken, previewPawn.seat, previewPawn.token, boardSize).map((p) => ({
       x: p.x * 100,
       y: p.y * 100,
     }));
@@ -1705,40 +2090,53 @@ export class BoardScene {
     active: boolean
   ): void {
     const theme = this.boardTheme();
+    const boardSize = this.currentBoardSize;
     const text = active ? name : 'VACANT';
     if (badge.label.text !== text) badge.label.text = text;
-    badge.label.style.fontSize = active ? 27 : 22;
-    badge.label.style.letterSpacing = active ? 0.4 : 1.5;
+    const fontScale = boardSize === 4 ? 1 : boardSize === 6 ? 0.68 : 0.56;
+    badge.label.style.fontSize = Math.round((active ? 27 : 22) * fontScale);
+    badge.label.style.letterSpacing = active ? 0.3 : 1.0;
     badge.label.style.fill = active ? (this.currentBoardTheme === 'midnight' ? '#fff4d6' : theme.crownDark) : '#ffffff';
 
-    const width = Math.min(260, Math.max(114, badge.label.width + 40));
-    const height = active ? 48 : 40;
+    const width = Math.min(boardSize === 4 ? 260 : 156, Math.max(boardSize === 4 ? 114 : 74, badge.label.width + 26 * fontScale));
+    const height = Math.round((active ? 48 : 40) * fontScale);
     badge.bg.clear();
     if (active) {
       badge.bg
         .roundRect(0, 0, width, height, height / 2)
         .fill(theme.badge)
-        .stroke({ width: 3, color: theme.badgeBorder, alpha: 0.94 });
+        .stroke({ width: 2.2, color: theme.badgeBorder, alpha: 0.94 });
     } else {
       badge.bg
         .roundRect(0, 0, width, height, height / 2)
         .fill(theme.vacantPill)
-        .stroke({ width: 2, color: theme.vacantRing, alpha: 0.9 });
+        .stroke({ width: 1.8, color: theme.vacantRing, alpha: 0.9 });
     }
     badge.label.position.set((width - badge.label.width) / 2, (height - badge.label.height) / 2 - 1);
 
-    const rect = YARD_RECTS[badge.seat];
-    const x = rect.x * 100;
-    const y = rect.y * 100;
-    const size = rect.w * 100;
-    const cx = x + (size - width) / 2;
-    if (!active) {
-      badge.container.position.set(cx, y + size - height - 12);
-    } else if (badge.seat === 0 || badge.seat === 1) {
-      badge.container.position.set(cx, y + 12);
-    } else {
-      badge.container.position.set(cx, y + size - height - 12);
+    if (boardSize === 4) {
+      const rect = YARD_RECTS[badge.seat];
+      const x = rect.x * 100;
+      const y = rect.y * 100;
+      const size = rect.w * 100;
+      const cx = x + (size - width) / 2;
+      if (!active) {
+        badge.container.position.set(cx, y + size - height - 12);
+      } else if (badge.seat === 0 || badge.seat === 1) {
+        badge.container.position.set(cx, y + 12);
+      } else {
+        badge.container.position.set(cx, y + size - height - 12);
+      }
+      return;
     }
+
+    // Place pill along the outermost rim of the radial yard wedge clear of all 4 base pawns
+    const poly = yardPolygon(badge.seat, boardSize);
+    const outerMid = poly[2] ?? yardCenter(badge.seat, boardSize);
+    const center = yardCenter(badge.seat, boardSize);
+    const bx = (outerMid.x * 0.88 + center.x * 0.12) * 100;
+    const by = (outerMid.y * 0.88 + center.y * 0.12) * 100;
+    badge.container.position.set(bx - width / 2, by - height / 2);
   }
 
   /* ------------------------------------------------------------------ */
@@ -1748,15 +2146,17 @@ export class BoardScene {
   private layoutResting(): void {
     const state = this.state;
     if (!state) return;
+    const boardSize = this.currentBoardSize;
+    const safeCells = safeCellsFor(boardSize);
     const sizes = this.pawnSizes();
     const activeSeats = new Set(state.players.map((player) => player.seat));
     const groups = new Map<string, PawnView[]>();
 
     this.pawns.forEach((pawn) => {
-      if (pawn.flying) return;
+      if (pawn.flying || pawn.seat >= boardSize) return;
       const token = state.tokens[pawn.seat]?.[pawn.token];
       if (!token || !activeSeats.has(pawn.seat)) return;
-      const key = occupancyKey(token, pawn.seat, pawn.token);
+      const key = occupancyKey(token, pawn.seat, pawn.token, boardSize);
       const list = groups.get(key);
       if (list) list.push(pawn);
       else groups.set(key, [pawn]);
@@ -1774,8 +2174,8 @@ export class BoardScene {
       const packed = key.startsWith('lane-') || key.startsWith('goal-');
       list.forEach((pawn, index) => {
         const token = state.tokens[pawn.seat][pawn.token];
-        const anchor = tokenPoint(token, pawn.seat, pawn.token);
-        const offset = stackOffset(index, count, packed);
+        const anchor = tokenPoint(token, pawn.seat, pawn.token, boardSize);
+        const offset = stackOffset(index, count, packed, boardSize);
         const kind: PawnKind =
           count > 1
             ? token.kind === 'base'
@@ -1795,7 +2195,7 @@ export class BoardScene {
       if (count > 1 && !key.startsWith('base-') && stackBadgeIdx < this.stackBadges.length) {
         const lead = list[0];
         const leadToken = state.tokens[lead.seat][lead.token];
-        const center = tokenPoint(leadToken, lead.seat, lead.token);
+        const center = tokenPoint(leadToken, lead.seat, lead.token, boardSize);
         const badge = this.stackBadges[stackBadgeIdx];
         stackBadgeIdx += 1;
         const rules = resolveGameRules(state.rules);
@@ -1803,7 +2203,7 @@ export class BoardScene {
           rules.pairFortress &&
           key.startsWith('track-') &&
           leadToken.kind === 'path' &&
-          !SAFE_CELLS.has(absoluteCell(lead.seat as PlayerIndex, leadToken.progress)) &&
+          !safeCells.has(absoluteCell(lead.seat as PlayerIndex, leadToken.progress, boardSize)) &&
           list.some((a, i) => list.some((b, j) => i !== j && isSameTeam(a.seat as PlayerIndex, b.seat as PlayerIndex, rules)));
         const text = isFortressCell ? `🛡×${count}` : `×${count}`;
         if (badge.label.text !== text) badge.label.text = text;
@@ -1874,7 +2274,8 @@ export class BoardScene {
       return;
     }
 
-    const waypoints = tokenWaypoints(mover.from, mover.to, mover.seat, mover.token);
+    const boardSize = this.currentBoardSize;
+    const waypoints = tokenWaypoints(mover.from, mover.to, mover.seat, mover.token, boardSize);
     if (waypoints.length <= 1) {
       this.layoutResting();
       return;
@@ -1915,7 +2316,8 @@ export class BoardScene {
       const points = captureWaypoints(
         capturedChange.from,
         capturedChange.seat,
-        capturedChange.token
+        capturedChange.token,
+        boardSize
       ).map((p) => ({ x: p.x * 100, y: p.y * 100 }));
       const measured = measurePath(points);
       const startAt = segmentCount * stepMs + 80 + 120;
@@ -1984,7 +2386,9 @@ export class BoardScene {
         return 'revenge';
       }
       if (previousState?.tokens) {
-        const totals = ([0, 1, 2, 3] as const).map((s) => seatTotalProgress(previousState.tokens[s] || []));
+        const totals = Array.from({ length: boardSize }, (_, s) =>
+          seatTotalProgress(previousState.tokens[s] || [], boardSize)
+        );
         const maxTotal = Math.max(...totals);
         const oppTokens = previousState.tokens[capturedChange.seat] || [];
         let oppMaxPath = -1;
@@ -2158,7 +2562,11 @@ export class BoardScene {
         this.spawnParticles(end.x, end.y, isWinter ? 0xbbe9ff : seatStyle(flight.seat).glow, 10, 120);
       } else {
         const landedToken = flight.targetTokens[flight.seat]?.[flight.token];
-        if (landedToken?.kind === 'path' && SAFE_CELLS.has(absoluteCell(flight.seat as 0 | 1 | 2 | 3, landedToken.progress))) {
+        const safeCells = safeCellsFor(this.currentBoardSize);
+        if (
+          landedToken?.kind === 'path' &&
+          safeCells.has(absoluteCell(flight.seat as PlayerIndex, landedToken.progress, this.currentBoardSize))
+        ) {
           this.spawnParticles(end.x, end.y, isWinter ? 0xbef5ea : 0xffe485, 8, 95);
           this.spawnCallout(end.x, end.y - 26, 'SAFE ★', 0x15803d, 0xf0fdf4);
         }
@@ -2469,23 +2877,78 @@ export class BoardScene {
     const state = this.state;
     const g = this.centerProgressGraphic;
     if (!state || !g) return;
+    const boardSize = this.currentBoardSize;
     const activeSeats = new Set(state.players.map((p) => p.seat));
-    const counts = [0, 1, 2, 3].map((seat) => {
+    const counts = Array.from({ length: boardSize }, (_, seat) => {
       if (!activeSeats.has(seat)) return -1;
       const list = state.tokens[seat] || [];
       return Math.min(4, list.filter((t) => t.kind === 'home' && t.progress >= 6).length);
     });
-    const key = `${this.currentBoardTheme}|${this.currentSeasonalEdition}|${counts.join(',')}`;
+    const key = `${boardSize}|${this.currentBoardTheme}|${this.currentSeasonalEdition}|${counts.join(',')}`;
     if (key === this.lastCenterProgressKey) return;
     this.lastCenterProgressKey = key;
 
     g.clear();
     const isWinter = this.currentSeasonalEdition === 'winter';
+    const cx = BOARD_CENTER * 100;
+    const cy = BOARD_CENTER * 100;
+
+    if (boardSize !== 4) {
+      counts.forEach((count, seat) => {
+        if (count < 0) return;
+        const tri = goalSectorPolygon(seat, boardSize).map((p) => ({ x: p.x * 100, y: p.y * 100 }));
+        const c1 = tri[0];
+        const c2 = tri[1];
+        const midX = (c1.x + c2.x) / 2;
+        const midY = (c1.y + c2.y) / 2;
+        const dx = (midX - cx) / Math.max(1, Math.hypot(midX - cx, midY - cy));
+        const dy = (midY - cy) / Math.max(1, Math.hypot(midX - cx, midY - cy));
+        const tx = -dy;
+        const ty = dx;
+        if (count > 0) {
+          const reach = Math.min(0.95, 0.28 + 0.165 * count);
+          const lerp = (pt: UnitPoint, t: number): UnitPoint => ({
+            x: cx + (pt.x - cx) * t,
+            y: cy + (pt.y - cy) * t,
+          });
+          const outerA = lerp(c1, 0.94);
+          const outerB = lerp(c2, 0.94);
+          const innerStart = 1 - reach * 0.65;
+          const innerA = lerp(c1, Math.max(0.36, innerStart));
+          const innerB = lerp(c2, Math.max(0.36, innerStart));
+          g.poly([outerA.x, outerA.y, innerA.x, innerA.y, innerB.x, innerB.y, outerB.x, outerB.y]).fill({
+            color: isWinter ? 0xa4e2ff : 0xffdf7a,
+            alpha: 0.16 + count * 0.065,
+          });
+          if (count === 4) {
+            g.poly([cx + dx * 52, cy + dy * 52, outerA.x, outerA.y, outerB.x, outerB.y]).stroke({
+              width: 3,
+              color: isWinter ? 0xdff5ff : 0xfff3b8,
+              alpha: 0.88,
+            });
+          }
+        }
+        const edgeDist = Math.hypot(midX - cx, midY - cy) * 0.88;
+        const pipOffsets = [-42, -14, 14, 42];
+        pipOffsets.forEach((off, idx) => {
+          const px = cx + dx * edgeDist + tx * off;
+          const py = cy + dy * edgeDist + ty * off;
+          const lit = idx < count;
+          g.moveTo(px, py - 5.5)
+            .lineTo(px + 5.5, py)
+            .lineTo(px, py + 5.5)
+            .lineTo(px - 5.5, py)
+            .closePath()
+            .fill({ color: lit ? (isWinter ? 0x9fe4ff : 0xffd54f) : 0x0e2744, alpha: lit ? 0.96 : 0.28 })
+            .stroke({ width: 1.5, color: lit ? (isWinter ? 0xf0f9ff : 0xfff9e2) : 0xffffff, alpha: lit ? 0.94 : 0.42 });
+        });
+      });
+      return;
+    }
+
     const x = CENTRE_RECT.x * 100;
     const y = CENTRE_RECT.y * 100;
     const size = CENTRE_RECT.w * 100;
-    const cx = x + size / 2;
-    const cy = y + size / 2;
 
     const specs: Array<{
       c1: UnitPoint;
@@ -2589,12 +3052,14 @@ export class BoardScene {
     g.clear();
 
     // 1. Pair Fortress Octagonal Armor Domes around stacked allied path pawns
+    const boardSize = this.currentBoardSize;
+    const cellU = boardCellUnits(boardSize);
     if (rules.pairFortress) {
       const cellCounts = new Map<string, { cell: number; count: number; seat: number }>();
       state.players.forEach((p) => {
         (state.tokens[p.seat] || []).forEach((tok) => {
           if (tok.kind !== 'path') return;
-          const abs = absoluteCell(p.seat as PlayerIndex, tok.progress);
+          const abs = absoluteCell(p.seat as PlayerIndex, tok.progress, boardSize);
           const ownerKey = rules.mode === 'team' ? `t${teamOf(p.seat as PlayerIndex)}` : `s${p.seat}`;
           const mapKey = `${abs}-${ownerKey}`;
           const prev = cellCounts.get(mapKey);
@@ -2605,19 +3070,19 @@ export class BoardScene {
 
       cellCounts.forEach(({ cell, count }) => {
         if (count < 2) return;
-        const coord = TRACK_COORDS[cell];
-        if (!coord) return;
-        const cx = coord.col * 100 + 50;
-        const cy = coord.row * 100 + 50;
+        const coord = trackPoint(cell, boardSize);
+        const cx = coord.x * 100;
+        const cy = coord.y * 100;
+        const r = 44 * cellU;
         const oct: number[] = [];
         for (let i = 0; i < 8; i += 1) {
           const a = (i * Math.PI) / 4 + Math.PI / 8;
-          oct.push(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+          oct.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
         }
-        g.poly(oct).fill({ color: 0x38bdf8, alpha: 0.14 }).stroke({ width: 3.5, color: 0x7dd3fc, alpha: 0.9 });
+        g.poly(oct).fill({ color: 0x38bdf8, alpha: 0.14 }).stroke({ width: 3.5 * cellU, color: 0x7dd3fc, alpha: 0.9 });
         for (let i = 0; i < 4; i += 1) {
           const a = (i * Math.PI) / 2;
-          g.circle(cx + Math.cos(a) * 43, cy + Math.sin(a) * 43, 3.2).fill(0xffd76a);
+          g.circle(cx + Math.cos(a) * (43 * cellU), cy + Math.sin(a) * (43 * cellU), 3.2 * cellU).fill(0xffd76a);
         }
       });
     }
@@ -2627,14 +3092,12 @@ export class BoardScene {
       const seatToks = state.tokens[targetSeat] || [];
       const hasLegalDeploy = state.legal.some((idx) => seatToks[idx]?.kind === 'base');
       if (hasLegalDeploy) {
-        const startCoord = TRACK_COORDS[START_TRACK_CELL[targetSeat]];
-        if (startCoord) {
-          const sx = startCoord.col * 100 + 50;
-          const sy = startCoord.row * 100 + 50;
-          const isWinterPortal = this.currentSeasonalEdition === 'winter';
-          g.circle(sx, sy, 41).stroke({ width: 3.5, color: isWinterPortal ? 0x9ce2ff : 0xffdf7a, alpha: 0.88 });
-          g.circle(sx, sy, 35).stroke({ width: 2, color: isWinterPortal ? 0xf0f9ff : 0xfff8dc, alpha: 0.72 });
-        }
+        const startPt = trackPoint(startOffsetFor(targetSeat), boardSize);
+        const sx = startPt.x * 100;
+        const sy = startPt.y * 100;
+        const isWinterPortal = this.currentSeasonalEdition === 'winter';
+        g.circle(sx, sy, 41 * cellU).stroke({ width: 3.5 * cellU, color: isWinterPortal ? 0x9ce2ff : 0xffdf7a, alpha: 0.88 });
+        g.circle(sx, sy, 35 * cellU).stroke({ width: 2 * cellU, color: isWinterPortal ? 0xf0f9ff : 0xfff8dc, alpha: 0.72 });
       }
 
       const hasLegalHomeEntry = state.legal.some((idx) => {
@@ -2644,17 +3107,16 @@ export class BoardScene {
         return dest?.kind === 'home';
       });
       if (hasLegalHomeEntry) {
-        const entryCell = HOME_LANE_COORDS[targetSeat]?.[0];
-        if (entryCell) {
-          const hx = entryCell.col * 100 + 50;
-          const hy = entryCell.row * 100 + 50;
-          const isWinterPortal = this.currentSeasonalEdition === 'winter';
-          g.roundRect(hx - 43, hy - 43, 86, 86, 12).stroke({
-            width: 3.5,
-            color: isWinterPortal ? 0x9ce2ff : 0xffd76a,
-            alpha: 0.9,
-          });
-        }
+        const entryPt = homeLanePoint(targetSeat, 1, boardSize);
+        const hx = entryPt.x * 100;
+        const hy = entryPt.y * 100;
+        const half = 43 * cellU;
+        const isWinterPortal = this.currentSeasonalEdition === 'winter';
+        g.roundRect(hx - half, hy - half, half * 2, half * 2, 12 * cellU).stroke({
+          width: 3.5 * cellU,
+          color: isWinterPortal ? 0x9ce2ff : 0xffd76a,
+          alpha: 0.9,
+        });
       }
     }
 
@@ -2667,15 +3129,14 @@ export class BoardScene {
         const tokIdx = Number(tokStr);
         const tok = state.tokens[seat]?.[tokIdx];
         if (!tok || tok.kind !== 'path') return;
-        const abs = absoluteCell(seat as PlayerIndex, tok.progress);
+        const abs = absoluteCell(seat as PlayerIndex, tok.progress, boardSize);
         if (drawnThreatCells.has(abs)) return;
         drawnThreatCells.add(abs);
-        const coord = TRACK_COORDS[abs];
-        if (!coord) return;
-        const cx = coord.col * 100 + 50;
-        const cy = coord.row * 100 + 50;
-        const r = 39;
-        const arm = 12;
+        const coord = trackPoint(abs, boardSize);
+        const cx = coord.x * 100;
+        const cy = coord.y * 100;
+        const r = 39 * cellU;
+        const arm = 12 * cellU;
         const corners: Array<[number, number, number, number]> = [
           [cx - r, cy - r, 1, 1],
           [cx + r, cy - r, -1, 1],
@@ -2686,7 +3147,7 @@ export class BoardScene {
           g.moveTo(ox, oy + dy * arm)
             .lineTo(ox, oy)
             .lineTo(ox + dx * arm, oy)
-            .stroke({ width: 3.5, color: 0xff4d64, alpha: 0.9, cap: 'round', join: 'round' });
+            .stroke({ width: 3.5 * cellU, color: 0xff4d64, alpha: 0.9, cap: 'round', join: 'round' });
         });
       });
     }

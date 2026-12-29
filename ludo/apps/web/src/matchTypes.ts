@@ -124,13 +124,26 @@ export type Snapshot = {
   lastNotice?: LastNotice;
 };
 
-export const SEAT_COLOR_ORDER = ['red', 'green', 'yellow', 'blue'] as const;
+export const SEAT_COLOR_ORDER = [
+  'red',
+  'green',
+  'yellow',
+  'blue',
+  'purple',
+  'orange',
+  'teal',
+  'pink',
+] as const;
 
 export const colorHex: Record<string, string> = {
   red: '#ED3945',
   green: '#08A66A',
   yellow: '#FFAA13',
   blue: '#3978F6',
+  purple: '#8B5CF6',
+  orange: '#F97316',
+  teal: '#06B6D4',
+  pink: '#EC4899',
 };
 
 export const LOCAL_PASSPLAY_STORAGE_KEY = 'ludo_local_passplay_match_v1';

@@ -200,9 +200,9 @@ describe('four-player multiplayer', () => {
     const data = await res.json();
     expect(data.ok).toBe(true);
     expect(data.minPlayers).toBe(2);
-    expect(data.maxPlayers).toBe(4);
+    expect(data.maxPlayers).toBe(8);
     expect(data.version).toBe('0.2.0');
-    expect(data.supportedFeatures).toContain('2-4-players');
+    expect(data.supportedFeatures).toContain('2-8-players');
 
     server.httpServer.close();
   });

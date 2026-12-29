@@ -12,8 +12,12 @@ import {
   finishBlitzGame,
   normalizeRules,
   resolveGameRules,
+  resolveBoardSize,
+  safeCellsFor,
   shouldTriggerPitySix,
+  stateBoardSize,
   teamOf,
+  type BoardSize,
   type BotDifficulty,
   type GameMode,
   type GameRules,
@@ -21,7 +25,6 @@ import {
   type PlayerIndex,
   legalTokens,
   absoluteCell,
-  SAFE_CELLS,
   DEFAULT_TURN_DURATION_MS,
   TURN_DURATION_OPTIONS,
 } from '@ludo/game-engine';
@@ -214,11 +217,11 @@ export class LudoService {
       snapshotHistory: new Map(),
       matchStats: makeMatchStats(),
       rematchReadyIds: new Set(),
-      seatCaptures: [0, 0, 0, 0],
-      seatSafeMoves: [0, 0, 0, 0],
-      seatSixes: [0, 0, 0, 0],
-      consecutiveTimeouts: [0, 0, 0, 0],
-      autopilotSeats: [false, false, false, false],
+      seatCaptures: Array.from({ length: MAX_PLAYERS }, () => 0),
+      seatSafeMoves: Array.from({ length: MAX_PLAYERS }, () => 0),
+      seatSixes: Array.from({ length: MAX_PLAYERS }, () => 0),
+      consecutiveTimeouts: Array.from({ length: MAX_PLAYERS }, () => 0),
+      autopilotSeats: Array.from({ length: MAX_PLAYERS }, () => false),
       awards: undefined,
       statsRecorded: state.status === 'finished',
       kickedPlayerIds: new Set(),
@@ -839,6 +842,19 @@ export class LudoService {
     };
   }
 
+  /** Returns the configured seat capacity (4, 6, or 8) for a room. */
+  private roomCapacity(room: Room): BoardSize {
+    return resolveBoardSize(room.state.rules?.boardSize, [...room.players.values()]);
+  }
+
+  private resetRoomCounters(room: Room) {
+    room.seatCaptures = Array.from({ length: MAX_PLAYERS }, () => 0);
+    room.seatSafeMoves = Array.from({ length: MAX_PLAYERS }, () => 0);
+    room.seatSixes = Array.from({ length: MAX_PLAYERS }, () => 0);
+    room.consecutiveTimeouts = Array.from({ length: MAX_PLAYERS }, () => 0);
+    room.autopilotSeats = Array.from({ length: MAX_PLAYERS }, () => false);
+  }
+
   /** Rebuilds lobby state with players ordered by seat while preserving version, timer, and rules. */
   private rebuildLobbyState(room: Room, rules = room.state.rules) {
     const sortedPlayers = [...room.players.values()].sort((a, b) => a.seat - b.seat);
@@ -1402,9 +1418,10 @@ export class LudoService {
       stats.captures += 1;
       room.seatCaptures[seat] = (room.seatCaptures[seat] || 0) + 1;
     }
+    const boardSize = stateBoardSize(room.state);
     const tokenSeat = result.actedSeat ?? seat;
     const landed = room.state.tokens[tokenSeat]?.[token];
-    if (landed?.kind === 'path' && SAFE_CELLS.has(absoluteCell(tokenSeat, landed.progress))) {
+    if (landed?.kind === 'path' && safeCellsFor(boardSize).has(absoluteCell(tokenSeat, landed.progress, boardSize))) {
       stats.safeMoves += 1;
       room.seatSafeMoves[seat] = (room.seatSafeMoves[seat] || 0) + 1;
     } else if (landed?.kind === 'home') {
@@ -2166,9 +2183,10 @@ export class LudoService {
           this.removeFromPublicQueue(session.id);
           const name = cleanName(payload?.name) || 'Guest';
           const avatarId = cleanAvatarId(payload?.avatarId, session.avatarId);
-          const botCount = Math.min(3, Math.max(1, Number(payload?.botCount ?? 3)));
-          const botDifficulty = cleanBotDifficulty(payload?.botDifficulty);
           const rules = payload?.rules ? normalizeRules(payload.rules) : undefined;
+          const boardSize = resolveBoardSize(rules?.boardSize);
+          const botCount = Math.min(boardSize - 1, Math.max(1, Number(payload?.botCount ?? boardSize - 1)));
+          const botDifficulty = cleanBotDifficulty(payload?.botDifficulty);
           const turnSeconds = TURN_DURATION_OPTIONS.includes(Number(payload?.turnSeconds) as any)
             ? Number(payload?.turnSeconds)
             : DEFAULT_TURN_DURATION_MS / 1000;
@@ -2254,12 +2272,13 @@ export class LudoService {
             return ack?.({ ok: true, roomCode: code, state: this.snapshot(room), reconnected: true });
           }
 
+          const capacity = this.roomCapacity(room);
           if (room.state.status !== 'lobby') return this.sendError(ack, 'Game already started');
-          if (room.players.size >= MAX_PLAYERS) return this.sendError(ack, 'Room is full');
+          if (room.players.size >= capacity) return this.sendError(ack, 'Room is full');
 
           const takenSeats = new Set([...room.players.values()].map((p) => p.seat));
           let seat: PlayerIndex = 0;
-          for (let s = 0; s < MAX_PLAYERS; s++) {
+          for (let s = 0; s < capacity; s++) {
             if (!takenSeats.has(s as PlayerIndex)) {
               seat = s as PlayerIndex;
               break;
@@ -2350,13 +2369,14 @@ export class LudoService {
 
           const difficulty = typeof payload === 'object' ? cleanBotDifficulty(payload?.botDifficulty) : 'balanced';
           const result = await this.queueAction(room, undefined, async () => {
+            const capacity = this.roomCapacity(room);
             if (room.host !== session.id) return { ok: false, error: 'Host only' };
             if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
-            if (room.players.size >= MAX_PLAYERS) return { ok: false, error: 'Room is full' };
+            if (room.players.size >= capacity) return { ok: false, error: 'Room is full' };
 
             const takenSeats = new Set([...room.players.values()].map((p) => p.seat));
             let seat: PlayerIndex | null = null;
-            for (let s = 0; s < MAX_PLAYERS; s++) {
+            for (let s = 0; s < capacity; s++) {
               if (!takenSeats.has(s as PlayerIndex)) {
                 seat = s as PlayerIndex;
                 break;
@@ -2387,12 +2407,13 @@ export class LudoService {
 
           const difficulty = typeof payload === 'object' ? cleanBotDifficulty(payload?.botDifficulty) : 'balanced';
           const result = await this.queueAction(room, undefined, async () => {
+            const capacity = this.roomCapacity(room);
             if (room.host !== session.id) return { ok: false, error: 'Host only' };
             if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
 
             const takenSeats = new Set([...room.players.values()].map((p) => p.seat));
             const usedNames = new Set([...room.players.values()].map((p) => p.name));
-            for (let s = 0; s < MAX_PLAYERS; s++) {
+            for (let s = 0; s < capacity; s++) {
               if (!takenSeats.has(s as PlayerIndex)) {
                 const bot = this.createBotPlayer(s as PlayerIndex, usedNames, difficulty);
                 room.players.set(bot.id, bot);
@@ -2474,15 +2495,16 @@ export class LudoService {
             if (room.host !== session.id) return { ok: false, error: 'Host only' };
             if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
 
+            const capacity = this.roomCapacity(room);
             const fromSeat = Number(payload?.fromSeat);
             const toSeat = Number(payload?.toSeat);
             if (
               !Number.isInteger(fromSeat) ||
               !Number.isInteger(toSeat) ||
               fromSeat < 0 ||
-              fromSeat >= MAX_PLAYERS ||
+              fromSeat >= capacity ||
               toSeat < 0 ||
-              toSeat >= MAX_PLAYERS ||
+              toSeat >= capacity ||
               fromSeat === toSeat
             ) {
               return { ok: false, error: 'Invalid seat selection' };
@@ -2586,6 +2608,30 @@ export class LudoService {
           if (room.host !== session.id) return { ok: false, error: 'Host only' };
           if (room.state.status !== 'lobby') return { ok: false, error: 'Match already started' };
           const nextRules = normalizeRules(payload?.rules);
+          const nextCapacity = resolveBoardSize(nextRules.boardSize);
+          if (room.players.size > nextCapacity) {
+            return {
+              ok: false,
+              error: `Remove or kick players first (${room.players.size} seated, max ${nextCapacity} for this board)`,
+            };
+          }
+          // Compact occupied higher seats into 0..nextCapacity-1 when shrinking a board in lobby.
+          const currentPlayers = [...room.players.values()].sort((a, b) => a.seat - b.seat);
+          if (currentPlayers.some((p) => p.seat >= nextCapacity)) {
+            const usedSeats = new Set(currentPlayers.filter((p) => p.seat < nextCapacity).map((p) => p.seat));
+            for (const p of currentPlayers) {
+              if (p.seat >= nextCapacity) {
+                for (let s = 0; s < nextCapacity; s++) {
+                  if (!usedSeats.has(s as PlayerIndex)) {
+                    p.seat = s as PlayerIndex;
+                    p.color = COLORS[s];
+                    usedSeats.add(s as PlayerIndex);
+                    break;
+                  }
+                }
+              }
+            }
+          }
           this.rebuildLobbyState(room, nextRules);
           await this.save(room);
           this.emitRoom(io, room, 'lobby_updated');
@@ -2706,7 +2752,19 @@ export class LudoService {
           const session = await getSession();
           const mode: GameMode =
             payload?.mode === 'team' || payload?.mode === 'blitz' ? payload.mode : 'classic';
-          const targetCount: 2 | 4 = mode === 'team' ? 4 : payload?.playerCount === 2 ? 2 : 4;
+          const requestedCount = Number(payload?.playerCount);
+          const targetCount: 2 | 4 | 6 | 8 =
+            requestedCount === 8
+              ? 8
+              : requestedCount === 6
+                ? 6
+                : requestedCount === 2 && mode !== 'team'
+                  ? 2
+                  : 4;
+          const queueRules: GameRules | undefined =
+            targetCount === 6 || targetCount === 8
+              ? normalizeRules({ ...(payload?.rules ?? {}), mode, boardSize: targetCount })
+              : payload?.rules;
           const bucketKey = `${mode}:${targetCount}`;
           const name = cleanName(payload?.name) || session.name || 'Guest';
           const avatarId = cleanAvatarId(payload?.avatarId, session.avatarId);
@@ -2722,7 +2780,7 @@ export class LudoService {
             socketId: socket.id,
             name,
             avatarId,
-            rules: payload?.rules,
+            rules: queueRules,
             joinedAt: Date.now(),
           };
           this.publicQueue.set(session.id, entry);
@@ -2821,7 +2879,8 @@ export class LudoService {
           if (room.players.size < MIN_PLAYERS) {
             return { ok: false, error: 'Need at least 2 players to start' };
           }
-          if (room.players.size > MAX_PLAYERS) {
+          const capacity = this.roomCapacity(room);
+          if (room.players.size > capacity) {
             return { ok: false, error: 'Room is full' };
           }
           if ([...room.players.values()].some((p) => !p.connected)) {
@@ -2831,8 +2890,9 @@ export class LudoService {
             return { ok: false, error: 'Game already started' };
           }
           const rules = resolveGameRules(room.state.rules);
-          if (rules.mode === 'team' && room.players.size !== 4) {
-            return { ok: false, error: 'Team 2v2 requires 4 seats (add AI bots for open seats)' };
+          if (rules.mode === 'team' && room.players.size !== capacity) {
+            const teamLabel = capacity === 6 ? '3v3' : capacity === 8 ? '4v4' : '2v2';
+            return { ok: false, error: `Team ${teamLabel} requires ${capacity} seats (add AI bots for open seats)` };
           }
           const currentVer = room.state.version;
           room.state = startGame({
@@ -2843,11 +2903,7 @@ export class LudoService {
           room.matchId = randomBytes(8).toString('hex');
           room.matchStats = makeMatchStats();
           room.rematchReadyIds.clear();
-          room.seatCaptures = [0, 0, 0, 0];
-          room.seatSafeMoves = [0, 0, 0, 0];
-          room.seatSixes = [0, 0, 0, 0];
-          room.consecutiveTimeouts = [0, 0, 0, 0];
-          room.autopilotSeats = [false, false, false, false];
+          this.resetRoomCounters(room);
           room.awards = undefined;
           room.statsRecorded = false;
           this.resetTurnTimer(room);
@@ -2879,7 +2935,7 @@ export class LudoService {
         const result = await this.queueAction(room, actionId, async () => {
           if (room.host !== session.id) return { ok: false, error: 'Host only' };
           if (room.state.status !== 'finished') return { ok: false, error: 'Match is not finished' };
-          if (room.players.size < MIN_PLAYERS || room.players.size > MAX_PLAYERS) {
+          if (room.players.size < MIN_PLAYERS || room.players.size > this.roomCapacity(room)) {
             return { ok: false, error: 'Need at least 2 players to rematch' };
           }
           if ([...room.players.values()].some((p) => !p.connected)) {
@@ -2896,11 +2952,7 @@ export class LudoService {
           room.matchId = randomBytes(8).toString('hex');
           room.matchStats = makeMatchStats();
           room.rematchReadyIds.clear();
-          room.seatCaptures = [0, 0, 0, 0];
-          room.seatSafeMoves = [0, 0, 0, 0];
-          room.seatSixes = [0, 0, 0, 0];
-          room.consecutiveTimeouts = [0, 0, 0, 0];
-          room.autopilotSeats = [false, false, false, false];
+          this.resetRoomCounters(room);
           room.awards = undefined;
           room.statsRecorded = false;
 

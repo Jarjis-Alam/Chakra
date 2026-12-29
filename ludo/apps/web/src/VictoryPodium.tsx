@@ -199,18 +199,22 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
   const firstSeat = rankedSeats[0] ?? winnerSeat;
   const firstPlayer = players.find((p) => p.seat === firstSeat);
 
-  const secondSeat = rankedSeats.length > 1 ? rankedSeats[1] : undefined;
-  const secondPlayer =
-    secondSeat !== undefined
-      ? players.find((p) => p.seat === secondSeat)
-      : players.filter((p) => p.seat !== firstSeat).sort((a, b) => b.tokensHome - a.tokensHome)[0];
-
-  const remainingPlayers = players
-    .filter((p) => p.seat !== firstSeat && p.seat !== secondPlayer?.seat)
-    .sort((a, b) => b.tokensHome - a.tokensHome);
-
-  const thirdPlayer = remainingPlayers[0];
-  const fourthPlayer = remainingPlayers[1];
+  const rankedOrderPlayers = useMemo(() => {
+    const ordered: VictoryPlayer[] = [];
+    const seen = new Set<string>();
+    for (const seat of rankedSeats) {
+      const p = players.find((pl) => pl.seat === seat);
+      if (p && !seen.has(p.id)) {
+        seen.add(p.id);
+        ordered.push(p);
+      }
+    }
+    players
+      .filter((p) => !seen.has(p.id))
+      .sort((a, b) => b.tokensHome - a.tokensHome || a.seat - b.seat)
+      .forEach((p) => ordered.push(p));
+    return ordered;
+  }, [players, rankedSeats]);
 
   const isHost = hostId === sessionId;
   const localSeat = players.find((p) => p.id === sessionId)?.seat;
@@ -221,16 +225,18 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
 
   const podium = useMemo(
     () =>
-      [
-        fourthPlayer ? { player: fourthPlayer, place: 4 } : null,
-        thirdPlayer ? { player: thirdPlayer, place: 3 } : null,
-        secondPlayer ? { player: secondPlayer, place: 2 } : null,
-        firstPlayer ? { player: firstPlayer, place: 1 } : null,
-      ].filter((entry): entry is { player: VictoryPlayer; place: number } => entry !== null),
-    [firstPlayer, secondPlayer, thirdPlayer, fourthPlayer]
+      rankedOrderPlayers
+        .slice(0, 4)
+        .map((player, idx) => ({ player, place: idx + 1 }))
+        .reverse(),
+    [rankedOrderPlayers]
   );
 
-  const orderedRanks = useMemo(() => [...podium].sort((a, b) => a.place - b.place), [podium]);
+  const orderedRanks = useMemo(
+    () => rankedOrderPlayers.map((player, idx) => ({ player, place: idx + 1 })),
+    [rankedOrderPlayers]
+  );
+  const teamLabel = players.length >= 7 ? '4v4' : players.length >= 5 ? '3v3' : '2v2';
   const duration = stats ? formatDuration(stats) : null;
   const stageRef = useRef<HTMLDivElement | null>(null);
   useD3InteractiveTilt(stageRef, { maxDeg: 3.5, maxShiftPx: 4 });
@@ -295,9 +301,13 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
               </div>
               <p className="victory-subtitle">
                 {mode === 'team' && winningTeam !== null && winningTeam !== undefined
-                  ? winningTeam === 0
-                    ? 'TEAM GOLD (RED + YELLOW) WINS!'
-                    : 'TEAM EMERALD (GREEN + BLUE) WINS!'
+                  ? players.length > 4
+                    ? winningTeam === 0
+                      ? `TEAM GOLD (SEATS 1,3,5${players.length > 6 ? ',7' : ''}) WINS!`
+                      : `TEAM EMERALD (SEATS 2,4,6${players.length > 6 ? ',8' : ''}) WINS!`
+                    : winningTeam === 0
+                      ? 'TEAM GOLD (RED + YELLOW) WINS!'
+                      : 'TEAM EMERALD (GREEN + BLUE) WINS!'
                   : firstPlayer
                     ? isWinner
                       ? 'YOU WON THE MATCH'
@@ -306,7 +316,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
               </p>
               {mode === 'team' && (
                 <div className="victory-team-banner">
-                  Team 2v2 · {isWinner ? 'Your Partnership Triumphed!' : 'Partnership Victory'}
+                  Team {teamLabel} · {isWinner ? 'Your Partnership Triumphed!' : 'Partnership Victory'}
                 </div>
               )}
               <p className="victory-room">Room #{roomCode}</p>

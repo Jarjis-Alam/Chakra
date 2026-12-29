@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { io, Socket } from 'socket.io-client';
 import {
   chooseBotMove,
+  COLORS,
   DEFAULT_BLITZ_DURATION_MS,
   DEFAULT_TURN_DURATION_MS,
   effectiveActionSeat,
@@ -12,12 +13,14 @@ import {
   legalTokens,
   moveToken as engineMoveToken,
   normalizeRules,
+  resolveBoardSize,
   resolveGameRules,
   roll as engineRoll,
   shouldTriggerPitySix,
   startGame,
   teamOf,
   TURN_DURATION_OPTIONS,
+  type BoardSize,
   type BotDifficulty,
   type CaptureTag,
   type GameMode,
@@ -173,6 +176,7 @@ import {
   type TableReaction,
   TABLE_REACTION_PRESETS,
   type Snapshot,
+  colorHex,
   SEAT_COLOR_ORDER,
   LOCAL_PASSPLAY_STORAGE_KEY,
   readStoredLocalMatch,
@@ -211,7 +215,7 @@ function App() {
   const [queueState, setQueueState] = useState<{
     queued: boolean;
     mode: GameMode;
-    targetCount: 2 | 4;
+    targetCount: 2 | 4 | 6 | 8;
     waitingCount: number;
     waitEndsAt?: number;
     serverNow?: number;
@@ -220,13 +224,32 @@ function App() {
   const [spectatePromptCode, setSpectatePromptCode] = useState<string | null>(null);
   const [createFlowMode, setCreateFlowMode] = useState<'online' | 'arena' | 'passplay'>('online');
   const [selectedGameMode, setSelectedGameMode] = useState<GameMode>('classic');
-  const [arenaSize, setArenaSize] = useState<2 | 4>(4);
+  const [createBoardSize, setCreateBoardSize] = useState<BoardSize>(4);
+  const [arenaSize, setArenaSize] = useState<2 | 4 | 6 | 8>(4);
   const [lobbyBotDifficulty, setLobbyBotDifficulty] = useState<BotDifficulty>('balanced');
   const [localMatchState, setLocalMatchState] = useState<GameState | null>(null);
   const [localUndoStack, setLocalUndoStack] = useState<GameState[]>([]);
-  const [localPassCount, setLocalPassCount] = useState<2 | 3 | 4>(2);
-  const [localPassNames, setLocalPassNames] = useState<string[]>(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
-  const [localPassBots, setLocalPassBots] = useState<boolean[]>([false, false, false, false]);
+  const [localPassCount, setLocalPassCount] = useState<2 | 3 | 4 | 5 | 6 | 7 | 8>(2);
+  const [localPassNames, setLocalPassNames] = useState<string[]>([
+    'Player 1',
+    'Player 2',
+    'Player 3',
+    'Player 4',
+    'Player 5',
+    'Player 6',
+    'Player 7',
+    'Player 8',
+  ]);
+  const [localPassBots, setLocalPassBots] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
   const [linkConflict, setLinkConflict] = useState<LinkConflictData | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -1357,18 +1380,26 @@ function App() {
   };
 
   const startPassAndPlayMatch = () => {
-    const count = selectedGameMode === 'team' ? 4 : localPassCount;
+    const boardSize: BoardSize =
+      selectedGameMode === 'team'
+        ? createBoardSize
+        : localPassCount <= 4
+          ? 4
+          : localPassCount <= 6
+            ? 6
+            : 8;
+    const count = selectedGameMode === 'team' ? boardSize : localPassCount;
     const rules = normalizeRules({
+      boardSize,
       mode: selectedGameMode,
       ...(selectedGameMode === 'blitz' ? { blitzDurationMs: DEFAULT_BLITZ_DURATION_MS } : {}),
     });
-    const palette = ['red', 'green', 'yellow', 'blue'];
     const players = Array.from({ length: count }, (_, idx) => ({
       id: `local_${idx}`,
       name: (localPassNames[idx] || '').trim() || `Player ${idx + 1}`,
-      color: palette[idx],
+      color: COLORS[idx] ?? 'red',
       seat: idx as PlayerIndex,
-      isBot: selectedGameMode === 'team' && idx >= 2 ? localPassBots[idx] : localPassBots[idx],
+      isBot: localPassBots[idx],
       botDifficulty: lobbyBotDifficulty,
       avatarId: AVATAR_OPTIONS[idx % AVATAR_OPTIONS.length]?.id || 'raja',
       connected: true,
@@ -1433,7 +1464,7 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [localMatchState, lobbyBotDifficulty]);
 
-  const joinPublicQueue = (mode: GameMode = selectedGameMode, count: 2 | 4 = arenaSize) => {
+  const joinPublicQueue = (mode: GameMode = selectedGameMode, count: 2 | 4 | 6 | 8 = arenaSize) => {
     if (isCreating) return;
     const displayName = name.trim() || 'Jarvis';
     setIsSpectating(false);
@@ -1442,9 +1473,10 @@ function App() {
     setEntryMode(null);
     setMessage('');
     connect();
+    const targetPlayerCount = mode === 'team' ? (count >= 6 ? count : 4) : count;
     socket.emit(
       'join_public_queue',
-      { mode, playerCount: mode === 'team' ? 4 : count, name: displayName, avatarId },
+      { mode, playerCount: targetPlayerCount, name: displayName, avatarId },
       (res: any) => {
         if (!res?.ok) {
           setMessage(res?.error || 'Could not join public queue.');
@@ -1504,7 +1536,10 @@ function App() {
       setMessage('Connecting to server… Please try again in a moment');
     }, 10000);
 
-    const rules = selectedGameMode !== 'classic' ? normalizeRules({ mode: selectedGameMode }) : undefined;
+    const rules =
+      selectedGameMode !== 'classic' || createBoardSize !== 4
+        ? normalizeRules({ boardSize: createBoardSize, mode: selectedGameMode })
+        : undefined;
     socket.emit('create_room', { name: name.trim(), avatarId, ...(rules ? { rules } : {}) }, (result: any) => {
       clearTimeout(timeout);
       setIsCreating(false);
@@ -1520,11 +1555,16 @@ function App() {
     });
   };
 
-  const startSoloMatch = (modeOverride?: GameMode, difficultyOverride?: BotDifficulty) => {
+  const startSoloMatch = (
+    modeOverride?: GameMode,
+    difficultyOverride?: BotDifficulty,
+    boardSizeOverride?: BoardSize
+  ) => {
     if (isCreating) return;
     const displayName = name.trim() || 'Jarvis';
     const mode = modeOverride ?? 'classic';
     const difficulty = difficultyOverride ?? lobbyBotDifficulty;
+    const boardSize = boardSizeOverride ?? createBoardSize;
     setIsSpectating(false);
     setLocalMatchState(null);
     setQuickMatchSheetOpen(false);
@@ -1537,10 +1577,17 @@ function App() {
       setMessage('Connecting to server… Please try again in a moment');
     }, 10000);
 
-    const rules = mode !== 'classic' ? normalizeRules({ mode }) : undefined;
+    const rules =
+      mode !== 'classic' || boardSize !== 4 ? normalizeRules({ boardSize, mode }) : undefined;
     socket.emit(
       'create_solo_room',
-      { name: displayName, avatarId, botCount: 3, botDifficulty: difficulty, ...(rules ? { rules } : {}) },
+      {
+        name: displayName,
+        avatarId,
+        botCount: boardSize - 1,
+        botDifficulty: difficulty,
+        ...(rules ? { rules } : {}),
+      },
       (result: any) => {
         clearTimeout(timeout);
         setIsCreating(false);
@@ -2169,8 +2216,13 @@ function App() {
   const activeRulePills = useMemo(() => {
     const resolved = resolveGameRules(snapshot?.rules);
     const pills: string[] = [];
-    if (resolved.mode === 'team') pills.push('Team 2v2');
-    else if (resolved.mode === 'blitz') pills.push('Blitz');
+    if (resolved.boardSize === 6) pills.push('6-Player Hex');
+    else if (resolved.boardSize === 8) pills.push('8-Player Oct');
+    if (resolved.mode === 'team') {
+      pills.push(
+        resolved.boardSize === 6 ? 'Team 3v3' : resolved.boardSize === 8 ? 'Team 4v4' : 'Team 2v2'
+      );
+    } else if (resolved.mode === 'blitz') pills.push('Blitz');
     if (resolved.quickStart) pills.push('Quick Start');
     if (resolved.deployOnOneOrSix) pills.push('Deploy 1 or 6');
     if (resolved.pairFortress) pills.push('Pair Fortress');
@@ -2591,6 +2643,20 @@ function App() {
             ))}
           </div>
 
+          <div className="entry-variant-row" role="group" aria-label="Board size">
+            <span className="lobby-ai-diff-label">BOARD:</span>
+            {([4, 6, 8] as const).map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                className={`entry-variant-chip ${createBoardSize === sz ? 'is-active' : ''}`}
+                onClick={() => setCreateBoardSize(sz)}
+              >
+                {sz === 4 ? '4P Classic' : sz === 6 ? '6P Hex' : '8P Oct'}
+              </button>
+            ))}
+          </div>
+
           <div className="quick-match-grid">
             <button
               type="button"
@@ -2603,15 +2669,15 @@ function App() {
             <button
               type="button"
               className="quick-match-card"
-              onClick={() => startSoloMatch('classic', lobbyBotDifficulty)}
+              onClick={() => startSoloMatch('classic', lobbyBotDifficulty, createBoardSize)}
             >
-              <strong>🤖 Solo vs Chakra AI</strong>
-              <span>Instant 4-player battle vs {lobbyBotDifficulty} AI bots</span>
+              <strong>🤖 Solo vs Chakra AI ({createBoardSize}P)</strong>
+              <span>Instant {createBoardSize}-player battle vs {lobbyBotDifficulty} AI bots</span>
             </button>
             <button
               type="button"
               className="quick-match-card"
-              onClick={() => startSoloMatch('blitz', lobbyBotDifficulty)}
+              onClick={() => startSoloMatch('blitz', lobbyBotDifficulty, createBoardSize)}
             >
               <strong>⚡ 5-Min Royal Blitz</strong>
               <span>Timed points battle — captures (+25) & crown (+50)</span>
@@ -2626,16 +2692,21 @@ function App() {
               }}
             >
               <strong>🛋️ Pass &amp; Play</strong>
-              <span>2–4 local players on one device with Move Undo</span>
+              <span>2–8 local players on one device with Move Undo</span>
             </button>
           </div>
 
           <button
             type="button"
             className="entry-variant-chip"
-            onClick={() => joinPublicQueue('team', 4)}
+            onClick={() => joinPublicQueue('team', createBoardSize)}
           >
-            🛡️ Queue Public Team 2v2 (Red+Yellow vs Green+Blue)
+            🛡️ Queue Public Team{' '}
+            {createBoardSize === 6
+              ? '3v3 (6 Players)'
+              : createBoardSize === 8
+                ? '4v4 (8 Players)'
+                : '2v2 (Red+Yellow vs Green+Blue)'}
           </button>
         </div>
       </Modal>
@@ -3149,24 +3220,40 @@ function App() {
                         aria-label="Pass and play player count"
                       >
                         <span className="lobby-ai-diff-label">PLAYERS:</span>
-                        {([2, 3, 4] as const).map((cnt) => (
-                          <button
-                            key={cnt}
-                            type="button"
-                            disabled={selectedGameMode === 'team' && cnt !== 4}
-                            className={`entry-variant-chip ${(selectedGameMode === 'team' ? 4 : localPassCount) === cnt ? 'is-active' : ''}`}
-                            onClick={() => setLocalPassCount(cnt)}
-                          >
-                            {cnt}P
-                          </button>
-                        ))}
+                        {([2, 3, 4, 5, 6, 7, 8] as const).map((cnt) => {
+                          const teamDisabled =
+                            selectedGameMode === 'team' && cnt !== 4 && cnt !== 6 && cnt !== 8;
+                          const activeCnt =
+                            selectedGameMode === 'team' ? createBoardSize : localPassCount;
+                          return (
+                            <button
+                              key={cnt}
+                              type="button"
+                              disabled={teamDisabled}
+                              className={`entry-variant-chip ${activeCnt === cnt ? 'is-active' : ''}`}
+                              onClick={() => {
+                                setLocalPassCount(cnt);
+                                if (cnt === 4 || cnt === 6 || cnt === 8) {
+                                  setCreateBoardSize(cnt);
+                                }
+                              }}
+                            >
+                              {cnt}P
+                            </button>
+                          );
+                        })}
                       </D3RubberGroup>
                       <div className="passplay-roster">
-                        {Array.from({ length: selectedGameMode === 'team' ? 4 : localPassCount }, (_, idx) => {
-                          const dots = ['#ED3945', '#08A66A', '#FFAA13', '#3978F6'];
-                          return (
-                            <div key={idx} className="passplay-seat-row">
-                              <span className="passplay-seat-dot" style={{ background: dots[idx] }} />
+                        {Array.from(
+                          {
+                            length:
+                              selectedGameMode === 'team' ? createBoardSize : localPassCount,
+                          },
+                          (_, idx) => {
+                            const dotColor = colorHex[COLORS[idx] ?? 'red'] ?? '#ED3945';
+                            return (
+                              <div key={idx} className="passplay-seat-row">
+                                <span className="passplay-seat-dot" style={{ background: dotColor }} />
                               <input
                                 className="passplay-seat-input"
                                 maxLength={14}
@@ -3196,40 +3283,78 @@ function App() {
                   )}
 
                   {entryMode === 'create' && (
-                    <D3RubberGroup
-                      activeKey={selectedGameMode}
-                      className="entry-variant-row"
-                      pillClassName="is-entry-tab"
-                      reducedMotion={reducedMotion}
-                      role="group"
-                      aria-label="Game format"
-                    >
-                      {(
-                        [
-                          { id: 'classic', label: 'Classic' },
-                          { id: 'team', label: 'Team 2v2' },
-                          { id: 'blitz', label: '5m Blitz' },
-                        ] as const
-                      ).map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          className={`entry-variant-chip ${selectedGameMode === m.id ? 'is-active' : ''}`}
-                          onClick={() => setSelectedGameMode(m.id)}
+                    <>
+                      <D3RubberGroup
+                        activeKey={selectedGameMode}
+                        className="entry-variant-row"
+                        pillClassName="is-entry-tab"
+                        reducedMotion={reducedMotion}
+                        role="group"
+                        aria-label="Game format"
+                      >
+                        {(
+                          [
+                            { id: 'classic', label: 'Classic' },
+                            {
+                              id: 'team',
+                              label:
+                                createBoardSize === 6
+                                  ? 'Team 3v3'
+                                  : createBoardSize === 8
+                                    ? 'Team 4v4'
+                                    : 'Team 2v2',
+                            },
+                            { id: 'blitz', label: '5m Blitz' },
+                          ] as const
+                        ).map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            className={`entry-variant-chip ${selectedGameMode === m.id ? 'is-active' : ''}`}
+                            onClick={() => setSelectedGameMode(m.id)}
+                          >
+                            {m.label}
+                          </button>
+                        ))}
+                        {createFlowMode === 'arena' && (
+                          <button
+                            type="button"
+                            className="entry-variant-chip is-queue-count"
+                            onClick={() => {
+                              const order: ReadonlyArray<2 | 4 | 6 | 8> =
+                                selectedGameMode === 'team' ? [4, 6, 8] : [2, 4, 6, 8];
+                              const next = order[(order.indexOf(arenaSize) + 1) % order.length] ?? 4;
+                              setArenaSize(next);
+                              if (next === 4 || next === 6 || next === 8) setCreateBoardSize(next);
+                            }}
+                          >
+                            {selectedGameMode === 'team' && arenaSize < 4 ? 4 : arenaSize}P Queue
+                          </button>
+                        )}
+                      </D3RubberGroup>
+                      {createFlowMode === 'online' && (
+                        <D3RubberGroup
+                          activeKey={createBoardSize}
+                          className="entry-variant-row"
+                          pillClassName="is-entry-tab"
+                          reducedMotion={reducedMotion}
+                          role="group"
+                          aria-label="Board size"
                         >
-                          {m.label}
-                        </button>
-                      ))}
-                      {createFlowMode === 'arena' && selectedGameMode !== 'team' && (
-                        <button
-                          type="button"
-                          className="entry-variant-chip is-queue-count"
-                          onClick={() => setArenaSize((s) => (s === 2 ? 4 : 2))}
-                        >
-                          {arenaSize}P Queue
-                        </button>
+                          <span className="lobby-ai-diff-label">BOARD:</span>
+                          {([4, 6, 8] as const).map((sz) => (
+                            <button
+                              key={sz}
+                              type="button"
+                              className={`entry-variant-chip ${createBoardSize === sz ? 'is-active' : ''}`}
+                              onClick={() => setCreateBoardSize(sz)}
+                            >
+                              {sz === 4 ? '4P Classic' : sz === 6 ? '6P Hex' : '8P Oct'}
+                            </button>
+                          ))}
+                        </D3RubberGroup>
                       )}
-                    </D3RubberGroup>
+                    </>
                   )}
 
                   {entryMode === 'join' && (
@@ -3372,13 +3497,16 @@ function App() {
     // =========================================================================
     if (snapshot.status === 'lobby') {
       const resolvedLobbyRules = resolveGameRules(snapshot.rules);
-      const need4ForTeam = resolvedLobbyRules.mode === 'team' && snapshot.players.length !== 4;
+      const lobbyBoardSize = resolveBoardSize(snapshot.rules?.boardSize, snapshot.players);
+      const teamLabel = lobbyBoardSize === 6 ? '3v3' : lobbyBoardSize === 8 ? '4v4' : '2v2';
+      const needExactForTeam =
+        resolvedLobbyRules.mode === 'team' && snapshot.players.length !== lobbyBoardSize;
       const startDisabled =
         starting ||
         snapshot.host !== sessionId ||
         snapshot.players.length < 2 ||
-        snapshot.players.length > 4 ||
-        need4ForTeam ||
+        snapshot.players.length > lobbyBoardSize ||
+        needExactForTeam ||
         snapshot.players.some((p) => !p.connected);
       const rules = normalizeRules(snapshot.rules);
       const isLobbyHost = snapshot.host === sessionId;
@@ -3388,6 +3516,7 @@ function App() {
           <main
             className={`lobby-page-root ${reducedMotion ? 'reduced-motion' : ''} ${resolvedLobbyRules.mode === 'team' ? 'is-team-mode' : ''
               }`}
+            data-board-size={lobbyBoardSize}
             data-board-theme={boardTheme}
             data-pawn-skin={pawnSkin}
           >
@@ -3440,7 +3569,7 @@ function App() {
                       className={`lobby-mobile-tab ${mobileLobbyTab === 'table' ? 'is-active' : ''}`}
                       onClick={() => setMobileLobbyTab('table')}
                     >
-                      Seats ({snapshot.players.length}/4)
+                      Seats ({snapshot.players.length}/{lobbyBoardSize})
                     </button>
                     <button
                       type="button"
@@ -3454,7 +3583,7 @@ function App() {
                   </D3RubberGroup>
 
                   <div className={`lobby-panel-table ${mobileLobbyTab === 'table' ? 'is-mobile-active' : 'is-mobile-hidden'}`}>
-                  {/* Game Format Switcher (Classic / Team 2v2 / 5m Blitz) */}
+                  {/* Game Format & Board Size Switcher */}
                   <D3RubberGroup
                     activeKey={resolvedLobbyRules.mode}
                     className="lobby-mode-strip"
@@ -3476,7 +3605,10 @@ function App() {
                       disabled={!isLobbyHost}
                       onClick={() => updateRules({ ...rules, mode: 'team' })}
                     >
-                      🛡️ Team 2v2<span className="lobby-mode-extra"> (R+Y vs G+B)</span>
+                      🛡️ Team {teamLabel}
+                      <span className="lobby-mode-extra">
+                        {lobbyBoardSize === 4 ? ' (R+Y vs G+B)' : ` (${lobbyBoardSize}P)`}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -3486,6 +3618,31 @@ function App() {
                     >
                       ⚡ 5-Min<span className="lobby-mode-extra"> Royal</span> Blitz
                     </button>
+                  </D3RubberGroup>
+
+                  <D3RubberGroup
+                    activeKey={lobbyBoardSize}
+                    className="lobby-mode-strip is-board-size-strip"
+                    reducedMotion={reducedMotion}
+                    role="group"
+                    aria-label="Board size"
+                  >
+                    {([4, 6, 8] as const).map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        className={`lobby-mode-pill ${lobbyBoardSize === sz ? 'is-active' : ''}`}
+                        disabled={!isLobbyHost || snapshot.players.length > sz}
+                        title={
+                          snapshot.players.length > sz
+                            ? `Too many players seated (${snapshot.players.length}) for ${sz}-player board`
+                            : `${sz}-Player Board`
+                        }
+                        onClick={() => updateRules({ ...rules, boardSize: sz })}
+                      >
+                        {sz === 4 ? '4P Classic' : sz === 6 ? '6P Hex' : '8P Oct'}
+                      </button>
+                    ))}
                   </D3RubberGroup>
 
                   {isLobbyHost && swapSourceSeat !== null && (() => {
@@ -3506,9 +3663,9 @@ function App() {
                     );
                   })()}
 
-                  {/* 4 Player Slots in Midnight Palace Jharokha Layout */}
-                  <div className="slots-grid">
-                    {[0, 1, 2, 3].map((seat) => {
+                  {/* Player Slots in Midnight Palace Jharokha Layout */}
+                  <div className={`slots-grid slots-grid-${lobbyBoardSize}`}>
+                    {Array.from({ length: lobbyBoardSize }, (_, seat) => seat).map((seat) => {
                       const player = snapshot.players.find((p) => p.seat === seat);
                       const isHostSeat = !!player && player.id === snapshot.host;
                       const isSwapSource = isLobbyHost && swapSourceSeat === seat;
@@ -3667,7 +3824,7 @@ function App() {
                     })}
                   </div>
 
-                  {isLobbyHost && (snapshot.players.length < 4 || snapshot.players.some((p) => p.isBot)) && (
+                  {isLobbyHost && (snapshot.players.length < lobbyBoardSize || snapshot.players.some((p) => p.isBot)) && (
                     <div className="lobby-ai-actions">
                       <D3RubberGroup
                         activeKey={lobbyBotDifficulty}
@@ -3689,12 +3846,12 @@ function App() {
                           </button>
                         ))}
                       </D3RubberGroup>
-                      {snapshot.players.length < 4 && (
+                      {snapshot.players.length < lobbyBoardSize && (
                         <div className="lobby-ai-btn-group">
                           <button type="button" className="lobby-ai-pill-btn" onClick={addBot}>
                             + Add AI Bot
                           </button>
-                          {snapshot.players.length < 3 && (
+                          {snapshot.players.length < lobbyBoardSize - 1 && (
                             <button type="button" className="lobby-ai-pill-btn" onClick={fillBots}>
                               Fill Seats with AI
                             </button>
@@ -3898,7 +4055,7 @@ function App() {
                     <span className="lobby-seats-count">
                       <LobbyUsersSvg />
                       <span>
-                        {snapshot.players.length}/4 Players ·{' '}
+                        {snapshot.players.length}/{lobbyBoardSize} Players ·{' '}
                         {snapshot.players.filter((p) => p.connected).length} Connected
                       </span>
                     </span>
@@ -3917,8 +4074,8 @@ function App() {
                             {starting
                               ? 'Starting match…'
                               : snapshot.host === sessionId
-                                ? need4ForTeam
-                                  ? `Team 2v2 needs 4 (${snapshot.players.length}/4)`
+                                ? needExactForTeam
+                                  ? `Team ${teamLabel} needs ${lobbyBoardSize} (${snapshot.players.length}/${lobbyBoardSize})`
                                   : snapshot.players.length >= 2
                                     ? `Start game (${snapshot.players.length} Players)`
                                     : 'Start game (min 2 players)'
@@ -4031,7 +4188,9 @@ function App() {
 
     // Empty seats are surfaced once on the room bar, and that pill opens the
     // invite sheet that fills them.
-    const seatsLeft = Math.max(0, 4 - snapshot.players.length);
+    const matchBoardSize = resolveBoardSize(snapshot.rules?.boardSize, snapshot.players);
+    const matchTeamLabel = matchBoardSize === 6 ? '3v3' : matchBoardSize === 8 ? '4v4' : '2v2';
+    const seatsLeft = Math.max(0, matchBoardSize - snapshot.players.length);
     const resolvedMatchRules = resolveGameRules(snapshot.rules);
     const activeSeatTokens = snapshot.tokens[snapshot.currentPlayer] || [];
     const streakCue: { mode: 'sixes' | 'pity'; count: number; max: number } | null =
@@ -4052,6 +4211,7 @@ function App() {
       <GameBackground dimmed>
         <main
           data-active-seat={activePlayer?.color || 'gold'}
+          data-board-size={matchBoardSize}
           data-board-theme={boardTheme}
           data-urgent-turn={isUrgentTurn ? 'true' : 'false'}
           className={`game-screen-main match-palace-screen ${reducedMotion ? 'reduced-motion' : ''}`}
@@ -4073,7 +4233,7 @@ function App() {
                   <RoomInfoBar
                     roomCode={snapshot.roomCode}
                     playerCount={snapshot.players.length}
-                    maxPlayers={4}
+                    maxPlayers={matchBoardSize}
                     latency={latency}
                     copied={copiedCode}
                     onCopy={handleCopyCode}
@@ -4114,11 +4274,13 @@ function App() {
                   <div className="telemetry-section match-telemetry-stack">
                     <div className="telemetry-section-head">
                       <span className="hero-eyebrow">PLAYERS</span>
-                      <span>{snapshot.players.length}/4 ACTIVE</span>
+                      <span>
+                        {snapshot.players.length}/{matchBoardSize} ACTIVE
+                      </span>
                     </div>
 
                     <div className="telemetry-list">
-                      {[0, 1, 2, 3].map((seatIdx) => {
+                      {Array.from({ length: matchBoardSize }, (_, seatIdx) => seatIdx).map((seatIdx) => {
                         const p = snapshot.players.find((pl) => pl.seat === seatIdx);
                         if (!p) {
                           return (
@@ -4205,8 +4367,15 @@ function App() {
                 )}
 
                 {resolveGameRules(snapshot.rules).mode === 'team' && (
-                  <div className="match-mode-hud-strip" role="status" aria-label="Team 2v2 status">
-                    <span>🛡️ Team 2v2 · Gold (Red+Yellow) vs Emerald (Green+Blue)</span>
+                  <div className="match-mode-hud-strip" role="status" aria-label={`Team ${matchTeamLabel} status`}>
+                    <span>
+                      🛡️ Team {matchTeamLabel} ·{' '}
+                      {matchBoardSize === 4
+                        ? 'Gold (Red+Yellow) vs Emerald (Green+Blue)'
+                        : matchBoardSize === 6
+                          ? 'Gold (Seats 1,3,5) vs Emerald (Seats 2,4,6)'
+                          : 'Gold (Seats 1,3,5,7) vs Emerald (Seats 2,4,6,8)'}
+                    </span>
                     {isMyTurn && actionSeat !== localSeat && actionSeat >= 0 && (
                       <strong>· Partner Assist Active!</strong>
                     )}

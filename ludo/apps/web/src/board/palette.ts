@@ -195,7 +195,7 @@ export function resolvePawnSkin(id?: string | null): PawnSkinId {
 }
 
 export type SeatStyle = {
-  key: 'red' | 'green' | 'yellow' | 'blue';
+  key: 'red' | 'green' | 'yellow' | 'blue' | 'purple' | 'orange' | 'teal' | 'pink';
   label: string;
   /** Enamel panel colours (light -> deep). */
   yard: readonly [string, string, string];
@@ -249,6 +249,46 @@ export const SEAT_STYLES: readonly SeatStyle[] = [
     start: ['#2265b8', '#104991', '#092e5f'],
     socketRim: '#19579e',
     glow: 0x7cb3ed,
+  },
+  {
+    key: 'purple',
+    label: 'Amethyst',
+    yard: ['#9d6ef5', '#7c3aed', '#4c1d95'],
+    plate: '#d5c2fc',
+    lane: ['#8f5cf0', '#7032df', '#461a8a'],
+    start: ['#834ee8', '#6227cf', '#3d157d'],
+    socketRim: '#6d34d9',
+    glow: 0xc4a5fd,
+  },
+  {
+    key: 'orange',
+    label: 'Marigold',
+    yard: ['#fb923c', '#ea580c', '#9a3412'],
+    plate: '#fed7aa',
+    lane: ['#f97b24', '#dd4e0a', '#912e0e'],
+    start: ['#ef6d18', '#c84208', '#832709'],
+    socketRim: '#c2410c',
+    glow: 0xfdba74,
+  },
+  {
+    key: 'teal',
+    label: 'Peacock',
+    yard: ['#22d3ee', '#0891b2', '#155e75'],
+    plate: '#a5f3fc',
+    lane: ['#14c3df', '#0683a3', '#13556b'],
+    start: ['#0db5cf', '#057593', '#10495d'],
+    socketRim: '#0e7490',
+    glow: 0x67e8f9,
+  },
+  {
+    key: 'pink',
+    label: 'Lotus',
+    yard: ['#f472b6', '#db2777', '#831843'],
+    plate: '#fbcfe8',
+    lane: ['#ef5ea7', '#cb1f6c', '#7a153e'],
+    start: ['#e84998', '#ba1960', '#6d1236'],
+    socketRim: '#be185d',
+    glow: 0xf9a8d4,
   },
 ];
 

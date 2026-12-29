@@ -1,4 +1,5 @@
-export type PlayerIndex = 0 | 1 | 2 | 3;
+export type BoardSize = 4 | 6 | 8;
+export type PlayerIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type TokenPosition =
   | { kind: 'base' }
   | { kind: 'path'; progress: number }
@@ -31,7 +32,9 @@ export type TurnNotice = {
 };
 
 export type GameRules = {
-  /** Match mode: classic FFA, 2v2 opposite-corner team, or 5-minute timed blitz. */
+  /** Board seat capacity: 4-arm square (default), 6-arm hexagon, or 8-arm octagon. */
+  boardSize?: BoardSize;
+  /** Match mode: classic FFA, alternating team (2v2 / 3v3 / 4v4), or 5-minute timed blitz. */
   mode?: GameMode;
   /** Deploy 1 pawn per active seat onto its starting cell at match start. */
   quickStart?: boolean;
@@ -52,6 +55,7 @@ export type GameRules = {
 };
 
 export type ResolvedGameRules = {
+  boardSize: BoardSize;
   mode: GameMode;
   quickStart: boolean;
   strictThreeSixes: boolean;
@@ -75,7 +79,19 @@ export const DEFAULT_GAME_RULES: {
   captureToEnterHome: false,
 };
 
+export function resolveBoardSize(
+  boardSize?: number,
+  players?: ReadonlyArray<{ seat: number }>
+): BoardSize {
+  const maxSeat =
+    players && players.length > 0 ? Math.max(...players.map((p) => Number(p.seat) || 0)) : -1;
+  if (boardSize === 8 || maxSeat >= 6) return 8;
+  if (boardSize === 6 || maxSeat >= 4) return 6;
+  return 4;
+}
+
 export const resolveGameRules = (rules?: GameRules): ResolvedGameRules => ({
+  boardSize: resolveBoardSize(rules?.boardSize),
   mode: rules?.mode === 'team' || rules?.mode === 'blitz' ? rules.mode : 'classic',
   quickStart: Boolean(rules?.quickStart),
   strictThreeSixes: rules?.strictThreeSixes !== false,
@@ -111,6 +127,7 @@ export const normalizeRules = (rules?: GameRules): GameRules & {
     strictThreeSixes: resolved.strictThreeSixes,
     captureToEnterHome: resolved.captureToEnterHome,
   };
+  if (resolved.boardSize !== 4) out.boardSize = resolved.boardSize;
   if (resolved.mode !== 'classic') out.mode = resolved.mode;
   if (!resolved.homeBonusRoll) out.homeBonusRoll = false;
   if (resolved.pairFortress) out.pairFortress = true;
@@ -150,12 +167,42 @@ export type GameState = {
   winningTeam?: 0 | 1 | null;
 };
 
-export const COLORS = ['red', 'green', 'yellow', 'blue'] as const;
+export const COLORS = ['red', 'green', 'yellow', 'blue', 'purple', 'orange', 'teal', 'pink'] as const;
+export const CELLS_PER_ARM = 13;
 export const PATH_LENGTH = 52;
 export const MAX_PATH_PROGRESS = 50;
 export const HOME_LENGTH = 6;
 export const START_OFFSETS = [0, 13, 26, 39] as const;
 export const SAFE_CELLS = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+
+export function pathLengthFor(boardSize: BoardSize = 4): number {
+  return boardSize * CELLS_PER_ARM;
+}
+
+export function maxPathProgressFor(boardSize: BoardSize = 4): number {
+  return boardSize * CELLS_PER_ARM - 2;
+}
+
+export function startOffsetFor(seat: number): number {
+  return seat * CELLS_PER_ARM;
+}
+
+const SAFE_CELLS_CACHE: Record<BoardSize, Set<number>> = {
+  4: SAFE_CELLS,
+  6: new Set(Array.from({ length: 6 }, (_, i) => [i * CELLS_PER_ARM, i * CELLS_PER_ARM + 8]).flat()),
+  8: new Set(Array.from({ length: 8 }, (_, i) => [i * CELLS_PER_ARM, i * CELLS_PER_ARM + 8]).flat()),
+};
+
+export function safeCellsFor(boardSize: BoardSize = 4): Set<number> {
+  return SAFE_CELLS_CACHE[boardSize] ?? SAFE_CELLS;
+}
+
+export function stateBoardSize(state: Pick<GameState, 'rules' | 'players' | 'tokens'>): BoardSize {
+  const fromRulesOrPlayers = resolveBoardSize(state.rules?.boardSize, state.players);
+  if (fromRulesOrPlayers === 8 || state.tokens.length >= 7) return 8;
+  if (fromRulesOrPlayers === 6 || state.tokens.length >= 5) return 6;
+  return 4;
+}
 export const DEFAULT_TURN_DURATION_MS = 30_000;
 /** Turn clocks the lobby offers, in seconds. */
 export const TURN_DURATION_OPTIONS = [15, 30, 60] as const;
@@ -174,25 +221,31 @@ export function isSameTeam(seatA: PlayerIndex, seatB: PlayerIndex, rules?: GameR
 }
 
 /**
- * In Team 2v2 mode, a finished player automatically controls their unfinished
- * opposite-corner partner's pawns on their turns.
+ * In Team mode (2v2, 3v3, 4v4), a finished player automatically controls their next
+ * clockwise unfinished teammate's pawns on future turns.
  */
 export function effectiveActionSeat(state: GameState, seat: PlayerIndex): PlayerIndex {
   if (resolveGameRules(state.rules).mode !== 'team') return seat;
   if (!isPlayerFinished(state.tokens[seat] ?? [])) return seat;
-  const partner = partnerSeatOf(seat);
-  const partnerActive = state.players.some((p) => p.seat === partner);
-  if (partnerActive && !isPlayerFinished(state.tokens[partner] ?? [])) {
-    return partner;
+  const boardSize = stateBoardSize(state);
+  const myTeam = teamOf(seat);
+  const activeMap = new Map(state.players.map((p) => [p.seat, p]));
+  for (let offset = 1; offset < boardSize; offset += 1) {
+    const candidate = ((seat + offset) % boardSize) as PlayerIndex;
+    if (teamOf(candidate) !== myTeam) continue;
+    if (activeMap.has(candidate) && !isPlayerFinished(state.tokens[candidate] ?? [])) {
+      return candidate;
+    }
   }
   return seat;
 }
 
-export function seatTotalProgress(tokens: TokenPosition[]): number {
+export function seatTotalProgress(tokens: TokenPosition[], boardSize: BoardSize = 4): number {
+  const maxProg = maxPathProgressFor(boardSize);
   let total = 0;
   for (const pos of tokens) {
     if (pos.kind === 'path') total += pos.progress + 1;
-    else if (pos.kind === 'home') total += MAX_PATH_PROGRESS + 1 + pos.progress;
+    else if (pos.kind === 'home') total += maxProg + 1 + pos.progress;
   }
   return total;
 }
@@ -202,25 +255,39 @@ export function isPlayerFinished(tokens: TokenPosition[]): boolean {
 }
 
 export function getRemainingSeats(state: GameState): PlayerIndex[] {
-  const activeSeats = state.players && state.players.length > 0 ? state.players.map((p) => p.seat) : ([0, 1, 2, 3] as PlayerIndex[]);
+  const boardSize = stateBoardSize(state);
+  const activeSeats =
+    state.players && state.players.length > 0
+      ? state.players.map((p) => p.seat)
+      : (Array.from({ length: boardSize }, (_, i) => i) as PlayerIndex[]);
   const finishedSet = new Set(state.rankings || []);
   if (resolveGameRules(state.rules).mode === 'team') {
     return activeSeats.filter((seat) => {
       if (!finishedSet.has(seat)) return true;
-      const partner = partnerSeatOf(seat);
-      return activeSeats.includes(partner) && !finishedSet.has(partner);
+      return activeSeats.some(
+        (other) => other !== seat && teamOf(other) === teamOf(seat) && !finishedSet.has(other)
+      );
     });
   }
   return activeSeats.filter((seat) => !finishedSet.has(seat));
 }
 
-export function getNextPlayer(current: PlayerIndex, activeSeats: PlayerIndex[] | Set<PlayerIndex>): PlayerIndex {
+export function getNextPlayer(
+  current: PlayerIndex,
+  activeSeats: PlayerIndex[] | Set<PlayerIndex>,
+  boardSize?: BoardSize
+): PlayerIndex {
   const seats = activeSeats instanceof Set ? activeSeats : new Set(activeSeats);
   if (seats.size === 0) return current;
-  let next = ((current + 1) % 4) as PlayerIndex;
-  for (let i = 0; i < 4; i++) {
+  let span = boardSize ?? 4;
+  for (const s of seats) {
+    if (s >= span) span = s + 1;
+  }
+  if (current >= span) span = current + 1;
+  let next = ((current + 1) % span) as PlayerIndex;
+  for (let i = 0; i < span; i++) {
     if (seats.has(next)) return next;
-    next = ((next + 1) % 4) as PlayerIndex;
+    next = ((next + 1) % span) as PlayerIndex;
   }
   return current;
 }
@@ -231,8 +298,10 @@ export function initialState(
   turnDurationMs = DEFAULT_TURN_DURATION_MS,
   rules?: GameRules
 ): GameState {
+  const boardSize = resolveBoardSize(rules?.boardSize, players);
+  const normalizedRules = rules ? normalizeRules({ ...rules, boardSize }) : undefined;
   const activeSeats = new Set(players.map((p) => p.seat));
-  const tokens: TokenPosition[][] = Array.from({ length: 4 }, (_, seat) =>
+  const tokens: TokenPosition[][] = Array.from({ length: boardSize }, (_, seat) =>
     activeSeats.has(seat as PlayerIndex)
       ? Array.from({ length: 4 }, () => ({ kind: 'base' } as TokenPosition))
       : []
@@ -251,14 +320,15 @@ export function initialState(
     turnExpiresAt: null,
     turnDurationMs,
     lastNotice: null,
-    ...(rules ? { rules: normalizeRules(rules) } : {}),
+    ...(normalizedRules ? { rules: normalizedRules } : {}),
   };
 }
 
 export function startGame(state: GameState, now = Date.now()): GameState {
   const firstPlayer = state.players[0]?.seat ?? 0;
   const turnDurationMs = state.turnDurationMs || DEFAULT_TURN_DURATION_MS;
-  const rules = resolveGameRules(state.rules);
+  const boardSize = stateBoardSize(state);
+  const rules = resolveGameRules({ ...state.rules, boardSize });
   const tokens = rules.quickStart
     ? state.tokens.map((seatTokens) => {
         if (seatTokens.length === 4 && seatTokens.every((t) => t.kind === 'base')) {
@@ -277,9 +347,11 @@ export function startGame(state: GameState, now = Date.now()): GameState {
     consecutiveSixes: 0,
     winner: null,
     rankings: [],
-    capturedSeats: [false, false, false, false],
-    ...(rules.mode === 'blitz' ? { scores: [0, 0, 0, 0], blitzEndsAt: now + rules.blitzDurationMs } : {}),
-    ...(rules.pitySixThreshold > 0 ? { deadRolls: [0, 0, 0, 0] } : {}),
+    capturedSeats: Array.from({ length: boardSize }, () => false),
+    ...(rules.mode === 'blitz'
+      ? { scores: Array.from({ length: boardSize }, () => 0), blitzEndsAt: now + rules.blitzDurationMs }
+      : {}),
+    ...(rules.pitySixThreshold > 0 ? { deadRolls: Array.from({ length: boardSize }, () => 0) } : {}),
     ...(rules.mode === 'team' ? { winningTeam: null } : {}),
     version: state.version + 1,
     turnExpiresAt: now + turnDurationMs,
@@ -294,8 +366,9 @@ export function forfeitTurn(
   notice?: TurnNotice
 ): GameState {
   if (state.status !== 'playing') return state;
+  const boardSize = stateBoardSize(state);
   const seats = candidateSeats ?? getRemainingSeats(state);
-  const nextPlayer = getNextPlayer(state.currentPlayer, seats);
+  const nextPlayer = getNextPlayer(state.currentPlayer, seats, boardSize);
   const turnDurationMs = state.turnDurationMs || DEFAULT_TURN_DURATION_MS;
   const playerName = state.players.find((p) => p.seat === state.currentPlayer)?.name || `Player ${state.currentPlayer + 1}`;
   const defaultNotice: TurnNotice = notice ?? {
@@ -318,8 +391,9 @@ export function forfeitTurn(
   };
 }
 
-export function absoluteCell(player: PlayerIndex, progress: number): number {
-  return (START_OFFSETS[player] + progress) % PATH_LENGTH;
+export function absoluteCell(player: PlayerIndex, progress: number, boardSize: BoardSize = 4): number {
+  const len = pathLengthFor(boardSize);
+  return (((player * CELLS_PER_ARM + progress) % len) + len) % len;
 }
 
 export function canLeaveBase(dice: number, rules?: GameRules): boolean {
@@ -327,18 +401,24 @@ export function canLeaveBase(dice: number, rules?: GameRules): boolean {
   return Boolean(rules?.deployOnOneOrSix && dice === 1);
 }
 
-export function stepsToFinish(pos: TokenPosition): number {
+export function stepsToFinish(pos: TokenPosition, boardSize: BoardSize = 4): number {
   if (pos.kind === 'base') return Infinity;
   if (pos.kind === 'path') {
-    return (MAX_PATH_PROGRESS - pos.progress) + HOME_LENGTH;
+    return (maxPathProgressFor(boardSize) - pos.progress) + HOME_LENGTH;
   }
   return HOME_LENGTH - pos.progress;
 }
 
-export function isLegalMove(pos: TokenPosition, dice: number, rules?: GameRules): boolean {
+export function isLegalMove(
+  pos: TokenPosition,
+  dice: number,
+  rules?: GameRules,
+  boardSize?: BoardSize
+): boolean {
   if (!Number.isInteger(dice) || dice < 1 || dice > 6) return false;
   if (pos.kind === 'base') return canLeaveBase(dice, rules);
-  return dice <= stepsToFinish(pos);
+  const bs = resolveBoardSize(boardSize ?? rules?.boardSize);
+  return dice <= stepsToFinish(pos, bs);
 }
 
 export function canTokenAdvanceWithState(
@@ -347,10 +427,12 @@ export function canTokenAdvanceWithState(
   pos: TokenPosition,
   dice: number
 ): boolean {
+  const boardSize = stateBoardSize(state);
   const rules = resolveGameRules(state.rules);
-  if (!isLegalMove(pos, dice, rules)) return false;
+  if (!isLegalMove(pos, dice, rules, boardSize)) return false;
+  const maxProg = maxPathProgressFor(boardSize);
   if (rules.captureToEnterHome && !state.capturedSeats?.[player]) {
-    if (pos.kind === 'path' && pos.progress + dice > MAX_PATH_PROGRESS) {
+    if (pos.kind === 'path' && pos.progress + dice > maxProg) {
       return false;
     }
   }
@@ -370,13 +452,14 @@ export function isCellFortressForDefender(
   defenderSeat: PlayerIndex,
   cell: number
 ): boolean {
+  const boardSize = stateBoardSize(state);
   const rules = resolveGameRules(state.rules);
-  if (!rules.pairFortress || SAFE_CELLS.has(cell)) return false;
+  if (!rules.pairFortress || safeCellsFor(boardSize).has(cell)) return false;
   let alliesAtCell = 0;
   for (const p of state.players) {
     if (!isSameTeam(p.seat, defenderSeat, rules)) continue;
     for (const pos of state.tokens[p.seat] || []) {
-      if (pos.kind === 'path' && absoluteCell(p.seat, pos.progress) === cell) {
+      if (pos.kind === 'path' && absoluteCell(p.seat, pos.progress, boardSize) === cell) {
         alliesAtCell += 1;
         if (alliesAtCell >= 2) return true;
       }
@@ -396,14 +479,16 @@ export function shouldTriggerPitySix(state: GameState, seat: PlayerIndex): boole
 
 export function finishBlitzGame(state: GameState, now = Date.now()): GameState {
   if (state.status !== 'playing') return state;
-  const scores = state.scores ?? [0, 0, 0, 0];
+  const boardSize = stateBoardSize(state);
+  const maxProg = maxPathProgressFor(boardSize);
+  const scores = state.scores ?? Array.from({ length: boardSize }, () => 0);
   const progressWeight = (seat: PlayerIndex) => {
     let sum = 0;
     let homeCount = 0;
     for (const t of state.tokens[seat] || []) {
       if (t.kind === 'path') sum += t.progress + 1;
       else if (t.kind === 'home') {
-        sum += MAX_PATH_PROGRESS + 1 + t.progress;
+        sum += maxProg + 1 + t.progress;
         if (t.progress >= HOME_LENGTH) homeCount += 1;
       }
     }
@@ -455,7 +540,10 @@ export function moveToken(
   rank?: number;
   actedSeat?: PlayerIndex;
 } {
-  const rules = resolveGameRules(state.rules);
+  const boardSize = stateBoardSize(state);
+  const maxProg = maxPathProgressFor(boardSize);
+  const safeSet = safeCellsFor(boardSize);
+  const rules = resolveGameRules({ ...state.rules, boardSize });
   if (state.status !== 'playing' || state.currentPlayer !== player) throw new Error('not your turn');
   if (state.rankings && state.rankings.includes(player) && effectiveActionSeat(state, player) === player) {
     throw new Error('player already finished');
@@ -476,10 +564,10 @@ export function moveToken(
   if (old.kind === 'base') {
     next[actionSeat][token] = { kind: 'path', progress: 0 };
   } else if (old.kind === 'path') {
-    if (old.progress + dice <= MAX_PATH_PROGRESS) {
+    if (old.progress + dice <= maxProg) {
       next[actionSeat][token] = { kind: 'path', progress: old.progress + dice };
     } else {
-      const homeStep = (old.progress + dice) - MAX_PATH_PROGRESS;
+      const homeStep = (old.progress + dice) - maxProg;
       next[actionSeat][token] = { kind: 'home', progress: homeStep };
     }
   } else {
@@ -491,14 +579,14 @@ export function moveToken(
   let isRevenge = false;
   let isBounty = false;
   const capturedOpponents: PlayerIndex[] = [];
-  const preMoveSeatProgress = ([0, 1, 2, 3] as const).map((s) =>
-    seatTotalProgress(state.tokens[s] || [])
+  const preMoveSeatProgress = Array.from({ length: boardSize }, (_, s) =>
+    seatTotalProgress(state.tokens[s] || [], boardSize)
   );
   const maxOverallProgress = Math.max(...preMoveSeatProgress);
   const landed = next[actionSeat][token];
   if (landed.kind === 'path') {
-    const destCell = absoluteCell(actionSeat, landed.progress);
-    if (!SAFE_CELLS.has(destCell)) {
+    const destCell = absoluteCell(actionSeat, landed.progress, boardSize);
+    if (!safeSet.has(destCell)) {
       for (const p of state.players) {
         if (isSameTeam(p.seat, actionSeat, rules)) continue;
         const opponent = p.seat;
@@ -519,7 +607,7 @@ export function moveToken(
 
         for (let i = 0; i < oppTokens.length; i++) {
           const tokenPos = oppTokens[i];
-          if (tokenPos.kind === 'path' && absoluteCell(opponent, tokenPos.progress) === destCell) {
+          if (tokenPos.kind === 'path' && absoluteCell(opponent, tokenPos.progress, boardSize) === destCell) {
             const capturedProgress = tokenPos.progress;
             oppTokens[i] = { kind: 'base' };
             captured = true;
@@ -573,16 +661,14 @@ export function moveToken(
       }
     }
   } else {
-    // 2-player ends when 1st place finishes; 3+ player ends when 2 players finish or only 1 player remains
-    isMatchFinished =
-      totalPlayers <= 2
-        ? updatedRankings.length >= 1
-        : updatedRankings.length >= 2 || unfinishedSeats.length <= 1;
+    // 2-player ends at 1st finish; 3-4 players at 2nd finish; 5-8 players at 3rd podium finish (or 1 left).
+    const podiumCap = totalPlayers <= 2 ? 1 : totalPlayers <= 4 ? 2 : 3;
+    isMatchFinished = updatedRankings.length >= podiumCap || unfinishedSeats.length <= 1;
   }
 
   const nextScores =
     rules.mode === 'blitz'
-      ? [...(state.scores ?? [0, 0, 0, 0])]
+      ? Array.from({ length: boardSize }, (_, idx) => state.scores?.[idx] ?? 0)
       : undefined;
   if (nextScores) {
     let pts = old.kind === 'base' ? 2 : dice;
@@ -603,32 +689,40 @@ export function moveToken(
   if (isMatchFinished) {
     nextPlayer = player;
   } else if (justFinished && rules.mode !== 'team') {
-    nextPlayer = getNextPlayer(player, remainingTurnSeats);
+    nextPlayer = getNextPlayer(player, remainingTurnSeats, boardSize);
   } else if (captured || dice === 6 || (rules.homeBonusRoll && pawnReachedHome)) {
     earnsExtraTurn = true;
     nextPlayer = player;
   } else {
-    nextPlayer = getNextPlayer(player, remainingTurnSeats);
+    nextPlayer = getNextPlayer(player, remainingTurnSeats, boardSize);
   }
 
   const turnDurationMs = state.turnDurationMs || DEFAULT_TURN_DURATION_MS;
   const playerName = state.players.find((p) => p.seat === player)?.name || `Player ${player + 1}`;
-  const teamLabel = winningTeam === 0 ? 'Team Gold (Red & Yellow)' : 'Team Emerald (Green & Blue)';
+  const teamLabel =
+    boardSize === 4
+      ? winningTeam === 0
+        ? 'Team Gold (Red & Yellow)'
+        : 'Team Emerald (Green & Blue)'
+      : winningTeam === 0
+        ? `Team Gold (${boardSize === 6 ? '3v3' : '4v4'})`
+        : `Team Emerald (${boardSize === 6 ? '3v3' : '4v4'})`;
 
   let notice: TurnNotice | null = null;
   if (isMatchFinished) {
     if (rules.mode === 'team' && winningTeam !== undefined && winningTeam !== null) {
       notice = {
         type: 'podium_finish',
-        message: `${teamLabel} wins Team 2v2!`,
+        message: `${teamLabel} wins Team ${boardSize === 6 ? '3v3' : boardSize === 8 ? '4v4' : '2v2'}!`,
         seat: player,
         playerName,
         timestamp: now,
       };
-    } else if (justFinished && playerRank === 2) {
+    } else if (justFinished && playerRank && playerRank >= 2) {
+      const ord = playerRank === 2 ? '2nd' : `${playerRank}th`.replace('3th', '3rd');
       notice = {
         type: 'podium_finish',
-        message: `${playerName} finished in 2nd Place! Match complete.`,
+        message: `${playerName} finished in ${ord} Place! Match complete.`,
         seat: player,
         playerName,
         timestamp: now,
@@ -643,12 +737,13 @@ export function moveToken(
       };
     }
   } else if (justFinished) {
+    const ord = playerRank === 1 ? '1st' : playerRank === 2 ? '2nd' : `${playerRank ?? 1}th`;
     notice = {
       type: 'podium_finish',
       message:
         rules.mode === 'team'
-          ? `${playerName} finished all 4 pawns! Now assisting partner on future turns.`
-          : `${playerName} finished in 1st Place! 🏆 Play continues for 2nd place.`,
+          ? `${playerName} finished all 4 pawns! Now assisting teammate on future turns.`
+          : `${playerName} finished in ${ord} Place! 🏆 Play continues for podium finishes.`,
       seat: player,
       playerName,
       timestamp: now,
@@ -707,16 +802,16 @@ export function moveToken(
     }
   }
 
-  const nextCapturedSeats = [...(state.capturedSeats ?? [false, false, false, false])];
+  const nextCapturedSeats = Array.from({ length: boardSize }, (_, idx) => Boolean(state.capturedSeats?.[idx]));
   if (captured) {
     nextCapturedSeats[player] = true;
     nextCapturedSeats[actionSeat] = true;
   }
 
-  const nextLastCapturedBy: (PlayerIndex | null)[] = [
-    ...(state.lastCapturedBy ?? [null, null, null, null]),
-  ];
-  while (nextLastCapturedBy.length < 4) nextLastCapturedBy.push(null);
+  const nextLastCapturedBy: (PlayerIndex | null)[] = Array.from(
+    { length: boardSize },
+    (_, idx) => state.lastCapturedBy?.[idx] ?? null
+  );
   if (captured) {
     if (isRevenge) {
       nextLastCapturedBy[actionSeat] = null;
@@ -762,20 +857,22 @@ export function roll(state: GameState, player: PlayerIndex, value: number, now =
   const actionSeat = effectiveActionSeat(state, player);
   if (state.rankings && state.rankings.includes(player) && actionSeat === player) throw new Error('player already finished');
   if (!Number.isInteger(value) || value < 1 || value > 6) throw new Error('invalid dice');
+  const boardSize = stateBoardSize(state);
   const sixes = value === 6 ? state.consecutiveSixes + 1 : 0;
   const remainingSeats = getRemainingSeats(state);
   const turnDurationMs = state.turnDurationMs || DEFAULT_TURN_DURATION_MS;
   const playerName = state.players.find((p) => p.seat === player)?.name || `Player ${player + 1}`;
-  const rules = resolveGameRules(state.rules);
+  const rules = resolveGameRules({ ...state.rules, boardSize });
 
-  const nextDeadRolls = rules.pitySixThreshold > 0 ? [...(state.deadRolls ?? [0, 0, 0, 0])] : undefined;
+  const nextDeadRolls =
+    rules.pitySixThreshold > 0 ? Array.from({ length: boardSize }, (_, idx) => state.deadRolls?.[idx] ?? 0) : undefined;
   const allBase = (state.tokens[actionSeat] || []).every((t) => t.kind === 'base');
 
   if (rules.strictThreeSixes && sixes >= 3) {
     if (nextDeadRolls) nextDeadRolls[player] = 0;
     return {
       ...state,
-      currentPlayer: getNextPlayer(player, remainingSeats),
+      currentPlayer: getNextPlayer(player, remainingSeats, boardSize),
       dice: null,
       consecutiveSixes: 0,
       ...(nextDeadRolls ? { deadRolls: nextDeadRolls } : {}),
@@ -796,7 +893,7 @@ export function roll(state: GameState, player: PlayerIndex, value: number, now =
     if (nextDeadRolls) {
       nextDeadRolls[player] = allBase ? (nextDeadRolls[player] ?? 0) + 1 : 0;
     }
-    const nextPlayer = getNextPlayer(player, remainingSeats);
+    const nextPlayer = getNextPlayer(player, remainingSeats, boardSize);
     return {
       ...state,
       currentPlayer: nextPlayer,
@@ -845,14 +942,21 @@ export function roll(state: GameState, player: PlayerIndex, value: number, now =
  * Pure helper computing where `pos` would land if moved by `dice`,
  * without enforcing extra match-level constraints such as `captureToEnterHome`.
  */
-export function previewTokenDestination(pos: TokenPosition, dice: number, rules?: GameRules): TokenPosition | null {
-  if (!isLegalMove(pos, dice, rules)) return null;
+export function previewTokenDestination(
+  pos: TokenPosition,
+  dice: number,
+  rules?: GameRules,
+  boardSize?: BoardSize
+): TokenPosition | null {
+  const bs = resolveBoardSize(boardSize ?? rules?.boardSize);
+  const maxProg = maxPathProgressFor(bs);
+  if (!isLegalMove(pos, dice, rules, bs)) return null;
   if (pos.kind === 'base') return { kind: 'path', progress: 0 };
   if (pos.kind === 'path') {
-    if (pos.progress + dice <= MAX_PATH_PROGRESS) {
+    if (pos.progress + dice <= maxProg) {
       return { kind: 'path', progress: pos.progress + dice };
     }
-    return { kind: 'home', progress: pos.progress + dice - MAX_PATH_PROGRESS };
+    return { kind: 'home', progress: pos.progress + dice - maxProg };
   }
   return { kind: 'home', progress: pos.progress + dice };
 }
@@ -870,17 +974,21 @@ export type MovePreviewOutcome = {
 
 /** Returns true if an opponent pawn is 1..6 steps behind `cell` and can legally capture it. */
 export function isCellThreatenedByOpponent(state: GameState, seat: PlayerIndex, cell: number): boolean {
-  if (SAFE_CELLS.has(cell)) return false;
-  const rules = resolveGameRules(state.rules);
+  const boardSize = stateBoardSize(state);
+  const safeSet = safeCellsFor(boardSize);
+  if (safeSet.has(cell)) return false;
+  const maxProg = maxPathProgressFor(boardSize);
+  const pathLen = pathLengthFor(boardSize);
+  const rules = resolveGameRules({ ...state.rules, boardSize });
   for (const opp of state.players) {
     if (isSameTeam(opp.seat, seat, rules)) continue;
     const oppTokens = state.tokens[opp.seat] || [];
     for (const oppPos of oppTokens) {
-      if (oppPos.kind !== 'path' || oppPos.progress >= MAX_PATH_PROGRESS) continue;
-      const oppCell = absoluteCell(opp.seat, oppPos.progress);
-      let dist = (cell - oppCell + PATH_LENGTH) % PATH_LENGTH;
-      if (dist === 0) dist = PATH_LENGTH;
-      if (dist >= 1 && dist <= 6 && oppPos.progress + dist <= MAX_PATH_PROGRESS) {
+      if (oppPos.kind !== 'path' || oppPos.progress >= maxProg) continue;
+      const oppCell = absoluteCell(opp.seat, oppPos.progress, boardSize);
+      let dist = (cell - oppCell + pathLen) % pathLen;
+      if (dist === 0) dist = pathLen;
+      if (dist >= 1 && dist <= 6 && oppPos.progress + dist <= maxProg) {
         return true;
       }
     }
@@ -895,11 +1003,13 @@ export function previewMoveOutcome(
   tokenIdx: number,
   dice: number
 ): MovePreviewOutcome | null {
+  const boardSize = stateBoardSize(state);
+  const safeSet = safeCellsFor(boardSize);
   const actionSeat = effectiveActionSeat(state, seat);
   const pos = state.tokens[actionSeat]?.[tokenIdx];
-  const rules = resolveGameRules(state.rules);
+  const rules = resolveGameRules({ ...state.rules, boardSize });
   if (!pos || !canTokenAdvanceWithState(state, actionSeat, pos, dice)) return null;
-  const destination = previewTokenDestination(pos, dice, rules);
+  const destination = previewTokenDestination(pos, dice, rules, boardSize);
   if (!destination) return null;
 
   let isCapture = false;
@@ -910,13 +1020,13 @@ export function previewMoveOutcome(
   const isGoal = destination.kind === 'home' && destination.progress >= HOME_LENGTH;
 
   if (destination.kind === 'path') {
-    const cell = absoluteCell(actionSeat, destination.progress);
-    isSafe = SAFE_CELLS.has(cell);
+    const cell = absoluteCell(actionSeat, destination.progress, boardSize);
+    isSafe = safeSet.has(cell);
     if (!isSafe) {
       for (const opp of state.players) {
         if (isSameTeam(opp.seat, actionSeat, rules)) continue;
         const hasOppOnCell = (state.tokens[opp.seat] || []).some(
-          (oppPos) => oppPos.kind === 'path' && absoluteCell(opp.seat, oppPos.progress) === cell
+          (oppPos) => oppPos.kind === 'path' && absoluteCell(opp.seat, oppPos.progress, boardSize) === cell
         );
         if (!hasOppOnCell) continue;
         if (rules.pairFortress && isCellFortressForDefender(state, opp.seat, cell)) {
@@ -956,8 +1066,10 @@ export function chooseBotMove(
   if (legal.length === 0) return null;
   if (legal.length === 1) return legal[0];
 
+  const boardSize = stateBoardSize(state);
+  const safeSet = safeCellsFor(boardSize);
   const actionSeat = effectiveActionSeat(state, seat);
-  const rules = resolveGameRules(state.rules);
+  const rules = resolveGameRules({ ...state.rules, boardSize });
   const profileDifficulty =
     difficulty ?? state.players.find((p) => p.seat === seat)?.botDifficulty ?? 'balanced';
 
@@ -968,7 +1080,7 @@ export function chooseBotMove(
     const cur = state.tokens[actionSeat]?.[tokenIdx];
     if (!cur) continue;
     const outcome = previewMoveOutcome(state, seat, tokenIdx, dice);
-    const dest = outcome?.destination ?? previewTokenDestination(cur, dice, rules);
+    const dest = outcome?.destination ?? previewTokenDestination(cur, dice, rules, boardSize);
     if (!dest) continue;
 
     let score = 0;
@@ -982,33 +1094,33 @@ export function chooseBotMove(
     }
 
     if (dest.kind === 'path') {
-      const destCell = absoluteCell(actionSeat, dest.progress);
+      const destCell = absoluteCell(actionSeat, dest.progress, boardSize);
       if (outcome?.isCapture) {
         let capturedProgress = 0;
         for (const opp of state.players) {
           if (isSameTeam(opp.seat, actionSeat, rules)) continue;
           for (const oppPos of state.tokens[opp.seat] || []) {
-            if (oppPos.kind === 'path' && absoluteCell(opp.seat, oppPos.progress) === destCell) {
+            if (oppPos.kind === 'path' && absoluteCell(opp.seat, oppPos.progress, boardSize) === destCell) {
               capturedProgress = Math.max(capturedProgress, oppPos.progress);
             }
           }
         }
         const captureWeight = profileDifficulty === 'hunter' ? 8_500 : profileDifficulty === 'casual' ? 3_200 : 6_000;
         score += captureWeight + capturedProgress * 20;
-      } else if (SAFE_CELLS.has(destCell)) {
+      } else if (safeSet.has(destCell)) {
         score += profileDifficulty === 'hunter' ? 1_100 : 1_450;
       }
 
       // Bonus for forming a fortress pair when pairFortress is enabled
-      if (rules.pairFortress && !SAFE_CELLS.has(destCell)) {
+      if (rules.pairFortress && !safeSet.has(destCell)) {
         const allyOnCell = (state.tokens[actionSeat] || []).some(
-          (pos, idx) => idx !== tokenIdx && pos.kind === 'path' && absoluteCell(actionSeat, pos.progress) === destCell
+          (pos, idx) => idx !== tokenIdx && pos.kind === 'path' && absoluteCell(actionSeat, pos.progress, boardSize) === destCell
         );
         if (allyOnCell) score += profileDifficulty === 'hunter' ? 2_400 : 1_600;
       }
 
       if (cur.kind === 'path') {
-        const oldCell = absoluteCell(actionSeat, cur.progress);
+        const oldCell = absoluteCell(actionSeat, cur.progress, boardSize);
         const wasThreatened = isCellThreatenedByOpponent(state, actionSeat, oldCell);
         const nowThreatened = outcome?.isThreatenedAfterMove ?? isCellThreatenedByOpponent(state, actionSeat, destCell);
         if (profileDifficulty !== 'casual') {

@@ -29,9 +29,9 @@ export const DEFAULT_FINISHED_ROOM_TTL_MS = 60 * 60_000;
 export const DEFAULT_PLAYING_IDLE_TTL_MS = 2 * 60 * 60_000;
 export const CLEANUP_SWEEP_INTERVAL_MS = 60_000;
 
-export const COLORS = ['red', 'green', 'yellow', 'blue'] as const;
+export const COLORS = ['red', 'green', 'yellow', 'blue', 'purple', 'orange', 'teal', 'pink'] as const;
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 8;
 export const SESSION_GRACE_MS = 60_000;
 export const TURN_DISCONNECT_MAX_WAIT_MS = 5_000;
 export const MAX_PROCESSED_ACTIONS = 2_000;
@@ -44,6 +44,10 @@ export const BOT_PROFILES: ReadonlyArray<{ name: string; avatarId: string }> = [
   { name: 'Rani Bot', avatarId: 'rani' },
   { name: 'Vikram Bot', avatarId: 'warrior' },
   { name: 'Meera Bot', avatarId: 'mystic' },
+  { name: 'Arjun Bot', avatarId: 'prince' },
+  { name: 'Kavya Bot', avatarId: 'scholar' },
+  { name: 'Dev Bot', avatarId: 'warrior' },
+  { name: 'Tara Bot', avatarId: 'rani' },
 ];
 export const TABLE_REACTIONS: Record<string, { emoji: string; label: string }> = {
   nice_roll: { emoji: '🎲', label: 'Nice roll!' },
@@ -200,7 +204,7 @@ export type RoomSpectator = {
 export type PublicQueueEntry = {
   bucketKey: string;
   mode: GameMode;
-  targetCount: 2 | 4;
+  targetCount: 2 | 4 | 6 | 8;
   sessionId: string;
   socketId: string;
   name: string;
@@ -226,11 +230,11 @@ export type Room = {
   snapshotHistory: Map<number, RoomSnapshot>;
   matchStats: MatchStats;
   rematchReadyIds: Set<string>;
-  seatCaptures: [number, number, number, number];
-  seatSafeMoves: [number, number, number, number];
-  seatSixes: [number, number, number, number];
-  consecutiveTimeouts: [number, number, number, number];
-  autopilotSeats: [boolean, boolean, boolean, boolean];
+  seatCaptures: number[];
+  seatSafeMoves: number[];
+  seatSixes: number[];
+  consecutiveTimeouts: number[];
+  autopilotSeats: boolean[];
   awards?: MatchAward[];
   statsRecorded: boolean;
   kickedPlayerIds: Set<string>;

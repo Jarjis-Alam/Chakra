@@ -2,7 +2,7 @@ import React from 'react';
 import { useSeasonalTheme } from './seasonalTheme';
 import { WinterPawnSnowAccentSvg } from './WinterPrimitives';
 
-type PawnColorKey = 'red' | 'green' | 'yellow' | 'blue';
+type PawnColorKey = 'red' | 'green' | 'yellow' | 'blue' | 'purple' | 'orange' | 'teal' | 'pink';
 
 const PAWN_STOP_MAP: Record<
   PawnColorKey,
@@ -40,6 +40,42 @@ const PAWN_STOP_MAP: Record<
     mid: '#0E52A4',
     deep: '#05265B',
     groove: '#062960',
+    goldHi: '#FFF0A0',
+    goldMid: '#F4BF37',
+    goldDeep: '#A96907',
+  },
+  purple: {
+    hi: '#B388FF',
+    mid: '#7C3AED',
+    deep: '#3B0764',
+    groove: '#2E1065',
+    goldHi: '#FFF0A0',
+    goldMid: '#F4BF37',
+    goldDeep: '#A96907',
+  },
+  orange: {
+    hi: '#FF9E4A',
+    mid: '#E85D04',
+    deep: '#7C2D12',
+    groove: '#5A1E08',
+    goldHi: '#FFF4BA',
+    goldMid: '#F5C43D',
+    goldDeep: '#B07208',
+  },
+  teal: {
+    hi: '#4CE0F5',
+    mid: '#0891B2',
+    deep: '#0E4152',
+    groove: '#083344',
+    goldHi: '#FFF0A0',
+    goldMid: '#F4BF37',
+    goldDeep: '#A96907',
+  },
+  pink: {
+    hi: '#FF78BD',
+    mid: '#DB2777',
+    deep: '#6B0F37',
+    groove: '#500724',
     goldHi: '#FFF0A0',
     goldMid: '#F4BF37',
     goldDeep: '#A96907',
@@ -144,7 +180,7 @@ export const VictoryMughalPawnSvg: React.FC<{
   uid: string;
 }> = ({ color, crowned = false, uid }) => {
   const key: PawnColorKey =
-    color === 'green' || color === 'yellow' || color === 'blue' ? color : 'red';
+    color in PAWN_STOP_MAP ? (color as PawnColorKey) : 'red';
   const pal = PAWN_STOP_MAP[key];
 
   return (

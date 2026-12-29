@@ -17,12 +17,21 @@ export const AVATAR_OPTIONS: ReadonlyArray<{
   { id: 'mystic', label: 'Maestro', title: 'Moon Crescent' },
 ];
 
-const DEFAULT_SEAT_AVATARS: readonly AvatarId[] = ['raja', 'prince', 'warrior', 'scholar'];
+const DEFAULT_SEAT_AVATARS: readonly AvatarId[] = [
+  'raja',
+  'prince',
+  'warrior',
+  'scholar',
+  'mystic',
+  'rani',
+  'prince',
+  'scholar',
+];
 
 export const resolveAvatarId = (avatarId?: string, seat = 0): AvatarId => {
   const normalized = String(avatarId || '').trim().toLowerCase() as AvatarId;
   if (AVATAR_OPTIONS.some((opt) => opt.id === normalized)) return normalized;
-  return DEFAULT_SEAT_AVATARS[((seat % 4) + 4) % 4];
+  return DEFAULT_SEAT_AVATARS[((seat % 8) + 8) % 8];
 };
 
 export interface PlayerAvatarProps {
@@ -39,8 +48,26 @@ export interface PlayerAvatarProps {
   isUrgent?: boolean;
 }
 
-const SEAT_COLORS = ['#ED3945', '#08A66A', '#FFAA13', '#3978F6'];
-const SEAT_BG_COLORS = ['#3D1E2A', '#1E382B', '#3D311A', '#1A294A'];
+const SEAT_COLORS = [
+  '#ED3945',
+  '#08A66A',
+  '#FFAA13',
+  '#3978F6',
+  '#8B5CF6',
+  '#F97316',
+  '#06B6D4',
+  '#EC4899',
+];
+const SEAT_BG_COLORS = [
+  '#3D1E2A',
+  '#1E382B',
+  '#3D311A',
+  '#1A294A',
+  '#2D1D4E',
+  '#3E2212',
+  '#103542',
+  '#3F172B',
+];
 
 /**
  * Illustrated Chakra Palace Avatar portraits supporting both seat colors and
@@ -61,8 +88,8 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = React.memo(({
 }) => {
   const { isWinter } = useSeasonalTheme();
   const uid = useId().replace(/:/g, '');
-  const ringColor = SEAT_COLORS[((seat % 4) + 4) % 4] || '#ED3945';
-  const bgColor = SEAT_BG_COLORS[((seat % 4) + 4) % 4] || '#3D1E2A';
+  const ringColor = SEAT_COLORS[((seat % 8) + 8) % 8] || '#ED3945';
+  const bgColor = SEAT_BG_COLORS[((seat % 8) + 8) % 8] || '#3D1E2A';
   const portrait = resolveAvatarId(avatarId, seat);
   const clipId = `avatarClip-${uid}`;
   const clampedProgress = Math.max(0, Math.min(1, turnProgress));
