@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { SeatGlyph } from './SeatGlyph';
 import { acquireScrollLock } from './scrollLock';
 import { EntryTitleCartouche, PalaceMenuBackdropSvg } from './EntryModalArtwork';
+import { D3OdometerNumber } from './motion/D3Odometer';
 
 export interface ActivityItem {
   id: string;
@@ -113,7 +114,11 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
       >
         <span className="feed-toggle-icon">📜</span>
         <span className="feed-toggle-text">Feed</span>
-        {items.length > 0 && <span className="feed-count-badge">{items.length}</span>}
+        {items.length > 0 && (
+          <span className="feed-count-badge">
+            <D3OdometerNumber value={items.length} durationMs={320} />
+          </span>
+        )}
       </button>
 
       {/* Slide-out / Centered Feed Drawer rendered in React Portal */}
@@ -143,7 +148,9 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                   </svg>
                 </button>
                 <EntryTitleCartouche title="Match Timeline" />
-                <span className="feed-total-pill">{items.length} events</span>
+                <span className="feed-total-pill">
+                  <D3OdometerNumber value={items.length} suffix=" events" durationMs={340} />
+                </span>
               </header>
 
               <div className="feed-list-scroll">
@@ -153,11 +160,12 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                     <p>Match events will appear here as pawns move, capture, and roll!</p>
                   </div>
                 ) : (
-                  timeline.map((group) => {
+                  timeline.map((group, idx) => {
+                    const staggerStyle = { '--d3-idx': Math.min(idx, 6) } as React.CSSProperties;
                     if (group.turnId === undefined) {
                       const item = group.items[0];
                       return (
-                        <div key={group.key} className={`feed-item feed-item-${item.type}`}>
+                        <div key={group.key} className={`feed-item feed-item-${item.type} d3-stagger-in`} style={staggerStyle}>
                           {typeof item.seat === 'number' ? (
                             <SeatGlyph seat={item.seat} size={13} tone="cream" className="feed-item-seat" />
                           ) : (
@@ -172,7 +180,7 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                     }
 
                     return (
-                      <div key={group.key} className="feed-turn-group">
+                      <div key={group.key} className="feed-turn-group d3-stagger-in" style={staggerStyle}>
                         <div className="feed-turn-head">
                           {typeof group.seat === 'number' && (
                             <SeatGlyph seat={group.seat} size={14} tone="gold" />

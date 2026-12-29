@@ -341,4 +341,106 @@ describe('Turn Timer and Rules Integration Suite', () => {
     server2.service.close();
     server2.httpServer.close();
   });
+
+  it('11. Unusable 6 in home lane (e.g. needing 3 to win): Socket.IO roll_dice passes turn without granting another roll', async () => {
+    const server = await createLudoServer();
+    await new Promise<void>((res) => server.httpServer.listen(0, res));
+    const url = `http://127.0.0.1:${(server.httpServer.address() as any).port}`;
+
+    const [p0, p1] = await Promise.all([makeClient(url), makeClient(url)]);
+    const created = await emit(p0.socket, 'create_room', { name: 'Alice' });
+    const code = created.roomCode;
+    await emit(p1.socket, 'join_room', { roomCode: code, name: 'Bob' });
+    await emit(p0.socket, 'start_game', { roomCode: code });
+
+    const room = (server.service as any).rooms.get(code);
+    room.state.tokens[0] = [
+      { kind: 'home', progress: 6 },
+      { kind: 'home', progress: 6 },
+      { kind: 'home', progress: 6 },
+      { kind: 'home', progress: 3 },
+    ];
+
+    const rolledPromise = onceEvent(p1.socket, 'dice_rolled');
+    const statePromise = new Promise<any>((resolve) => {
+      const handler = (snap: any) => {
+        if (snap.version === 2) {
+          p1.socket.off('room_state', handler);
+          resolve(snap);
+        }
+      };
+      p1.socket.on('room_state', handler);
+    });
+    const rollRes = await emit(p0.socket, 'roll_dice', {
+      roomCode: code,
+      actionId: 'home_lane_six_1',
+      deterministicDice: 6,
+      expectedVersion: 1,
+    });
+    const [rolledEvent, stateEvent] = await Promise.all([rolledPromise, statePromise]);
+
+    expect(rollRes.ok).toBe(true);
+    expect(rollRes.value).toBe(6);
+    expect(rollRes.state.currentPlayer).toBe(1);
+    expect(rollRes.state.dice).toBeNull();
+    expect(rollRes.state.consecutiveSixes).toBe(0);
+    expect(rollRes.state.lastNotice?.type).toBe('auto_pass');
+
+    expect(rolledEvent.value).toBe(6);
+    expect(rolledEvent.hasLegalMoves).toBe(false);
+    expect(rolledEvent.isExtraTurn).toBe(false);
+    expect(stateEvent.currentPlayer).toBe(1);
+
+    // Seat 0 cannot roll again; Seat 1 now holds the turn.
+    const secondTry = await emit(p0.socket, 'roll_dice', {
+      roomCode: code,
+      actionId: 'home_lane_six_2',
+      deterministicDice: 3,
+      expectedVersion: rollRes.version,
+    });
+    expect(secondTry.ok).toBe(false);
+    expect(secondTry.error).toBe('cannot roll now');
+
+    server.service.close();
+    server.httpServer.close();
+  });
+
+  it('12. Unusable 6 after an earlier 6 (consecutiveSixes=1, multiple home-lane pawns needing <=3): resets streak and passes turn', async () => {
+    const server = await createLudoServer();
+    await new Promise<void>((res) => server.httpServer.listen(0, res));
+    const url = `http://127.0.0.1:${(server.httpServer.address() as any).port}`;
+
+    const [p0, p1] = await Promise.all([makeClient(url), makeClient(url)]);
+    const created = await emit(p0.socket, 'create_room', { name: 'Alice' });
+    const code = created.roomCode;
+    await emit(p1.socket, 'join_room', { roomCode: code, name: 'Bob' });
+    const startState = onceEvent(p1.socket, 'room_state');
+    await emit(p0.socket, 'start_game', { roomCode: code });
+    await startState;
+
+    const room = (server.service as any).rooms.get(code);
+    room.state.consecutiveSixes = 1;
+    room.state.tokens[0] = [
+      { kind: 'home', progress: 6 },
+      { kind: 'home', progress: 6 },
+      { kind: 'home', progress: 5 },
+      { kind: 'home', progress: 3 },
+    ];
+
+    const rollRes = await emit(p0.socket, 'roll_dice', {
+      roomCode: code,
+      actionId: 'home_lane_six_streak',
+      deterministicDice: 6,
+      expectedVersion: 1,
+    });
+
+    expect(rollRes.ok).toBe(true);
+    expect(rollRes.state.currentPlayer).toBe(1);
+    expect(rollRes.state.dice).toBeNull();
+    expect(rollRes.state.consecutiveSixes).toBe(0);
+    expect(rollRes.state.lastNotice?.type).toBe('auto_pass');
+
+    server.service.close();
+    server.httpServer.close();
+  });
 });

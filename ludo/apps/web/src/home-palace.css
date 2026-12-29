@@ -1252,6 +1252,12 @@ main.rv-home[data-board-theme='jade'] .home-tile-card {
   background: rgba(14, 39, 68, 0.2);
 }
 
+.home-chamber-theme-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 main.rv-home[data-board-theme='midnight'] .home-chamber-divider {
   background: rgba(255, 224, 140, 0.28);
 }

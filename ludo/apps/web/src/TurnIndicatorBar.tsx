@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { SeatGlyph } from './SeatGlyph';
 import { MatchCrownGoldSvg } from './BoardOrnamentFrame';
 import { WinterFrostWatermark, WinterIcicleEdge, WinterSnowCap } from './WinterPrimitives';
+import { D3OdometerNumber } from './motion/D3Odometer';
+import { D3CrossfadeText } from './motion/D3Crossfade';
+import { useD3Impulse, useD3SpringProgress } from './motion/useD3Motion';
 
 export type TurnPhase = 'roll' | 'select' | 'waiting' | 'extra' | 'notice' | 'passed';
 
@@ -15,6 +18,7 @@ export interface TurnIndicatorBarProps {
   hasLegalMoves?: boolean;
   phase?: TurnPhase;
   noticeMessage?: string | null;
+  reducedMotion?: boolean;
   className?: string;
 }
 
@@ -30,11 +34,17 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = React.memo(({
   hasLegalMoves = true,
   phase,
   noticeMessage = null,
+  reducedMotion = false,
   className = '',
 }) => {
-  const percent = Math.max(0, Math.min(100, (timeLeft / maxTime) * 100));
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const progressFillRef = useRef<HTMLDivElement | null>(null);
+  const ratio = Math.max(0, Math.min(1, timeLeft / Math.max(1, maxTime)));
   const isUrgent = timeLeft <= 5 && timeLeft > 0;
   const isExtra = phase === 'extra';
+
+  useD3SpringProgress(progressFillRef, ratio, { preset: 'soft', reducedMotion });
+  useD3Impulse(barRef, isMyTurn || isExtra, { peakScale: 1.028, preset: 'pop', reducedMotion });
 
   // The bar always answers "whose turn is it?" first; the last event or the next
   // action sits underneath, so a timeout notice can never read as if it were
@@ -70,6 +80,7 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = React.memo(({
 
   return (
     <div
+      ref={barRef}
       data-turn-seat-color={typeof seat === 'number' ? SEAT_COLOR_NAMES[((seat % 4) + 4) % 4] : undefined}
       className={`turn-indicator-bar-container winter-cap-host ${isMyTurn ? 'my-turn-glow' : ''} ${
         isExtra ? 'turn-extra-calm' : ''
@@ -92,15 +103,16 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = React.memo(({
                 className="turn-seat-glyph"
               />
             )}
-            {headline}
+            <D3CrossfadeText text={headline} reducedMotion={reducedMotion} />
           </span>
           <span className="turn-subline-text" aria-hidden={!subline}>
-            {subline || '\u00A0'}
+            <D3CrossfadeText text={subline || '\u00A0'} durationMs={180} reducedMotion={reducedMotion} />
           </span>
           <div className="turn-progress-track">
             <div
+              ref={progressFillRef}
               className={`turn-progress-fill ${isUrgent ? 'progress-urgent' : ''}`}
-              style={{ transform: `scaleX(${percent / 100})` }}
+              style={{ transform: `scaleX(${ratio})` }}
             />
           </div>
         </div>
@@ -113,7 +125,14 @@ export const TurnIndicatorBar: React.FC<TurnIndicatorBarProps> = React.memo(({
             <path d="M12 9v4l2.5 2.5" />
             <path d="M9 2h6" />
           </svg>
-          <span className="timer-seconds-number d3-tnum">{Math.max(0, timeLeft)}s</span>
+          <D3OdometerNumber
+            value={Math.max(0, timeLeft)}
+            suffix="s"
+            durationMs={260}
+            staggerMs={24}
+            reducedMotion={reducedMotion}
+            className="timer-seconds-number"
+          />
         </div>
       </div>
     </div>

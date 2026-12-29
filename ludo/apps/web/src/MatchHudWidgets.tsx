@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DiceLotusMandalaAura, MatchMiniDieSvg } from './BoardOrnamentFrame';
 import { DiceCube3D, useDiceSettleWaveKey } from './DiceRoller';
 import { PlayerAvatar } from './PlayerAvatar';
+import { D3OdometerNumber } from './motion/D3Odometer';
+import { D3CrossfadeText } from './motion/D3Crossfade';
+import { useD3Impulse } from './motion/useD3Motion';
 import {
   WinterDieSnowCrown,
   WinterDieSnowPuff,
@@ -44,12 +47,17 @@ export const PlayerTelemetryCard = React.memo<{
   captor,
   isRevengeTarget = false,
 }) => {
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const finishedCount = tokens.filter((t) => t.kind === 'home' && t.progress >= 6).length;
   const isUrgent = isActiveTurn && turnTimeLeft <= 5 && turnTimeLeft > 0;
   const turnProgress = turnTimeLeft / Math.max(1, turnMaxSeconds);
 
+  useD3Impulse(cardRef, isActiveTurn, { peakScale: 1.03, preset: 'pop' });
+  useD3Impulse(cardRef, finishedCount, { peakScale: 1.045, preset: 'pop' });
+
   return (
     <div
+      ref={cardRef}
       data-seat-color={player.color}
       className={`player-hud-card winter-cap-host ${isActiveTurn ? 'active-turn' : ''} ${isUrgent ? 'urgent-border' : ''
         } ${isRevengeTarget ? 'is-revenge-target' : ''} ${!player.connected ? 'player-disconnected' : ''}`}
@@ -120,7 +128,7 @@ export const PlayerTelemetryCard = React.memo<{
 
         {isActiveTurn && player.connected && (
           <div className="turn-timer-chip-yellow">
-            <span>{turnTimeLeft}s</span>
+            <D3OdometerNumber value={Math.max(0, turnTimeLeft)} suffix="s" durationMs={240} staggerMs={20} />
           </div>
         )}
       </div>
@@ -203,8 +211,10 @@ export const BlitzTimerStrip = React.memo<{
       role="status"
       aria-label="Royal Blitz scoreboard"
     >
-      <span className="match-blitz-timer">
-        ⚡ BLITZ ⏱ {Math.floor(blitzSecs / 60)}:{String(blitzSecs % 60).padStart(2, '0')}
+      <span className="match-blitz-timer d3-tnum">
+        ⚡ BLITZ ⏱{' '}
+        <D3OdometerNumber value={Math.floor(blitzSecs / 60)} durationMs={260} />:
+        <D3OdometerNumber value={blitzSecs % 60} padZero={2} durationMs={240} staggerMs={18} />
       </span>
       <div className="match-blitz-scores">
         {players.map((p) => (
@@ -214,7 +224,9 @@ export const BlitzTimerStrip = React.memo<{
               style={{ background: colorHex[p.color] || '#f4bf37' }}
             />
             <span>{p.name}:</span>
-            <strong>{scores?.[p.seat] ?? 0}</strong>
+            <strong>
+              <D3OdometerNumber value={scores?.[p.seat] ?? 0} durationMs={380} />
+            </strong>
           </span>
         ))}
       </div>
@@ -332,7 +344,7 @@ export const MobilePlayerRibbon = React.memo<MobilePlayerRibbonProps>(({
             {isActive && p.connected && (
               <div className={`master-turn-badge-yellow ${isUrgent ? 'badge-urgent-pulse' : ''}`}>
                 <span className="badge-clock-icon">⏱</span>
-                <span>{turnTimeLeft}s</span>
+                <D3OdometerNumber value={Math.max(0, turnTimeLeft)} suffix="s" durationMs={240} staggerMs={20} />
               </div>
             )}
           </div>
@@ -496,12 +508,18 @@ export const MobileBottomDock = React.memo<MobileBottomDockProps>(({
           <MatchMiniDieSvg />
           {rolling ? (
             <span className="animate-pulse">ROLLING…</span>
-          ) : canRoll ? (
-            <span>TAP TO ROLL</span>
-          ) : isMyTurn && dice !== null ? (
-            <span>CHOOSE A PAWN ({dice})</span>
           ) : (
-            <span>WAITING FOR {activePlayer?.name?.toUpperCase() || 'PLAYER'}</span>
+            <D3CrossfadeText
+              text={
+                canRoll
+                  ? 'TAP TO ROLL'
+                  : isMyTurn && dice !== null
+                    ? `CHOOSE A PAWN (${dice})`
+                    : `WAITING FOR ${activePlayer?.name?.toUpperCase() || 'PLAYER'}`
+              }
+              durationMs={180}
+              reducedMotion={reducedMotion}
+            />
           )}
         </button>
       </div>

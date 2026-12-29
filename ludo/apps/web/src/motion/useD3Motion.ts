@@ -235,3 +235,163 @@ export function useD3AnimatedNumber(
 
   return display;
 }
+
+/**
+ * Smoothly interpolates a normalized progress value (`0..1`) via a critically-damped
+ * D3Motion spring directly into an element's `transform: scaleX(...)` at up to 120 Hz.
+ */
+export function useD3SpringProgress(
+  ref: React.RefObject<HTMLElement | null>,
+  progress: number,
+  options?: { preset?: SpringPresetName; reducedMotion?: boolean }
+): void {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+  const preset = options?.preset ?? 'soft';
+  const reducedMotion = Boolean(options?.reducedMotion);
+  const springRef = useRef<{
+    inst: ReturnType<typeof createSpring>;
+    initialized: boolean;
+    rafId: number;
+  } | null>(null);
+
+  if (!springRef.current) {
+    springRef.current = {
+      inst: createSpring(clamped, preset),
+      initialized: false,
+      rafId: 0,
+    };
+  }
+
+  useEffect(() => {
+    const el = ref.current;
+    const state = springRef.current!;
+    if (!el) return;
+
+    if (!state.initialized || reducedMotion || prefersReducedMotion()) {
+      state.inst.snap(clamped);
+      state.initialized = true;
+      el.style.transform = `scaleX(${clamped.toFixed(4)})`;
+      return;
+    }
+
+    state.inst.setTarget(clamped, SPRING_PRESETS[preset]);
+    if (state.rafId) return;
+
+    let last = performance.now();
+    const tick = (now: number) => {
+      state.rafId = 0;
+      const dt = (now - last) / 1000;
+      last = now;
+      const val = Math.max(0, Math.min(1, state.inst.step(dt)));
+      el.style.transform = `scaleX(${val.toFixed(4)})`;
+      if (!state.inst.isSettled(0.0008)) {
+        state.rafId = requestAnimationFrame(tick);
+      } else {
+        el.style.transform = `scaleX(${state.inst.target.toFixed(4)})`;
+      }
+    };
+
+    state.rafId = requestAnimationFrame(tick);
+    return () => {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = 0;
+      }
+    };
+  }, [clamped, ref, preset, reducedMotion]);
+}
+
+/**
+ * Pointer-driven 2.5D spring tilt & parallax (`follow` {900, 50} while tracking,
+ * `settle` {280, 22} spring-back on leave). Mutates GPU transforms only.
+ */
+export function useD3InteractiveTilt(
+  ref: React.RefObject<HTMLElement | null>,
+  options?: { maxDeg?: number; maxShiftPx?: number; perspectivePx?: number; reducedMotion?: boolean }
+): void {
+  const maxDeg = options?.maxDeg ?? 4.5;
+  const maxShiftPx = options?.maxShiftPx ?? 6;
+  const perspectivePx = options?.perspectivePx ?? 900;
+  const reducedMotion = Boolean(options?.reducedMotion);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reducedMotion || prefersReducedMotion()) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches) {
+      return;
+    }
+
+    const rx = createSpring(0, 'follow');
+    const ry = createSpring(0, 'follow');
+    const tx = createSpring(0, 'follow');
+    const ty = createSpring(0, 'follow');
+    let rafId = 0;
+    let last = 0;
+    let active = false;
+
+    const apply = () => {
+      el.style.transform = `perspective(${perspectivePx}px) translate3d(${tx.value.toFixed(2)}px, ${ty.value.toFixed(2)}px, 0) rotateX(${rx.value.toFixed(2)}deg) rotateY(${ry.value.toFixed(2)}deg)`;
+    };
+
+    const startLoop = () => {
+      if (rafId) return;
+      last = performance.now();
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const tick = (now: number) => {
+      rafId = 0;
+      const dt = (now - last) / 1000;
+      last = now;
+      rx.step(dt);
+      ry.step(dt);
+      tx.step(dt);
+      ty.step(dt);
+      apply();
+
+      if (
+        active ||
+        !rx.isSettled(0.02) ||
+        !ry.isSettled(0.02) ||
+        !tx.isSettled(0.03) ||
+        !ty.isSettled(0.03)
+      ) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        el.style.transform = '';
+      }
+    };
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      active = true;
+      rx.setTarget(-ny * maxDeg, SPRING_PRESETS.follow);
+      ry.setTarget(nx * maxDeg, SPRING_PRESETS.follow);
+      tx.setTarget(nx * maxShiftPx, SPRING_PRESETS.follow);
+      ty.setTarget(ny * maxShiftPx, SPRING_PRESETS.follow);
+      startLoop();
+    };
+
+    const onLeave = () => {
+      active = false;
+      rx.setTarget(0, SPRING_PRESETS.settle);
+      ry.setTarget(0, SPRING_PRESETS.settle);
+      tx.setTarget(0, SPRING_PRESETS.settle);
+      ty.setTarget(0, SPRING_PRESETS.settle);
+      startLoop();
+    };
+
+    el.addEventListener('pointermove', onMove, { passive: true });
+    el.addEventListener('pointerleave', onLeave, { passive: true });
+    return () => {
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerleave', onLeave);
+      if (rafId) cancelAnimationFrame(rafId);
+      el.style.transform = '';
+    };
+  }, [ref, maxDeg, maxShiftPx, perspectivePx, reducedMotion]);
+}

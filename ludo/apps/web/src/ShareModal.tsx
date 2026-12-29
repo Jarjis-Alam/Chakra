@@ -5,6 +5,7 @@ import { Modal } from './Modal';
 import { copyTextSafe } from './clipboard';
 import { buildCanonicalRoomUrl, buildRoomShareMessage, normalizeRoomCode } from './roomShare';
 import { EntryKeyIconSvg, PalaceMedallionBadge } from './EntryModalArtwork';
+import { D3CrossfadeText } from './motion/D3Crossfade';
 import { useD3Impulse } from './motion/useD3Motion';
 
 interface ShareModalProps {
@@ -27,9 +28,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const [shareError, setShareError] = useState<string>('');
   const copyCodeWrapRef = useRef<HTMLSpanElement | null>(null);
   const copyInviteWrapRef = useRef<HTMLSpanElement | null>(null);
+  const qrWrapRef = useRef<HTMLDivElement | null>(null);
 
   useD3Impulse(copyCodeWrapRef, copiedCode, { peakScale: 1.08, preset: 'pop' });
   useD3Impulse(copyInviteWrapRef, copiedInvite, { peakScale: 1.04, preset: 'pop' });
+  useD3Impulse(qrWrapRef, isOpen && Boolean(qrSvg), { peakScale: 1.035, preset: 'pop' });
 
   const normalizedCode = normalizeRoomCode(roomCode);
   const inviteUrl = buildCanonicalRoomUrl(normalizedCode);
@@ -125,9 +128,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               <Button
                 variant="secondary"
                 size="sm"
-                label={copiedCode ? 'Copied ✓' : 'Copy Code'}
+                label={copiedCode ? 'Copied' : 'Copy Code'}
                 onClick={() => void handleCopyCode()}
-              />
+              >
+                <D3CrossfadeText text={copiedCode ? 'Copied ✓' : 'Copy Code'} durationMs={180} />
+              </Button>
             </span>
           </div>
           <div className="share-url-readout" title={inviteUrl}>
@@ -138,7 +143,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         {/* 2. QR Code Scannable Card */}
         <div className="share-qr-section">
           <span className="share-label">SCAN TO JOIN INSTANTLY</span>
-          <div className="share-qr-wrapper">
+          <div ref={qrWrapRef} className="share-qr-wrapper">
             {qrSvg ? (
               <div
                 className="share-qr-svg-container"
@@ -164,9 +169,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             <Button
               variant="secondary"
               width="100%"
-              label={copiedInvite ? 'Invite Copied ✓' : 'Copy Invite'}
+              label={copiedInvite ? 'Invite Copied' : 'Copy Invite'}
               onClick={() => void handleCopyInvite()}
-            />
+            >
+              <D3CrossfadeText text={copiedInvite ? 'Invite Copied ✓' : 'Copy Invite'} durationMs={180} />
+            </Button>
           </span>
         </div>
 

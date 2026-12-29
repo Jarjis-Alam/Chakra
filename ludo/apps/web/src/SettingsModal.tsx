@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Modal } from './Modal';
+import { D3RubberGroup } from './motion/D3RubberGroup';
+import { D3OdometerNumber } from './motion/D3Odometer';
+import { useD3Impulse } from './motion/useD3Motion';
 import {
   BOARD_THEME_OPTIONS,
   PAWN_SKIN_OPTIONS,
@@ -83,6 +86,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const { edition, isWinter, setEdition } = useSeasonalTheme();
+  const vaultPreviewRef = useRef<HTMLDivElement | null>(null);
+  const vaultTrigger = `${edition}:${boardTheme}:${pawnSkin}`;
+  useD3Impulse(vaultPreviewRef, vaultTrigger.length + (boardTheme === 'ivory' ? 1 : boardTheme.length) + (pawnSkin === 'lacquer' ? 1 : pawnSkin.length) + (isWinter ? 10 : 0), {
+    peakScale: 1.028,
+    preset: 'pop',
+    reducedMotion,
+  });
 
   return (
     <Modal
@@ -101,7 +111,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span className="setting-label">Seasonal Theme Edition</span>
               <span className="palace-edition-badge">{isWinter ? 'Winter Active' : 'Classic Active'}</span>
             </div>
-            <div className="palace-cosmetic-swatches" role="radiogroup" aria-label="Seasonal theme edition">
+            <D3RubberGroup
+              activeKey={edition}
+              className="palace-cosmetic-swatches"
+              pillClassName="is-vault-swatch"
+              reducedMotion={reducedMotion}
+              role="radiogroup"
+              aria-label="Seasonal theme edition"
+            >
               {SEASONAL_EDITION_OPTIONS.map((opt) => {
                 const active = edition === opt.id;
                 return (
@@ -121,7 +138,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </button>
                 );
               })}
-            </div>
+            </D3RubberGroup>
           </div>
         </div>
 
@@ -198,7 +215,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="volume-slider"
               style={{ '--vol-pct': `${Math.round(sfxVolume * 100)}%` } as React.CSSProperties}
             />
-            <span className="palace-pct-pill">{Math.round(sfxVolume * 100)}%</span>
+            <span className="palace-pct-pill">
+              <D3OdometerNumber value={Math.round(sfxVolume * 100)} suffix="%" durationMs={260} reducedMotion={reducedMotion} />
+            </span>
           </div>
         </div>
 
@@ -330,6 +349,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           return (
             <div className="setting-row setting-row-stacked palace-cosmetic-row">
               <div
+                ref={vaultPreviewRef}
                 className={`palace-live-preview ${isWinter ? 'is-winter-vault' : ''}`}
                 data-board-theme={activeTheme.id}
                 data-pawn-skin={activeSkinId}
@@ -380,7 +400,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {onChangeBoardTheme && (
               <div className="palace-cosmetic-group">
                 <span className="setting-label">Board Material</span>
-                <div className="palace-cosmetic-swatches" role="radiogroup" aria-label="Board theme">
+                <D3RubberGroup
+                  activeKey={resolveBoardTheme(boardTheme).id}
+                  className="palace-cosmetic-swatches"
+                  pillClassName="is-vault-swatch"
+                  reducedMotion={reducedMotion}
+                  role="radiogroup"
+                  aria-label="Board theme"
+                >
                   {BOARD_THEME_OPTIONS.map((opt) => {
                     const active = resolveBoardTheme(boardTheme).id === opt.id;
                     return (
@@ -400,13 +427,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </button>
                     );
                   })}
-                </div>
+                </D3RubberGroup>
               </div>
             )}
             {onChangePawnSkin && (
               <div className="palace-cosmetic-group">
                 <span className="setting-label">Pawn Finish</span>
-                <div className="palace-cosmetic-swatches" role="radiogroup" aria-label="Pawn finish">
+                <D3RubberGroup
+                  activeKey={resolvePawnSkin(pawnSkin)}
+                  className="palace-cosmetic-swatches"
+                  pillClassName="is-vault-swatch"
+                  reducedMotion={reducedMotion}
+                  role="radiogroup"
+                  aria-label="Pawn finish"
+                >
                   {PAWN_SKIN_OPTIONS.map((opt) => {
                     const active = resolvePawnSkin(pawnSkin) === opt.id;
                     return (
@@ -426,7 +460,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </button>
                     );
                   })}
-                </div>
+                </D3RubberGroup>
               </div>
             )}
             </div>

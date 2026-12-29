@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AudioEngine } from './AudioEngine';
 import type { BoardThemeId, PawnSkinId } from './board/palette';
 import { useSeasonalTheme } from './seasonalTheme';
 import { WinterCrestSnowOverlay, WinterRibbonBanner, WinterSnowfallOverlay } from './WinterPrimitives';
+import { useD3Impulse, useD3InteractiveTilt } from './motion/useD3Motion';
 
 /**
  * Shallow corner mandala tailored for top corners so it frames the circular avatar
@@ -982,8 +983,12 @@ export const HomeCenterpieceIllustration: React.FC<{
   const [waveHop, setWaveHop] = useState(false);
   const [heroDieFace, setHeroDieFace] = useState<number>(5);
   const [dieWaveKey, setDieWaveKey] = useState<number>(0);
+  const centerpieceRef = useRef<HTMLDivElement | null>(null);
   const court = CENTERPIECE_COURT_PALETTES[boardTheme] ?? CENTERPIECE_COURT_PALETTES.ivory;
   const pawnPal = CENTERPIECE_PAWN_COLORS[pawnSkin] ?? CENTERPIECE_PAWN_COLORS.lacquer;
+
+  useD3InteractiveTilt(centerpieceRef, { maxDeg: 3.4, maxShiftPx: 4, reducedMotion });
+  useD3Impulse(centerpieceRef, dieWaveKey, { peakScale: 1.022, preset: 'pop', reducedMotion });
 
   useEffect(() => {
     if (!hoppedPiece) return;
@@ -1013,6 +1018,7 @@ export const HomeCenterpieceIllustration: React.FC<{
 
   return (
   <div
+    ref={centerpieceRef}
     className={`home-centerpiece ${reducedMotion ? 'is-reduced-motion' : ''}`}
     data-board-theme={boardTheme}
     data-pawn-skin={pawnSkin}

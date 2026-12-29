@@ -4,6 +4,8 @@ import { DiceLotusMandalaAura, MatchMiniDieSvg } from './BoardOrnamentFrame';
 import { useSeasonalTheme } from './seasonalTheme';
 import { WinterDieSnowCrown, WinterDieSnowPuff, WinterSnowCap } from './WinterPrimitives';
 import { createSpring, prefersReducedMotion, SPRING_PRESETS } from './motion/d3motionCore';
+import { D3CrossfadeText } from './motion/D3Crossfade';
+import { useD3Impulse } from './motion/useD3Motion';
 
 interface DiceRollerProps {
   value: number | null;
@@ -440,6 +442,7 @@ export const DiceRoller: React.FC<DiceRollerProps> = React.memo(({
 }) => {
   const displayVal = typeof value === 'number' && value >= 1 && value <= 6 ? value : 6;
   const settleWaveKey = useDiceSettleWaveKey(rolling, reducedMotion);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (rolling) {
@@ -449,11 +452,13 @@ export const DiceRoller: React.FC<DiceRollerProps> = React.memo(({
 
   const isUrgent = timeLeft <= 5 && timeLeft > 0;
   const isSixRolled = !rolling && activeDice === 6;
+  useD3Impulse(stageRef, isSixRolled, { peakScale: 1.07, preset: 'pop', reducedMotion });
 
   return (
     <div className="dice-roller-container select-none" data-seat-color={playerColor}>
       {/* Elevated Navy-Gold Radiant Die Stage */}
       <div
+        ref={stageRef}
         className={`dice-elevated-stage ${canRoll ? 'stage-active-turn' : ''} ${isSixRolled ? 'stage-six-burst' : ''} ${
           isUrgent && canRoll ? 'stage-urgent-pulse' : ''
         }`}
@@ -536,13 +541,19 @@ export const DiceRoller: React.FC<DiceRollerProps> = React.memo(({
             <span>ROLLING…</span>
           ) : canRoll ? (
             <>
-              <span>TAP TO ROLL</span>
+              <D3CrossfadeText text="TAP TO ROLL" durationMs={180} reducedMotion={reducedMotion} />
               <kbd className="dice-kbd-hint" aria-hidden="true">Space</kbd>
             </>
-          ) : isMyTurn && activeDice !== null ? (
-            <span>CHOOSE A PAWN ({activeDice})</span>
           ) : (
-            <span>WAITING FOR {playerName?.toUpperCase() || 'PLAYER'}</span>
+            <D3CrossfadeText
+              text={
+                isMyTurn && activeDice !== null
+                  ? `CHOOSE A PAWN (${activeDice})`
+                  : `WAITING FOR ${playerName?.toUpperCase() || 'PLAYER'}`
+              }
+              durationMs={180}
+              reducedMotion={reducedMotion}
+            />
           )}
         </button>
       </div>

@@ -905,10 +905,12 @@ dialog.palace-menu-modal-card[open]::backdrop {
 }
 
 .profile-xp-fill {
+  width: 100%;
   height: 100%;
   border-radius: inherit;
+  transform-origin: left center;
   background: linear-gradient(90deg, #f0b336 0%, #ffe28c 100%);
-  transition: width 0.25s ease;
+  will-change: transform;
 }
 
 .profile-meta-dates {

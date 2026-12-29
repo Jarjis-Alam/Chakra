@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { EntryInputMandalaSvg, EntryUserIconSvg } from './EntryModalArtwork';
 import { Modal } from './Modal';
 import { AVATAR_OPTIONS, PlayerAvatar } from './PlayerAvatar';
+import { D3OdometerNumber } from './motion/D3Odometer';
+import { useD3SpringProgress } from './motion/useD3Motion';
 import {
   ACHIEVEMENT_MILESTONES,
   formatShortDate,
@@ -45,6 +47,7 @@ export interface InfoSheetModalProps {
   claimingQuestKey: string | null;
   claimDailyQuest: (questKey: DailyQuestItem['key']) => void;
   matchHistory: MatchHistoryItem[];
+  reducedMotion?: boolean;
 }
 
 export const InfoSheetModal: React.FC<InfoSheetModalProps> = ({
@@ -73,7 +76,15 @@ export const InfoSheetModal: React.FC<InfoSheetModalProps> = ({
   claimingQuestKey,
   claimDailyQuest,
   matchHistory,
-}) => (
+  reducedMotion = false,
+}) => {
+  const xpFillRef = useRef<HTMLDivElement | null>(null);
+  useD3SpringProgress(xpFillRef, infoSheet === 'profile' ? profileXpPct / 100 : 0, {
+    preset: 'soft',
+    reducedMotion,
+  });
+
+  return (
   <Modal
     isOpen={infoSheet !== null}
     onClose={onClose}
@@ -91,7 +102,8 @@ export const InfoSheetModal: React.FC<InfoSheetModalProps> = ({
               return (
                 <li
                   key={entry.id}
-                  className={`home-leaderboard-row ${isSelf ? 'is-you' : ''}`}
+                  className={`home-leaderboard-row d3-stagger-in ${isSelf ? 'is-you' : ''}`}
+                  style={{ '--d3-idx': Math.min(idx, 8) } as React.CSSProperties}
                 >
                   <span className="home-leaderboard-left">
                     <span className="home-leaderboard-rank">#{idx + 1}</span>
@@ -113,7 +125,9 @@ export const InfoSheetModal: React.FC<InfoSheetModalProps> = ({
                       </span>
                     </span>
                   </span>
-                  <span className="home-leaderboard-score">{entry.xp} XP</span>
+                  <span className="home-leaderboard-score">
+                    <D3OdometerNumber value={entry.xp} suffix=" XP" durationMs={460} reducedMotion={reducedMotion} />
+                  </span>
                 </li>
               );
             })}
@@ -136,7 +150,9 @@ export const InfoSheetModal: React.FC<InfoSheetModalProps> = ({
                   <span className="home-leaderboard-sub">0W · 0 matches completed yet</span>
                 </span>
               </span>
-              <span className="home-leaderboard-score">{profileXp} XP</span>
+              <span className="home-leaderboard-score">
+                <D3OdometerNumber value={profileXp} suffix=" XP" durationMs={460} reducedMotion={reducedMotion} />
+              </span>
             </li>
           </ul>
         )}
@@ -147,28 +163,28 @@ export const InfoSheetModal: React.FC<InfoSheetModalProps> = ({
     ) : infoSheet === 'stats' ? (
       <div className="rv-entry">
         <div className="home-stats-grid">
-          <div className="home-stat-box">
-            <strong>{myStats?.matchesPlayed ?? 0}</strong>
+          <div className="home-stat-box d3-stagger-in" style={{ '--d3-idx': 0 } as React.CSSProperties}>
+            <strong><D3OdometerNumber value={myStats?.matchesPlayed ?? 0} durationMs={440} reducedMotion={reducedMotion} /></strong>
             <span>Matches</span>
           </div>
-          <div className="home-stat-box">
-            <strong>{myStats?.wins ?? 0}</strong>
+          <div className="home-stat-box d3-stagger-in" style={{ '--d3-idx': 1 } as React.CSSProperties}>
+            <strong><D3OdometerNumber value={myStats?.wins ?? 0} durationMs={460} reducedMotion={reducedMotion} /></strong>
             <span>Wins</span>
           </div>
-          <div className="home-stat-box">
-            <strong>{myStats?.captures ?? 0}</strong>
+          <div className="home-stat-box d3-stagger-in" style={{ '--d3-idx': 2 } as React.CSSProperties}>
+            <strong><D3OdometerNumber value={myStats?.captures ?? 0} durationMs={480} reducedMotion={reducedMotion} /></strong>
             <span>Captures</span>
           </div>
-          <div className="home-stat-box">
-            <strong>{myStats?.podiums ?? 0}</strong>
+          <div className="home-stat-box d3-stagger-in" style={{ '--d3-idx': 3 } as React.CSSProperties}>
+            <strong><D3OdometerNumber value={myStats?.podiums ?? 0} durationMs={500} reducedMotion={reducedMotion} /></strong>
             <span>Podiums</span>
           </div>
-          <div className="home-stat-box">
-            <strong>Lvl {profileLevel}</strong>
+          <div className="home-stat-box d3-stagger-in" style={{ '--d3-idx': 4 } as React.CSSProperties}>
+            <strong>Lvl <D3OdometerNumber value={profileLevel} durationMs={440} reducedMotion={reducedMotion} /></strong>
             <span>Rank ({profileXpPct}%)</span>
           </div>
-          <div className="home-stat-box">
-            <strong>{profileXp}</strong>
+          <div className="home-stat-box d3-stagger-in" style={{ '--d3-idx': 5 } as React.CSSProperties}>
+            <strong><D3OdometerNumber value={profileXp} durationMs={520} reducedMotion={reducedMotion} /></strong>
             <span>Total XP</span>
           </div>
         </div>
@@ -219,11 +235,11 @@ export const InfoSheetModal: React.FC<InfoSheetModalProps> = ({
 
         <div className="profile-xp-panel">
           <div className="profile-xp-top">
-            <span>Level {accountProfile?.level ?? profileLevel}</span>
-            <span>{accountProfile?.xp ?? profileXp} XP · {profileXpPct}% to next</span>
+            <span>Level <D3OdometerNumber value={accountProfile?.level ?? profileLevel} durationMs={400} reducedMotion={reducedMotion} /></span>
+            <span><D3OdometerNumber value={accountProfile?.xp ?? profileXp} suffix=" XP" durationMs={460} reducedMotion={reducedMotion} /> · {profileXpPct}% to next</span>
           </div>
           <div className="profile-xp-track" aria-hidden="true">
-            <div className="profile-xp-fill" style={{ width: `${profileXpPct}%` }} />
+            <div ref={xpFillRef} className="profile-xp-fill" style={{ transform: `scaleX(${profileXpPct / 100})` }} />
           </div>
           <div className="profile-meta-dates">
             <span>
@@ -297,10 +313,14 @@ export const InfoSheetModal: React.FC<InfoSheetModalProps> = ({
 
         <p className="profile-section-heading">Achievements ({achievements.length}/{ACHIEVEMENT_MILESTONES.length})</p>
         <div className="profile-achievements-grid">
-          {ACHIEVEMENT_MILESTONES.map((m) => {
+          {ACHIEVEMENT_MILESTONES.map((m, idx) => {
             const unlocked = achievements.find((a) => a.key === m.key);
             return (
-              <div key={m.key} className={`profile-achievement-card ${unlocked ? 'is-unlocked' : ''}`}>
+              <div
+                key={m.key}
+                className={`profile-achievement-card d3-stagger-in ${unlocked ? 'is-unlocked' : ''}`}
+                style={{ '--d3-idx': Math.min(idx, 6) } as React.CSSProperties}
+              >
                 <span className="profile-achievement-title">
                   {unlocked ? '★ ' : ''}{m.title}
                 </span>
@@ -404,4 +424,5 @@ export const InfoSheetModal: React.FC<InfoSheetModalProps> = ({
       </>
     )}
   </Modal>
-);
+  );
+};

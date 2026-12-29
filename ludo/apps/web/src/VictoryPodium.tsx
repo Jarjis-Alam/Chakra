@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { AudioEngine } from './AudioEngine';
 import type { BoardThemeId } from './board/palette';
 import { LobbyCrownSvg, LobbyJharokhaFrame, LobbyPalaceBackdrop } from './LobbyArtwork';
@@ -12,7 +12,8 @@ import {
 } from './VictoryArtwork';
 import { useSeasonalTheme } from './seasonalTheme';
 import { WinterSnowCap } from './WinterPrimitives';
-import { useD3AnimatedNumber } from './motion/useD3Motion';
+import { D3OdometerNumber } from './motion/D3Odometer';
+import { useD3InteractiveTilt } from './motion/useD3Motion';
 
 export interface VictoryPlayer {
   id: string;
@@ -231,9 +232,8 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
 
   const orderedRanks = useMemo(() => [...podium].sort((a, b) => a.place - b.place), [podium]);
   const duration = stats ? formatDuration(stats) : null;
-  const animatedRolls = useD3AnimatedNumber(stats?.rolls ?? 0, { durationMs: 480, delayMs: 120 });
-  const animatedCaptures = useD3AnimatedNumber(stats?.captures ?? 0, { durationMs: 520, delayMs: 170 });
-  const animatedSafeMoves = useD3AnimatedNumber(stats?.safeMoves ?? 0, { durationMs: 540, delayMs: 220 });
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  useD3InteractiveTilt(stageRef, { maxDeg: 3.5, maxShiftPx: 4 });
 
   return (
     <div className="victory-screen">
@@ -312,7 +312,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
               <p className="victory-room">Room #{roomCode}</p>
             </header>
 
-            <div className="victory-stage" data-winner-color={firstPlayer?.color || 'yellow'}>
+            <div ref={stageRef} className="victory-stage" data-winner-color={firstPlayer?.color || 'yellow'}>
               <VictoryStageFloorSvg />
               <div className="victory-champion-beam" aria-hidden="true" />
               <div className="victory-winner-halo" aria-hidden="true" />
@@ -343,17 +343,17 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                 <div className="victory-stat">
                   <DiceIcon />
                   <span>Turns</span>
-                  <strong className="d3-tnum">{animatedRolls}</strong>
+                  <strong><D3OdometerNumber value={stats.rolls} durationMs={520} /></strong>
                 </div>
                 <div className="victory-stat">
                   <SwordsIcon />
                   <span>Captures</span>
-                  <strong className="d3-tnum">{animatedCaptures}</strong>
+                  <strong><D3OdometerNumber value={stats.captures} durationMs={560} /></strong>
                 </div>
                 <div className="victory-stat">
                   <ShieldIcon />
                   <span>Safe Moves</span>
-                  <strong className="d3-tnum">{animatedSafeMoves}</strong>
+                  <strong><D3OdometerNumber value={stats.safeMoves} durationMs={580} /></strong>
                 </div>
                 <div className="victory-stat">
                   <StopwatchIcon />
@@ -365,8 +365,13 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
 
             {awards && awards.length > 0 && (
               <div className="victory-awards-grid" aria-label="Match accolades">
-                {awards.map((award) => (
-                  <span key={`${award.key}-${award.seat}`} className="victory-award-chip" title={`+${award.xpBonus} XP`}>
+                {awards.map((award, idx) => (
+                  <span
+                    key={`${award.key}-${award.seat}`}
+                    className="victory-award-chip d3-stagger-in"
+                    style={{ '--d3-idx': idx } as React.CSSProperties}
+                    title={`+${award.xpBonus} XP`}
+                  >
                     <span>
                       {award.key === 'hunter'
                         ? '⚔️'
@@ -386,7 +391,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
 
             {orderedRanks.length > 0 && (
               <div className="victory-order" aria-label="Final standings">
-                {orderedRanks.map((entry) => {
+                {orderedRanks.map((entry, idx) => {
                   const displayName = entry.player.id === sessionId ? 'You' : entry.player.name;
                   const wreathVariant =
                     entry.place === 1 ? 'gold' : entry.place === 2 ? 'silver' : 'bronze';
@@ -394,7 +399,8 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                   return (
                     <div
                       key={entry.player.id}
-                      className={`victory-rank-entry ${entry.place === 1 ? 'is-first' : ''}`}
+                      className={`victory-rank-entry d3-stagger-in ${entry.place === 1 ? 'is-first' : ''}`}
+                      style={{ '--d3-idx': idx } as React.CSSProperties}
                     >
                       <div className="victory-rank-badge-col">
                         <VictoryRankWreathSvg variant={wreathVariant} />
@@ -420,7 +426,7 @@ export const VictoryPodium: React.FC<VictoryPodiumProps> = ({
                       </div>
                       {mode === 'blitz' && scores && (
                         <span className="victory-blitz-score-tag">
-                          {scores[entry.player.seat] ?? 0} pts
+                          <D3OdometerNumber value={scores[entry.player.seat] ?? 0} suffix=" pts" durationMs={480} />
                         </span>
                       )}
                       {isReady && (

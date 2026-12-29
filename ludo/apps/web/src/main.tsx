@@ -45,6 +45,9 @@ import { EliminationOverlay } from './EliminationOverlay';
 import type { EliminationEvent } from './EliminationOverlay';
 import { GameBackground } from './GameBackground';
 import { D3RubberGroup } from './motion/D3RubberGroup';
+import { D3OdometerNumber } from './motion/D3Odometer';
+import { D3CrossfadeText } from './motion/D3Crossfade';
+import { attachD3TactilePhysics } from './motion/d3TactileController';
 import { useD3Impulse } from './motion/useD3Motion';
 import { AVATAR_OPTIONS, PlayerAvatar, resolveAvatarId } from './PlayerAvatar';
 import { RoomInfoBar } from './RoomInfoBar';
@@ -327,6 +330,10 @@ function App() {
 
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
+  const sessionIdRef = useRef(sessionId);
+  sessionIdRef.current = sessionId;
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
   const currentTurnRef = useRef<{ id: number; seat: number; name: string; dice: number } | null>(null);
   const turnSeqRef = useRef(0);
   const warnedTurnRef = useRef<string | null>(null);
@@ -334,6 +341,9 @@ function App() {
 
   // Keep the phone awake for the whole live match; released on finish, hide or unmount.
   useScreenWakeLock(snapshot?.status === 'playing');
+
+  // Global 120 Hz D3Motion spring press & magnetic hover physics across interactive controls.
+  useEffect(() => attachD3TactilePhysics(() => reducedMotionRef.current), []);
 
   // Never let a queued elimination clear timer outlive the screen.
   useEffect(
@@ -748,7 +758,9 @@ function App() {
 
         if (data.autoMoved) return;
 
-        const isMe = data.seat === localSeat;
+        const currentSnap = snapshotRef.current;
+        const mySeat = currentSnap?.players.find((p) => p.id === sessionIdRef.current)?.seat ?? -1;
+        const isMe = mySeat >= 0 && data.seat === mySeat;
         let noticeText = '';
         if (isMe) {
           if (hasBonusRoll) {
@@ -2753,7 +2765,9 @@ function App() {
                     <span>{profileDisplayName}</span>
                     <CrownEmojiBadge />
                   </span>
-                  <span className="home-profile-level">Level {profileLevel}</span>
+                  <span className="home-profile-level">
+                    Level <D3OdometerNumber value={profileLevel} durationMs={400} reducedMotion={reducedMotion} />
+                  </span>
                   <span className="home-xp-bar" aria-hidden="true">
                     <span className="home-xp-fill" style={{ width: `${profileXpPct}%`, display: 'block' }} />
                   </span>
@@ -2908,19 +2922,26 @@ function App() {
               <HomeCenterpieceIllustration boardTheme={boardTheme} pawnSkin={pawnSkin} reducedMotion={reducedMotion} />
 
               <div className="home-chamber-strip" role="group" aria-label="Preview board chamber">
-                {BOARD_THEME_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`home-chamber-pill ${boardTheme === opt.id ? 'is-active' : ''}`}
-                    aria-pressed={boardTheme === opt.id}
-                    onClick={() => changeBoardTheme(opt.id)}
-                    title={`Preview ${opt.label}`}
-                  >
-                    <span className="home-chamber-dot" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
-                    <span>{opt.label.split(' ')[0]}</span>
-                  </button>
-                ))}
+                <D3RubberGroup
+                  activeKey={boardTheme}
+                  className="home-chamber-theme-group"
+                  pillClassName="is-chamber"
+                  reducedMotion={reducedMotion}
+                >
+                  {BOARD_THEME_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`home-chamber-pill ${boardTheme === opt.id ? 'is-active' : ''}`}
+                      aria-pressed={boardTheme === opt.id}
+                      onClick={() => changeBoardTheme(opt.id)}
+                      title={`Preview ${opt.label}`}
+                    >
+                      <span className="home-chamber-dot" style={{ backgroundColor: opt.swatch }} aria-hidden="true" />
+                      <span>{opt.label.split(' ')[0]}</span>
+                    </button>
+                  ))}
+                </D3RubberGroup>
                 <span className="home-chamber-divider" aria-hidden="true" />
                 <button
                   type="button"
@@ -3119,7 +3140,14 @@ function App() {
                     </label>
                   ) : (
                     <>
-                      <div className="entry-variant-row" role="group" aria-label="Pass and play player count">
+                      <D3RubberGroup
+                        activeKey={selectedGameMode === 'team' ? 4 : localPassCount}
+                        className="entry-variant-row"
+                        pillClassName="is-entry-tab"
+                        reducedMotion={reducedMotion}
+                        role="group"
+                        aria-label="Pass and play player count"
+                      >
                         <span className="lobby-ai-diff-label">PLAYERS:</span>
                         {([2, 3, 4] as const).map((cnt) => (
                           <button
@@ -3132,7 +3160,7 @@ function App() {
                             {cnt}P
                           </button>
                         ))}
-                      </div>
+                      </D3RubberGroup>
                       <div className="passplay-roster">
                         {Array.from({ length: selectedGameMode === 'team' ? 4 : localPassCount }, (_, idx) => {
                           const dots = ['#ED3945', '#08A66A', '#FFAA13', '#3978F6'];
@@ -3168,7 +3196,14 @@ function App() {
                   )}
 
                   {entryMode === 'create' && (
-                    <div className="entry-variant-row" role="group" aria-label="Game format">
+                    <D3RubberGroup
+                      activeKey={selectedGameMode}
+                      className="entry-variant-row"
+                      pillClassName="is-entry-tab"
+                      reducedMotion={reducedMotion}
+                      role="group"
+                      aria-label="Game format"
+                    >
                       {(
                         [
                           { id: 'classic', label: 'Classic' },
@@ -3188,13 +3223,13 @@ function App() {
                       {createFlowMode === 'arena' && selectedGameMode !== 'team' && (
                         <button
                           type="button"
-                          className="entry-variant-chip is-active"
+                          className="entry-variant-chip is-queue-count"
                           onClick={() => setArenaSize((s) => (s === 2 ? 4 : 2))}
                         >
                           {arenaSize}P Queue
                         </button>
                       )}
-                    </div>
+                    </D3RubberGroup>
                   )}
 
                   {entryMode === 'join' && (
@@ -3314,6 +3349,7 @@ function App() {
               claimingQuestKey={claimingQuestKey}
               claimDailyQuest={claimDailyQuest}
               matchHistory={matchHistory}
+              reducedMotion={reducedMotion}
             />
 
             <AccountLinkModal
@@ -3372,11 +3408,11 @@ function App() {
                     <div className="room-actions">
                       <button ref={copyInviteBtnRef} type="button" className="lobby-pill-action-btn" onClick={copyInvite}>
                         <LobbyClipboardSvg />
-                        <span>{copiedInvite ? 'Invite Copied ✓' : 'Copy Invite'}</span>
+                        <D3CrossfadeText text={copiedInvite ? 'Invite Copied ✓' : 'Copy Invite'} durationMs={180} reducedMotion={reducedMotion} />
                       </button>
                       <button ref={copyCodeBtnRef} type="button" className="lobby-pill-action-btn" onClick={copyCode}>
                         <LobbyCodeTagSvg />
-                        <span>{copiedCode ? 'Code Copied ✓' : 'Copy Code'}</span>
+                        <D3CrossfadeText text={copiedCode ? 'Code Copied ✓' : 'Copy Code'} durationMs={180} reducedMotion={reducedMotion} />
                       </button>
                       <button
                         type="button"
@@ -3811,7 +3847,12 @@ function App() {
                   <div className="lobby-style-strip" role="group" aria-label="Table visual style">
                     <div className="lobby-style-group">
                       <span className="lobby-style-label">TABLE</span>
-                      <div className="lobby-style-options">
+                      <D3RubberGroup
+                        activeKey={boardTheme}
+                        className="lobby-style-options"
+                        pillClassName="is-lobby-chip"
+                        reducedMotion={reducedMotion}
+                      >
                         {BOARD_THEME_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
@@ -3825,11 +3866,16 @@ function App() {
                             <span>{opt.label}</span>
                           </button>
                         ))}
-                      </div>
+                      </D3RubberGroup>
                     </div>
                     <div className="lobby-style-group">
                       <span className="lobby-style-label">PAWNS</span>
-                      <div className="lobby-style-options">
+                      <D3RubberGroup
+                        activeKey={pawnSkin}
+                        className="lobby-style-options"
+                        pillClassName="is-lobby-chip"
+                        reducedMotion={reducedMotion}
+                      >
                         {PAWN_SKIN_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
@@ -3843,7 +3889,7 @@ function App() {
                             <span>{opt.label}</span>
                           </button>
                         ))}
-                      </div>
+                      </D3RubberGroup>
                     </div>
                   </div>
                   </div>
@@ -4242,6 +4288,7 @@ function App() {
                       diceValue={snapshot.dice}
                       hasLegalMoves={legal.length > 0}
                       phase={turnPhase}
+                      reducedMotion={reducedMotion}
                       noticeMessage={
                         isMyTurn && actionSeat !== localSeat && actionSeat >= 0
                           ? "Partner Assist — tap your teammate's glowing pawn!"
@@ -4500,6 +4547,7 @@ function App() {
                     diceValue={snapshot.dice}
                     hasLegalMoves={legal.length > 0}
                     phase={turnPhase}
+                    reducedMotion={reducedMotion}
                     noticeMessage={
                       isMyTurn && actionSeat !== localSeat && actionSeat >= 0
                         ? "Partner Assist — tap your teammate's glowing pawn!"

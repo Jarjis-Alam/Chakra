@@ -537,7 +537,8 @@ dialog.entry-palace-modal-card::backdrop {
   cursor: pointer;
 }
 
-.entry-variant-chip.is-active {
+.entry-variant-chip.is-active,
+.entry-variant-chip.is-queue-count {
   border-color: #f4bf37;
   background: rgba(244, 191, 55, 0.2);
   color: #ffe8a3;
